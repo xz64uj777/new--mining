@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Living Mine | Field Test 01</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Living Mine | Field Test 03</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#19232b;color:#eaf0f2;font:14px system-ui,sans-serif;overflow:hidden}canvas{width:100%;height:100%;display:block;touch-action:none;outline:none}#hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:12px;gap:8px}header,footer,.panel{background:#142029ed;border:1px solid #52616b;border-radius:10px;padding:10px;box-shadow:0 4px 18px #0005}header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{font-weight:900;letter-spacing:2px;color:#ffce75}.sub{color:#a8b5bc;font-size:11px;letter-spacing:1px}.stats{display:flex;gap:16px;flex-wrap:wrap}.stat small{display:block;color:#9eacb6;font-size:10px;text-transform:uppercase;letter-spacing:1px}.stat b{font-size:18px}.panel{align-self:flex-start;max-width:320px;font-size:12px;line-height:1.45}#message{color:#ffe1a3;min-height:32px}footer{pointer-events:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:780px;align-self:center;width:100%}.wide{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.controls{display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:center}button{pointer-events:auto;touch-action:none;min-height:38px;border-radius:7px;border:1px solid #586973;background:#293a45;color:#eaf0f2;font:700 12px system-ui;padding:8px 11px;cursor:pointer}button:active,button.active{background:#d99a43;color:#101c24;border-color:#ffd083}button.action{background:#d99a43;color:#172028;border-color:#ffd083}button:disabled{opacity:.45;cursor:not-allowed}.help{color:#b6c4cc;font-size:11px;text-align:center}.sectionlabel{font-size:10px;letter-spacing:1px;color:#a5b6c0}#error{position:absolute;inset:30% 10%;display:none;background:#1c272f;padding:24px;border-radius:8px;z-index:5}.legend{display:flex;gap:8px;flex-wrap:wrap}.legend span{color:#b7c5cb} @media(max-width:640px){#hud{padding:6px}header{padding:7px;gap:5px}.stats{gap:10px}.stat b{font-size:14px}.brand{font-size:12px}.sub{font-size:9px}.panel{max-width:245px;padding:7px;font-size:11px}footer{padding:6px;gap:4px}button{font-size:11px;min-height:35px;padding:6px 8px}.help{display:none}.controls{gap:4px}}
 
@@ -30,8 +30,47 @@
   .mobile-controls.truck .joystick{width:clamp(94px,29vw,126px)}
   @media(max-height:500px){.mobile-controls .joystick{width:76px}.mobile-controls .track-lever{height:72px}footer{max-width:560px}.panel .legend{display:none}header{padding:5px}.panel{padding:5px}}
 }
+
+/* Field Test 03: full-width touch HUD, including unfolded foldables. */
+@media (pointer:coarse) and (hover:none){
+  #hud{padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
+  footer{width:100%;max-width:none;padding:4px 0;gap:7px;background:transparent;border:0;box-shadow:none;pointer-events:none}
+  footer .wide{pointer-events:none;gap:6px}
+  footer button{pointer-events:auto}
+  .mobile-controls{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;justify-items:center;gap:6px;padding-inline:2px;pointer-events:none}
+  .stick-unit{width:max-content;max-width:100%;justify-self:start;pointer-events:none}
+  #rightUnit{justify-self:end}
+  .track-bank{justify-self:center;pointer-events:none}
+  .joystick,.track-lever{pointer-events:auto}
+  .joystick{width:clamp(76px,24vw,118px);background:radial-gradient(circle,#394a57b8 0%,#263540cc 66%,#15222ce8 100%)}
+  .track-pair{gap:8px}
+  .track-lever{width:clamp(32px,9vw,45px)}
+  .mobile-controls.truck{grid-template-columns:1fr}
+  .mobile-controls.truck .stick-unit{justify-self:start;margin-inline:0}
+  .mobile-controls.truck .joystick{width:clamp(100px,29vw,145px)}
+  .stick-title,.track-title,.stick-help,.track-channel{text-shadow:0 1px 3px #000,0 0 5px #000}
+  @media(min-width:520px){
+    footer{gap:12px;padding-bottom:5px}
+    footer .wide{gap:10px}
+    footer button{min-height:42px;padding:9px 15px;font-size:12px}
+    .mobile-controls{gap:16px;padding-inline:clamp(8px,2vw,24px)}
+    .joystick{width:clamp(118px,23vw,158px)}
+    .track-pair{gap:16px}
+    .track-lever{width:clamp(44px,7vw,60px);height:clamp(108px,20vw,140px)}
+    .stick-title,.track-title{font-size:11px}.stick-help,.track-channel{font-size:10px}
+    .mobile-controls.truck .joystick{width:clamp(130px,25vw,170px)}
+  }
+  @media(max-height:500px){
+    footer{gap:4px;padding-bottom:0}
+    footer button{min-height:32px;padding:5px 10px;font-size:11px}
+    .mobile-controls{gap:10px;padding-inline:clamp(4px,2vw,20px)}
+    .mobile-controls .joystick{width:clamp(76px,18vh,100px)}
+    .mobile-controls .track-lever{height:clamp(70px,18vh,100px)}
+    .stick-title,.track-title,.stick-help,.track-channel{font-size:9px}
+  }
+}
 </style></head><body><canvas id="world" tabindex="0" aria-label="Mining simulation"></canvas>
-<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub">FIELD TEST 02 · MOBILE CONTROLS</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Bucket</small><b id="bucket"></b></div><div class="stat"><small>Truck</small><b id="cargo"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div></div></header>
+<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub">FIELD TEST 03 · WIDE TOUCH HUD</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Bucket</small><b id="bucket"></b></div><div class="stat"><small>Truck</small><b id="cargo"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div></div></header>
 <div class="panel"><div class="sectionlabel">WORK ORDER · 01</div><b id="objective">Deliver your first load</b><div id="message" role="status">Lower the bucket over a quarry cell and dig.</div><div class="legend"><span>■ Brown: topsoil</span><span>■ Rust: iron</span><span>■ Blue: selling pad</span></div><div id="detail"></div></div>
 <footer><div class="wide"><button id="exSelect">Excavator 01</button><button id="truckSelect">Hauler 01</button><button id="camera">Camera: orbit</button><button id="auto">Hire driver $500</button><button id="save">Save</button><button id="reset">Reset</button></div>
 <div class="controls"><span class="sectionlabel">DRIVE</span><button data-hold="w">▲</button><button data-hold="s">▼</button><button data-hold="a">↶</button><button data-hold="d">↷</button></div><div class="controls" id="arm"><span class="sectionlabel">ARM</span><button data-hold="q">Swing L</button><button data-hold="e">Swing R</button><button data-hold="r">Raise</button><button data-hold="f">Lower</button><button data-hold="z">Retract</button><button data-hold="x">Extend</button></div>
