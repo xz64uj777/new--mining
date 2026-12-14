@@ -1,71 +1,136 @@
-<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Starshaft</title>
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no"><title>Starshaft • Frontier</title>
 <style>
-*{box-sizing:border-box}body{background:#0c101c;color:#f5f3e5;margin:4vh auto;width:min(1050px,95%);font:bold 15px monospace}header,section,p{display:flex;align-items:center;justify-content:space-between}h1{font:1000 italic clamp(25px,5vw,45px) Arial;margin:0;letter-spacing:-2px}span,b{color:#ffbc46}main{display:grid;grid-template-columns:1fr 270px;gap:18px;margin:20px 0}canvas{width:100%;image-rendering:pixelated;border-radius:12px;border:2px solid #444563;touch-action:none}aside{background:#191f33;padding:19px;border-radius:12px}small{color:#a7b3ce;letter-spacing:1px}button{background:#303954;color:white;border:0;border-bottom:4px solid #111527;padding:12px;border-radius:7px;font:inherit;cursor:pointer;touch-action:none}button:hover{filter:brightness(1.2)}button:disabled{opacity:.5;cursor:default}aside button{width:100%;margin:4px 0}#home{background:#ffbb40;color:#241922}progress{width:100%;accent-color:#41edbd}hr{border:1px solid #303954;margin:20px 0}#note{height:40px;color:#68efdc}nav{display:none}article{align-self:center}dialog{background:#202941;color:white;border:2px solid orange;border-radius:12px;max-width:90%}
-@media(max-width:800px){main{display:block;margin:8px 0}nav{display:flex;gap:5px;margin:5px 0}nav button{flex:1}aside{padding:10px}p{margin:6px 0}hr{margin:8px}#note{height:auto}article small{display:none}body{margin:8px auto}}
+*{box-sizing:border-box;touch-action:none;user-select:none}body{margin:0;background:#261f32;color:white;font:bold 14px system-ui;overflow:hidden}canvas{display:block}header,footer,aside,section{position:absolute;display:flex;gap:8px;align-items:center;pointer-events:none}header{top:16px;left:3%;right:3%;justify-content:space-between}aside{left:3%;top:96px}footer{bottom:4%;width:100%;justify-content:center;flex-wrap:wrap}section{top:29%;width:100%;justify-content:center;text-shadow:0 2px 4px black;font-size:20px}button,article,dialog{background:#101927ef;color:white;border:1px solid #ffffff30;border-radius:14px;padding:13px 18px;box-shadow:0 5px 15px #14051833}button,a,dialog{pointer-events:auto;cursor:pointer;font:inherit}button:hover{filter:brightness(1.3)}button:disabled{opacity:.5}b,a{color:#ffce58}strong{font:italic 1000 23px Arial;letter-spacing:-1px}small{display:block;font:bold 11px monospace;letter-spacing:1px;color:#a6c6d9;margin-bottom:4px}progress{accent-color:#53e9bc;width:110px}#dock{background:#ffbf36;color:#251d22}dialog{width:min(390px,94%);padding:24px;line-height:1.6;touch-action:pan-y}dialog::backdrop{background:#080e1a99}dialog button{width:100%;margin:4px 0;background:#254056}#hint{width:100%;text-align:center;text-shadow:0 2px 4px black}#stick{position:absolute;width:94px;height:94px;border:2px solid white;border-radius:50%;display:none;pointer-events:none;background:#ffffff22}i{display:block;margin:30px;background:white;width:30px;height:30px;border-radius:50%}
+@media(max-width:700px){strong{display:none}article,button{padding:10px;font-size:12px}header{gap:3px}progress{width:70px}aside{top:82px}small{font-size:10px}footer{bottom:12px}}
 </style>
-<header><h1>STAR<span>SHAFT</span></h1><section><button id=sound>Sound off</button> <button id=help>?</button></section></header>
-<main><article><canvas width=432 height=336></canvas><nav><button>←</button><button>↑</button><button>↓</button><button>→</button></nav><p><small>WASD / ARROWS　 Move & drill</small><small>R　 Recall</small><small>SPACE　 Blast</small></p></article>
-<aside><section><small>DEPTH</small><b id=depth></b></section><p>Battery <label id=charge></label></p><progress></progress><p>Ore in hold <b id=haul></b></p><button id=home>↑ Recall & sell</button><button id=bomb></button><hr><section><small>WORKSHOP</small><b id=cash></b></section><p><small>Upgrade at surface</small></p><div id=shop></div><hr><small>MISSION • STAR CORES</small><p id=target></p><div id=note></div></aside></main>
-<dialog><h2>Recover three fallen stars</h2>Follow the mission arrows to each core. Drive into rock to dig. Tap the mine or hold a direction to steer. Empty tunnels cost no power. Blast clears nearby rock and collects ore.<p>Copper $5 · Gold $12 · Ice $25</p>Recall to bank ore, recharge and restock blasts. Running flat costs half your haul. Cores are always safe. Progress saves locally.<p><button onclick="this.closest('dialog').close()">Resume</button><button onclick="if(confirm('Erase progress?'))reset()">New mine</button></p></dialog>
-<script>
-const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),D=$('dialog'),rand=Math.random
-let s,held,timer,ac,on=false,particles=[],msg=''
-function reset(){s={x:9,y:0,e:24,h:0,m:0,l:[0,0,0],n:1,k:0,a:Array.from({length:61},(_,y)=>Array.from({length:18},()=>!y?0:rand()<.04?4:rand()<.12?3:rand()<.27?2:1)),stars:[[4,12],[14,32],[7,58]]};s.a[1][9]=2;for(let [x,y] of s.stars)s.a[y][x]=5;D.close();msg='';ui()}
-const max=()=>24+12*s.l[0],price=i=>25*(1+s.l[i])**2
-function ui(){
-try{localStorage.starshaft1=JSON.stringify(s)}catch{}
-depth.textContent=s.y+' m';charge.textContent=s.e+' / '+max();$('progress').max=max();$('progress').value=s.e;haul.textContent='$'+s.h;cash.textContent='$'+s.m;bomb.textContent='✹ Blast × '+s.n;bomb.disabled=!s.n
-shop.replaceChildren();['Battery','Drill','Blasts'].forEach((v,i)=>{let a=document.createElement('button'),full=s.l[i]>=[5,2,4][i];a.textContent=v+' '+(1+s.l[i])+' · '+(full?'MAX':'$'+price(i));a.disabled=full||s.y>0||s.m<price(i);a.onclick=()=>{s.m-=price(i);s.l[i]++;recall(false,'Upgrade fitted')};shop.append(a)})
-let [x,y]=s.stars[0]||[]
-target.textContent=x==null?'★★★  Mission complete!':(3-s.stars.length)+' / 3   '+Math.abs(x-s.x)+(x<s.x?'←':'→')+'  '+Math.abs(y-s.y)+(y<s.y?'↑':'↓')
-note.textContent=msg||(s.e<6?'Low power! Recall soon.':'Next core at '+y+' m');if(!y)note.textContent='All stars recovered!'
+<header><strong>STAR<b>SHAFT</b></strong><article><small>⚡ POWER</small><progress></progress></article><article id=load></article><article id=money></article><button id=info>?</button></header>
+<aside><article id=mission></article></aside><section></section><div id=stick><i></i></div>
+<footer><div id=hint>Drag to drive or use WASD • Ram crystals to mine</div><button id=pulse>Pulse</button><button id=dock>↑ Sell & upgrade</button><button id=next>↓ Descend</button></footer>
+<dialog></dialog>
+<script src=three.js></script><script>
+const $=q=>document.querySelector(q),modal=$('dialog'),T=THREE,scene=new T.Scene,cam=new T.PerspectiveCamera(43,1,.1,100),renderer=new T.WebGLRenderer({antialias:true}),rand=Math.random
+document.body.prepend(renderer.domElement)
+function resize(){renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<.73?55:43;cam.updateProjectionMatrix()}
+onresize=resize;resize()
+const sun=new T.DirectionalLight(0xffe4be,2.6)
+sun.position.set(-8,14,5);scene.add(sun,new T.HemisphereLight(0xfff4ee,0x9982b5,1.7))
+const group=p=>{let m=new T.Group;p.add(m);return m},world=group(scene),rig=group(scene),bits=[],materials={},geo={}
+function mesh(p,type,c,x,y,z,w,h,d){
+let m=new T.Mesh(geo[type]??=(type=='box'?new T.BoxGeometry:type=='rock'?new T.DodecahedronGeometry(.6):type=='gem'?new T.OctahedronGeometry(.65):new T.CylinderGeometry(type=='cone'?0:.5,.5,1,10)),materials[c]??=new T.MeshStandardMaterial({color:c,flatShading:true}))
+m.position.set(x,y,z);m.scale.set(w,h,d);p.add(m);return m}
+const box=(p,...a)=>mesh(p,'box',...a),dark=0x202438,yellow=0xffaa12
+function shadow(p,x,z,w){let m=mesh(p,'tube',0x412c46,x,.012,z,w,.012,w*.72);m.material.transparent=true;m.material.opacity=.42;m.material.depthWrite=false}
+shadow(rig,.22,.15,3.1)
+for(let i of [-1,1]){
+box(rig,dark,.87*i,.44,0,.62,.84,2.25)
+for(let j=-4;j<=4;j++)box(rig,0x414359,.87*i,.47,j*.25,.68,.9,.13)
+box(rig,yellow,.87*i,.97,0,.7,.13,1.65)
+box(rig,0xfffddd,.79*i,.83,-1,.43,.26,.23)
+box(rig,dark,i*.49,1.41,.84,.17,1.22,.17)}
+box(rig,yellow,0,.93,0,1.48,.8,2.25);box(rig,0x0b3447,0,1.56,.12,1.28,.72,1.28);box(rig,0x40d6ee,0,1.6,-.54,1,.39,.06);box(rig,yellow,0,1.97,.12,1.46,.17,1.42)
+let drill=group(rig);drill.position.set(0,.72,-1.1);drill.rotation.x=-Math.PI/2
+for(let j=0;j<6;j++)mesh(drill,'cone',j%2?0x95acc4:dark,0,j*.23,0,1.45-j*.22,.68,1.45-j*.22)
+const lamp=new T.PointLight(0x69fbff,10,6);lamp.position.set(0,1,-2);rig.add(lamp)
+const palette=[0xff7624,0x19e9ff,0xff44b7,0x71ff53,0xff3221],names=['Copper','Ice','Ruby','Power','Magma'],zones=['Rust Canyon','Glacier Rift','Violet Hollow','Ember Vault']
+let s,rocks=[],keys={},joy=null,cd=0,msg=0,angle=0,audio
+function save(){try{localStorage.frontier2=JSON.stringify(s)}catch{}}
+function fresh(){cd=0;s={level:0,cash:0,energy:100,cargo:0,count:0,up:[0,0,0],ores:[],x:0,z:0,won:false};build()}
+function build(){
+world.children.forEach(m=>{if(m.isInstancedMesh)m.dispose()});world.clear();rocks=[];let l=s.level,base=[0xb96749,0x4d7991,0x594171,0x75353b][l],stone=[0x713e3e,0x344b69,0x382c58,0x472337][l]
+scene.background=new T.Color([0xffb271,0x99e9ff,0xdf92ff,0xff693d][l]);scene.fog=new T.FogExp2(scene.background,.031)
+box(world,base,0,-.3,0,100,.6,100)
+for(let j=0;j<160;j++){let x=rand()*70-35,z=rand()*70-35
+if(Math.max(Math.abs(x),Math.abs(z))>25){let h=3+rand()*13;for(let k=0;k<3;k++)mesh(world,'tube',k==1?base:stone,x,h*(.2+.34*k),z,10-k,h*.44,10-k)}
+else mesh(world,'rock',stone,x,0,z,rand()*.7,.28,rand()*.8)}
+for(let i of [-1,1])for(let j=-24;j<25;j+=3){box(world,yellow,j,.12,24*i,2,.22,.2);box(world,yellow,24*i,.12,j,.2,.22,2)}
+for(let i of [-1,1]){box(world,dark,3*i,1.6,2,1,3.2,1);box(world,yellow,3*i,2,2,1.1,1.6,1.1);box(world,0x69ffff,3*i,3.3,2,1,.22,1)}
+box(world,dark,0,.02,0,7,.05,5)
+for(let j=-3;j<=3;j++)box(world,0x687280,j,.055,0,.9,.04,4.7)
+if(!s.ores.length)for(let x=-5;x<=5;x++)for(let z=-5;z<=5;z++){
+if(!z&&!x||rand()<.2&&x)continue
+let v=rand(),type=!x&&z==-1?1:v<.1?4:v<.18?3:v<.32?2:v<.6?1:0
+s.ores.push([x*4.3+rand()-0.5,z*4.3+rand()-.5,type,3+l+(type==2?3:0)])}
+s.ores.forEach(([x,z,t,h],id)=>{
+if(h<=0)return
+let m=group(world);m.position.set(x,0,z);shadow(m,.4,.2,3.6)
+for(let j=0;j<5;j++){let a=j*2.5,b=mesh(m,'rock',stone,Math.sin(a)*.74,.44,Math.cos(a)*.74,1.8,1.5,1.68);b.rotation.y=a}
+for(let j=-1;j<=1;j++){let b=mesh(m,'gem',palette[t],j*.53,1.26,0,.86,j?2:3,.91);b.rotation.z=-j*.48;b.material.emissive.setHex(palette[t]);b.material.emissiveIntensity=.38}
+m.rotation.y=rand()*3;rocks.push({m,id,t,x,z})})
+// Batch stationary terrain by geometry and material.
+let batches=new Map()
+for(let m of [...world.children])if(m.isMesh){
+ let key=m.geometry.id+'-'+m.material.id
+ if(!batches.has(key))batches.set(key,[])
+ batches.get(key).push(m)
 }
-function tone(f){if(!on)return;let o=ac.createOscillator(),v=ac.createGain();o.frequency.value=f;o.type='triangle';o.connect(v);v.connect(ac.destination);v.gain.setValueAtTime(.18,ac.currentTime);v.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.16);o.start();o.stop(ac.currentTime+.17)}
-sound.onclick=()=>{ac??=new AudioContext;on=!on;sound.textContent=on?'Sound on':'Sound off';tone(660)}
-help.onclick=()=>{stopDrive();D.showModal()}
-function recall(loss=false,t=''){stopDrive();let h=loss?Math.floor(s.h/2):s.h;s.m+=h;s.h=0;s.y=0;s.x=9;s.e=max();s.n=1+s.l[2];msg=t||((loss?'Rescued • ':'Sold • ')+'+$'+h);tone(440);ui()}
-home.onclick=()=>recall()
-function dig(x,y){let a=s.a[y]?.[x];if(!a)return;s.a[y][x]=0;s.h+=[0,0,5,12,25,50][a];if(a===5){s.stars=s.stars.filter(p=>p[1]!=y);msg='Star recovered! +$50'}tone([0,95,350,520,740,990][a]);for(let i=0;i<8;i++)particles.push([24*x+12,24*y+12,rand()*4-2,-rand()*3,18,a])}
-bomb.onclick=()=>{if(!s.n)return;s.n--;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)if(i*i+j*j<=5)dig(s.x+i,s.y+j);ui()}
-let dirs=[[-1,0],[0,-1],[0,1],[1,0]]
-function move(i){let x=s.x+dirs[i][0],y=s.y+dirs[i][1],a=s.a[y]?.[x];if(a==null)return;msg='';s.x=x;s.y=y;if(a){s.e-=Math.max(1,1+Math.floor(y/20)-s.l[1]);dig(x,y)}if(s.e<=0)return recall(true);if(!y)s.e=max();ui()}
-function stopDrive(){clearInterval(timer);held=null}
-function drive(i){stopDrive();held=i;timer=setInterval(()=>move(i),155);move(i)}
-onkeydown=e=>{if(D.open||e.repeat)return;let k=e.key.toLowerCase(),i=['arrowleft','arrowup','arrowdown','arrowright'].indexOf(k);if(i<0)i=['a','w','s','d'].indexOf(k);if(i>=0){e.preventDefault();drive(i)}if(k=='r')recall();if(k==' '){e.preventDefault();bomb.click()}}
-onkeyup=onblur=onpointerup=onpointercancel=stopDrive
-document.querySelectorAll('nav button').forEach((b,i)=>b.onpointerdown=()=>drive(i))
-let cam=0
-c.onpointerdown=e=>{let x=e.offsetX*432/c.clientWidth-s.x*24-12,y=e.offsetY*336/c.clientHeight-(s.y-cam)*24-12;drive(Math.abs(x)>Math.abs(y)?x<0?0:3:y<0?1:2)}
-try{s=JSON.parse(localStorage.starshaft1)}catch{}s?ui():reset()
-function r(x,y,w,h,f){g.fillStyle=f;g.fillRect(Math.round(x),Math.round(y),w,h)}
-let colors=['','#ae7580','#ff8445','#ffd345','#48dedf','#ff59ad']
-function draw(t){
-cam=Math.min(47,Math.max(-5,s.y-6))
-r(0,0,432,336,'#100e20')
-g.save();g.translate(0,-cam*24)
-if(cam<1){
-for(let i=0;i<144;i++)r(0,i-120,432,1,'hsl('+(253+i*.99)+' 69% '+(26+i*.36)+'%)')
-for(let i=1;i<65;i++)r(i*127%432,i*i%91-117,1+i%2,1,'#ffd5cb')
-for(let i=-31;i<=31;i++){let w=Math.sqrt(961-i*i);if(i<5||i%6)r(304-w,i-46,w*2,1,'#ffe499')}
-for(let j=0;j<3;j++)for(let x=0;x<432;x+=3){let h=Math.floor((Math.abs(Math.sin(x/47+j*4)) *42+Math.sin(x/9)*6+44-j*17)/3)*3;r(x,24-h,3,h,['#a95275','#583564','#282142'][j])}
-for(let x of [39,83,377]){r(x,-36,5,60,'#201936');r(x-3,-39,11,4,'#ff9450');for(let i=0;i<44;i++)r(39+i,-33+Math.sin(i/44*Math.PI)*10,1,2,'#211932')}
-r(31,-8,68,32,'#16152b');r(26,-11,79,6,'#fc7953');for(let i=0;i<5;i++)r(38+i*12,1,8,9,'#ffc763')
+for(let list of batches.values()){
+ let batch=new T.InstancedMesh(list[0].geometry,list[0].material,list.length)
+ list.forEach((m,i)=>{m.updateMatrix();batch.setMatrixAt(i,m.matrix);world.remove(m)})
+ world.add(batch)
 }
-for(let y=Math.max(1,cam);y<=cam+13;y++)for(let x=0;x<18;x++){
-let a=s.a[y][x];if(!a)continue;g.save();g.translate(x*24,y*24)
-let z=x*733+y*139+x*y*21,h=[337,257,190,190][Math.floor(y/20)],l=20+z%7
-let rock=d=>'hsl('+h+' 26% '+(l+d)+'%)'
-r(0,0,24,24,rock(-8));r(1,1,23,21,rock(0));r(2,1,21,2,rock(6))
-for(let i=1;i<=6;i++)r((z*i)%19,z*i*i%18+3,2+i%4,2,rock(i%2?4:-5))
-if(y==1){r(0,0,24,4,'#ee8851');r(0,0,24,2,'#ffca72');r(z%16,3,6,3,'#c26049')}
-if(a>1&&a<5)for(let [u,v] of [[5,10],[13,5],[12,15]]){r(u-1,v-1,9,8,'#21182e');r(u,v,7,5,colors[a]);r(u+1,v-1,4,2,'#fff4bc');r(u+5,v+2,2,3,'#81395988')}
-if(a==5){g.shadowColor='hotpink';g.shadowBlur=12;g.fillStyle='pink';g.font='22px serif';g.fillText('★',2,20)}
-g.restore()}
-for(let p of particles){p[0]+=p[2];p[1]+=p[3];p[3]+=.18;p[4]--;r(p[0],p[1],3,3,colors[p[5]])}particles=particles.filter(p=>p[4]>0)
-g.translate(s.x*24,s.y*24)
-g.shadowColor='#ffbd44';g.shadowBlur=12;r(2,5,20,15,'orange');g.shadowBlur=0
-r(0,15,24,8,'#070c17');for(let i=2;i<24;i+=5)r(i,17,3,4,'#66657a')
-r(2,9,20,7,'#ff9028');r(5,3,14,10,'#ffca36');r(6,5,12,7,'#112339');r(8,6,8,3,'#63ffff');r(3,11,4,3,'white');r(17,11,4,3,'white');r(11,0,2,3,'white');r(10,-2,4,3,Math.sin(t/150)>0?'red':'pink')
-g.restore();requestAnimationFrame(draw)}
-requestAnimationFrame(draw)
+rig.position.set(s.x,0,s.z);cam.position.set(s.x,15,s.z+13);save();hud()}
+const power=()=>100+s.up[0]*45,cap=()=>8+s.up[2]*5,goal=()=>12+s.level*8
+function hud(){
+$('progress').max=power();$('progress').value=s.energy
+$('#load').innerHTML='<small>HOLD '+s.count+'/'+cap()+'</small>$'+s.cargo
+money.innerHTML='<small>BANK</small><b>$'+s.cash+'</b>'
+let n=s.ores.filter(a=>a[3]<=0&&a[2]<3).length
+mission.innerHTML='<small>'+s.level*250+' M　 /　 '+zones[s.level].toUpperCase()+'</small>'+(s.won?'★ Frontier cleared':n>=goal()?'Lift unlocked ↓':'Mine veins　<b>'+n+' / '+goal()+'</b>')
+next.disabled=n<goal()||s.won;next.textContent=s.level===3?'★ Finish':'↓ Descend'
+pulse.textContent=cd>0?'Pulse '+Math.ceil(cd)+'s':'◎ Pulse'
+hint.textContent=s.count>=cap()?'Hold full • Sell your ore':s.energy<25?'Low power • Find green crystals or sell':'Drag or use WASD • Drive into crystals • Avoid red'}
+function say(v){$('section').textContent=v;msg=1.3}
+function beep(f){if(!audio)return;let o=audio.createOscillator(),v=audio.createGain();o.frequency.value=f;o.connect(v);v.connect(audio.destination);v.gain.setValueAtTime(.09,audio.currentTime);v.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.14);o.start();o.stop(audio.currentTime+.15)}
+function burst(x,z,c){for(let j=0;j<9;j++){let b=box(scene,c,x,1,z,.19,.19,.19);bits.push({b,v:new T.Vector3(rand()*8-4,rand()*7,rand()*8-4)})}}
+function hit(a,d){
+if(a.t<3&&s.count>=cap()){say('Hold full • Sell first');return}
+let o=s.ores[a.id];o[3]-=d;burst(a.x,a.z,palette[a.t]);beep(100)
+if(o[3]<=0){
+world.remove(a.m);rocks.splice(rocks.indexOf(a),1)
+let value=[18,35,65][a.t]*(1+s.level)
+if(a.t<3){s.count++;s.cargo+=value;say(names[a.t]+'  +$'+value)}
+else if(a.t===3){s.energy=Math.min(power(),s.energy+40);say('Power restored')}
+else if(d<10){s.energy-=32;say('Magma! −32 power')}else say('Magma cleared')
+beep(420+a.t*100)
+}else a.m.scale.multiplyScalar(.93)
+hud();save()}
+function stop(){keys={};joy=null;stick.style.display='none'}
+function show(html){stop();modal.innerHTML=html+'<button onclick="modal.close()">Resume driving</button>';modal.showModal()}
+function sell(rescue=false){let amount=rescue?Math.floor(s.cargo/2):s.cargo;s.cash+=amount;s.count=s.cargo=s.x=s.z=0;s.energy=power();rig.position.set(0,0,0);shop((rescue?'Rescue • half haul':'Ore sold')+' +$'+amount)}
+function shop(title){save();hud();show('<small>DEPOT　 /　 $'+s.cash+'</small><h2>'+title+'</h2>'+s.up.map((n,i)=>'<button '+(n>=5||s.cash<cost(i)?'disabled':'')+' onclick="buy('+i+')">'+['Battery +45','Drill +1 damage','Storage +5'][i]+'　'+(n>=5?'MAX':'$'+cost(i))+'</button>').join(''))}
+function cost(i){return 75*(1+s.up[i])**2}
+function buy(i){s.cash-=cost(i);s.up[i]++;s.energy=power();shop('Upgrade installed')}
+dock.onclick=()=>sell()
+next.onclick=()=>{s.cash+=s.cargo+250*(s.level+1);s.cargo=s.count=0;if(s.level===3){s.won=true;save();hud();show('<h2>Frontier cleared</h2>Four mines conquered. Banked $'+s.cash);return}
+s.level++;s.energy=power();s.x=s.z=0;s.ores=[];build();shop(zones[s.level])}
+info.onclick=()=>show('<h2>Starshaft • Frontier</h2>Hold and drag anywhere to steer. Ram veins to drill. Green restores power. Red drains it. Pulse clears nearby hazards safely and mines in a wide radius every 12 seconds. Press Space to trigger it.<p>Sell from anywhere to recharge. If power runs out you lose half your haul. Unlock the lift by clearing ore veins. Descending sells your haul and leaves this zone permanently.</p><a href="classic.html">Play classic</a><button onclick="if(confirm(\'Reset Frontier?\')){fresh();modal.close()}">Restart Frontier</button>')
+pulse.onclick=()=>{if(cd||modal.open)return;cd=12;for(let a of [...rocks])if(Math.hypot(a.x-s.x,a.z-s.z)<6.6)hit(a,20);hud()}
+let start
+onpointerdown=e=>{if(!audio&&window.AudioContext)audio=new AudioContext;if(e.target!==renderer.domElement||modal.open)return;start=[e.clientX,e.clientY];joy=[0,0];stick.style.cssText='display:block;left:'+(start[0]-47)+'px;top:'+(start[1]-47)+'px';$('i').style.transform=''}
+onpointermove=e=>{if(!joy)return;let x=e.clientX-start[0],z=e.clientY-start[1],d=Math.max(35,Math.hypot(x,z));joy=[x/d,z/d];$('i').style.transform='translate('+35*x/d+'px,'+35*z/d+'px)'}
+onpointerup=onpointercancel=onblur=stop
+onkeydown=e=>{if(modal.open)return;keys[e.key.toLowerCase()]=1;if(e.code==='Space'){e.preventDefault();pulse.click()}}
+onkeyup=e=>delete keys[e.key.toLowerCase()]
+let last=0,wait=0
+function frame(t){
+let dt=Math.min(.06,(t-last)/1000);last=t
+if(!modal.open){
+if((msg-=dt)<0)$('section').textContent=''
+if(cd){cd=Math.max(0,cd-dt);pulse.textContent=cd?'Pulse '+Math.ceil(cd)+'s':'◎ Pulse'}
+let [x,z]=joy||[(keys.d||keys.arrowright||0)-(keys.a||keys.arrowleft||0),(keys.s||keys.arrowdown||0)-(keys.w||keys.arrowup||0)]
+wait-=dt
+if(Math.hypot(x,z)>.1){
+let d=Math.max(1,Math.hypot(x,z)),speed=dt*8/d
+angle=Math.atan2(-x,-z);rig.rotation.y=angle;drill.rotation.y+=dt*22
+let nx=T.MathUtils.clamp(s.x+x*speed,-23,23),nz=T.MathUtils.clamp(s.z+z*speed,-23,23)
+let a=rocks.find(a=>Math.hypot(nx-a.x,nz-a.z)<2.38&&Math.hypot(nx-a.x,nz-a.z)<Math.hypot(s.x-a.x,s.z-a.z))
+if(a){if(wait<=0){wait=.16;if(a.t>=3||s.count<cap())s.energy-=2;hit(a,1+s.up[1]);if(s.energy<=0)sell(true)}}
+else{s.x=nx;s.z=nz;rig.position.set(nx,0,nz)}
+}
+cam.position.lerp(new T.Vector3(s.x,innerWidth<700?18:14,s.z+12),dt*7)
+cam.lookAt(cam.position.x,0,cam.position.z-12)
+for(let a of [...bits]){a.v.y-=19*dt;a.b.position.addScaledVector(a.v,dt);a.b.rotation.x+=dt*7;if(a.b.position.y<0){scene.remove(a.b);bits.splice(bits.indexOf(a),1)}}
+}
+for(let a of rocks)a.m.visible=Math.abs(a.x-s.x)<24&&a.z-s.z<13&&s.z-a.z<26;renderer.render(scene,cam);requestAnimationFrame(frame)}
+try{s=JSON.parse(localStorage.frontier2)}catch{}s?build():fresh();requestAnimationFrame(frame)
 </script>
