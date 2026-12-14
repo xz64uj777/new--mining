@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Living Mine | Field Test 06</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Living Mine | Field Test 07</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#19232b;color:#eaf0f2;font:14px system-ui,sans-serif;overflow:hidden}canvas{width:100%;height:100%;display:block;touch-action:none;outline:none}#hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:12px;gap:8px}header,footer,.panel{background:#142029ed;border:1px solid #52616b;border-radius:10px;padding:10px;box-shadow:0 4px 18px #0005}header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{font-weight:900;letter-spacing:2px;color:#ffce75}.sub{color:#a8b5bc;font-size:11px;letter-spacing:1px}.stats{display:flex;gap:16px;flex-wrap:wrap}.stat small{display:block;color:#9eacb6;font-size:10px;text-transform:uppercase;letter-spacing:1px}.stat b{font-size:18px}.panel{align-self:flex-start;max-width:320px;font-size:12px;line-height:1.45}#message{color:#ffe1a3;min-height:32px}footer{pointer-events:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:780px;align-self:center;width:100%}.wide{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.controls{display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:center}button{pointer-events:auto;touch-action:none;min-height:38px;border-radius:7px;border:1px solid #586973;background:#293a45;color:#eaf0f2;font:700 12px system-ui;padding:8px 11px;cursor:pointer}button:active,button.active{background:#d99a43;color:#101c24;border-color:#ffd083}button.action{background:#d99a43;color:#172028;border-color:#ffd083}button:disabled{opacity:.45;cursor:not-allowed}.help{color:#b6c4cc;font-size:11px;text-align:center}.sectionlabel{font-size:10px;letter-spacing:1px;color:#a5b6c0}#error{position:absolute;inset:30% 10%;display:none;background:#1c272f;padding:24px;border-radius:8px;z-index:5}.legend{display:flex;gap:8px;flex-wrap:wrap}.legend span{color:#b7c5cb} @media(max-width:640px){#hud{padding:6px}header{padding:7px;gap:5px}.stats{gap:10px}.stat b{font-size:14px}.brand{font-size:12px}.sub{font-size:9px}.panel{max-width:245px;padding:7px;font-size:11px}footer{padding:6px;gap:4px}button{font-size:11px;min-height:35px;padding:6px 8px}.help{display:none}.controls{gap:4px}}
 
@@ -73,12 +73,12 @@
 #hud.watching .controls,#hud.watching .mobile-controls,#hud.watching .help{display:none}
 #hud.watching footer{grid-template-columns:1fr}
 #hud.watching footer .wide{grid-column:1/-1}
-#hud.watching #sell{display:none}
+#hud.watching #tipUp,#hud.watching #tipDown{display:none}
 button[hidden]{display:none!important}
 @media(pointer:coarse) and (hover:none){#hud.watching footer{gap:6px;padding-bottom:5px}}
 </style></head><body><canvas id="world" tabindex="0" aria-label="Mining simulation"></canvas>
-<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub">FIELD TEST 06 · WATCH & DISPATCH</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Bucket</small><b id="bucket"></b></div><div class="stat"><small>Truck</small><b id="cargo"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div></div></header>
-<div class="panel"><div class="sectionlabel">WORK ORDER · 01</div><b id="objective">Deliver your first load</b><div id="message" role="status">Lower the open bucket to the ground, then curl left to scoop. Raise, swing over the hauler and uncurl right to dump.</div><div class="legend"><span>■ Brown: topsoil</span><span>■ Rust: iron</span><span>■ Blue: selling pad</span></div><div id="detail"></div></div>
+<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub">FIELD TEST 07 · TRUCK TIPPING</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Bucket</small><b id="bucket"></b></div><div class="stat"><small>Truck</small><b id="cargo"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div></div></header>
+<div class="panel"><div class="sectionlabel">WORK ORDER · 01</div><b id="objective">Deliver your first load</b><div id="message" role="status">Lower the open bucket to the ground, then curl left to scoop. Raise, swing over the hauler and uncurl right to dump.</div><div class="legend"><span>■ Brown: topsoil</span><span>■ Rust: iron</span><span>■ Blue: hopper approach</span></div><div id="detail"></div></div>
 <footer><div class="wide"><button id="exSelect">Excavator 01</button><button id="truckSelect">Hauler 01</button><button id="watchSelect">Watch all</button><button id="camera">Camera: orbit</button><button id="auto">Hire truck driver $500</button><button id="autoEx">Hire excavator $750</button><button id="save">Save</button><button id="reset">Reset</button></div>
 <div class="controls"><span class="sectionlabel">DRIVE</span><button data-hold="w">▲</button><button data-hold="s">▼</button><button data-hold="a">↶</button><button data-hold="d">↷</button></div><div class="controls" id="arm"><span class="sectionlabel">ARM</span><button data-hold="q">Swing L</button><button data-hold="e">Swing R</button><button data-hold="r">Raise</button><button data-hold="f">Lower</button><button data-hold="z">Retract</button><button data-hold="x">Extend</button><button data-hold="j">Curl</button><button data-hold="k">Dump</button></div>
 <div class="mobile-controls" id="mobileControls" aria-label="Mobile equipment controls">
@@ -86,13 +86,13 @@ button[hidden]{display:none!important}
 <div class="track-bank"><div class="track-title">Tracks</div><div class="track-pair"><div class="track-channel"><div id="trackLeft" class="track-lever" role="group" aria-label="Left track lever"><span class="knob"></span></div>L</div><div class="track-channel"><div id="trackRight" class="track-lever" role="group" aria-label="Right track lever"><span class="knob"></span></div>R</div></div><div class="stick-help">Fwd / rev</div></div>
 <div class="stick-unit" id="rightUnit"><div class="stick-title">Right joystick</div><div id="rightStick" class="joystick" role="group" aria-label="Right joystick: boom and bucket curl"><span class="knob"></span></div><div class="stick-help">Boom · left curl / right dump</div></div>
 </div>
-<div class="wide"><button class="action" id="sell">SELL LOAD / U</button><button id="sendTruck" hidden>Send partial load</button></div><div class="wide help">WASD drive · Q/E slew · R/F lift · Z/X reach · J/K curl/dump · 1/2 switch · 3 watch · C camera · drag to orbit · scroll to zoom</div></footer></div><div id="error" role="alert"></div>
+<div class="wide"><button class="action" id="tipUp" data-hold="u" hidden>▲ RAISE BED</button><button id="tipDown" data-hold="i" hidden>▼ LOWER BED</button><button id="sendTruck" hidden>Send partial load</button></div><div class="wide help">WASD drive · Q/E slew · R/F lift · Z/X reach · J/K curl/dump · U/I raise/lower truck bed · 1/2 switch · 3 watch · C camera · drag to orbit · scroll to zoom</div></footer></div><div id="error" role="alert"></div>
 <script src="https://cdn.babylonjs.com/babylon.js"></script><script>
 "use strict";
 function createModel(){
  const tiles=[];
  for(let x=4.5;x<=22.5;x+=3)for(let z=-10.5;z<=10.5;z+=3)tiles.push({x,z,h:0,ore:((Math.round(x/3)+Math.round(z/3))%3!==0)});
- return {v:1,cash:12000,sold:0,dug:0,tiles,bucket:{dirt:0,ore:0},load:{dirt:0,ore:0},ex:{x:0,z:0,yaw:Math.PI/2,slew:0,lift:.1,reach:4.5,curl:0,bucketPose:2},truck:{x:-3,z:4,yaw:0},auto:false};
+ return {v:1,cash:12000,sold:0,dug:0,tiles,bucket:{dirt:0,ore:0},load:{dirt:0,ore:0},ex:{x:0,z:0,yaw:Math.PI/2,slew:0,lift:.1,reach:4.5,curl:0,bucketPose:2},truck:{x:-3,z:4,yaw:0,tip:0},auto:false};
 }
 function mass(c){return c.dirt+c.ore}
 function bucketPose(e,baseY,angle=e.curl||0){
@@ -122,7 +122,7 @@ function aboveBed(p,t,truckY){
  return Math.abs(x)<=1.04&&z>=-1.93&&z<=.62&&p.y>=truckY+2.15;
 }
 function dumpArc(s,baseY,truckY,from,to){
- if(to>=from||mass(s.bucket)<=1e-8)return {tons:0,reason:""};
+ if((s.truck.tip||0)>.08||to>=from||mass(s.bucket)<=1e-8)return {tons:0,reason:""};
  const active=Math.min(from,1.12)-Math.max(to,0);
  if(active<=0)return {tons:0,reason:""};
  const count=Math.max(1,Math.ceil(active/.025)),step=active/count;
@@ -162,6 +162,7 @@ function planDig(s,baseY){
  return best;
 }
 function planDump(s,baseY,truckY){
+ if((s.truck.tip||0)>.08)return null;
  const e=s.ex,t=s.truck,x=t.x-Math.sin(t.yaw)*.65,z=t.z-Math.cos(t.yaw)*.65,d=Math.hypot(x-e.x,z-e.z);
  if(d<2.2||d>7.5)return null;
  const target={slew:Math.atan2(x-e.x,z-e.z)-e.yaw,reach:Math.max(2.7,Math.min(7,d)),lift:Math.min(3.5,Math.max(2.8,truckY-baseY+2.8))};
@@ -174,6 +175,22 @@ function angleDelta(a,b){return Math.atan2(Math.sin(b-a),Math.cos(b-a))}
 function dispatchDecision(cargo,phase,excavatorAuto,sendRequested){
  if(excavatorAuto&&phase==="dump")return false;
  return cargo>=16-1e-6||(sendRequested&&cargo>.01);
+}
+state.truck.tip=Math.max(0,Math.min(1.02,Number(state.truck.tip)||0));
+function rearOverHopper(t){
+ const x=t.x-Math.sin(t.yaw)*2.25,z=t.z-Math.cos(t.yaw)*2.25;
+ return Math.abs(x+23.25)<=1.6&&Math.abs(z-11)<=2&&Math.sin(t.yaw)>.65;
+}
+function discharge(s,dt){
+ if((s.truck.tip||0)<.48||!rearOverHopper(s.truck))return 0;
+ const total=s.load.dirt+s.load.ore;
+ if(total<=1e-8)return 0;
+ const amount=Math.min(total,dt*7*Math.min(1,(s.truck.tip-.48)/.26));
+ if(amount<=0)return 0;
+ const dirt=amount*s.load.dirt/total,ore=amount-dirt;
+ s.load.dirt=Math.max(0,s.load.dirt-dirt);s.load.ore=Math.max(0,s.load.ore-ore);
+ s.sold+=amount;s.cash+=dirt*12+ore*85;
+ return amount;
 }
 function save(show=true){try{localStorage.setItem(key,JSON.stringify(state));dirty=false;if(show)say("Quarry saved on this device.")}catch(e){if(show)say("Browser storage unavailable.")}}
 function start(){
@@ -189,7 +206,24 @@ const earth=mat("earth","#937451"),soil=mat("soil","#a18764"),iron=mat("iron","#
 function box(name,w,h,d,x,y,z,m,parent=null){const a=B.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);a.parent=parent;a.position=V(x,y,z);a.material=m;return a}
 function cyl(name,d,h,x,y,z,m,parent=null){const a=B.MeshBuilder.CreateCylinder(name,{diameter:d,height:h,tessellation:12},scene);a.parent=parent;a.position=V(x,y,z);a.material=m;return a}
 box("world",90,.4,80,0,-3.5,0,grass);box("yard",42,3.3,45,-18,-1.65,0,soil);box("quarry base",24,.3,26,15,-3.15,0,stone);
-box("haul road",38,.07,5,-14,.035,11,road);box("sale",8,.12,8,-20,.06,11,blue);box("sale office",4,3,3,-25,1.5,11,steel);box("office roof",4.5,.3,3.5,-25,3.1,11,dark);
+box("haul road",38,.07,5,-14,.035,11,road);
+box("hopper approach",5,.055,5,-19,.06,11,blue);
+const hopperX=-23.25,hopperZ=11;
+box("receiving opening",3.3,.06,4.3,hopperX,.09,hopperZ,dark);
+for(const z of [-2.3,2.3]){box("hopper retaining wall",3.8,.65,.22,hopperX,.34,hopperZ+z,steel);box("yellow edge",3.8,.08,.25,hopperX,.71,hopperZ+z,gold)}
+box("rear hopper wall",.25,.75,4.6,hopperX-1.85,.39,hopperZ,steel);
+for(let z=-1.8;z<=1.8;z+=.45)box("grizzly bar",2.9,.09,.065,hopperX,.14,hopperZ+z,steel);
+for(const z of [-1.6,1.6])box("wheel stop",.25,.12,.6,-21.95,.1,11+z,gold);
+const conveyor=box("feed conveyor",5.3,.32,1.15,-27,.95,11,steel);conveyor.rotation.z=-.35;
+const belt=box("rubber conveyor belt",5.1,.07,.94,-27,1.15,11,dark);belt.rotation.z=-.35;
+for(const x of [-25.6,-28.4])for(const z of [-.47,.47])box("conveyor support",.18,1.4,.18,x,.7,11+z,steel);
+const stock=box("receiving stockpile",3.3,.2,3,-29,.12,11,earth);
+const hopperSign=box("receiving sign",.15,1.1,3.3,-25.4,1.85,13.8,steel);
+const signTex=new B.DynamicTexture("hopper sign",{width:512,height:256},scene,false);
+signTex.drawText("RECEIVING",null,100,"bold 56px Arial","#ffe0a0","#26343c",true);signTex.drawText("BACK IN  •  TIP",null,190,"bold 38px Arial","#ffffff",null,true);
+const signMat=new B.StandardMaterial("receiving label",scene);signMat.diffuseTexture=signTex;signMat.emissiveColor=new B.Color3(.45,.45,.45);
+const sign=B.MeshBuilder.CreatePlane("hopper instructions",{width:3.1,height:1.2,sideOrientation:B.Mesh.DOUBLESIDE},scene);sign.position=V(-25.3,1.85,13.8);sign.rotation.y=Math.PI/2;sign.material=signMat;
+
 for(let i=0;i<7;i++)box("road mark",1.4,.025,.15,-5-i*4,.09,11,white);
 for(let i=0;i<12;i++){const a=i*Math.PI/6,x=32*Math.cos(a),z=28*Math.sin(a);if(x<-28&&Math.abs(z)<16)continue;const rock=B.MeshBuilder.CreatePolyhedron("boulder",{type:1,size:1.3+(i%3)*.4},scene);rock.position=V(x,-2.7,z);rock.material=stone}
 const tileMeshes=state.tiles.map((t,i)=>box("cell"+i,2.99,1,2.99,t.x,0,t.z,earth));
@@ -202,7 +236,15 @@ const upper=new B.TransformNode("turret",scene);upper.parent=exRoot;upper.positi
 box("engine",1.8,1,1.65,0,.55,-.35,gold,upper);box("counterweight",1.9,.85,.7,0,.45,-1.15,gold,upper);box("cab",.78,1.35,1.2,-.54,.94,.49,dark,upper);box("windshield",.72,.86,.035,-.54,1.12,1.10,glass,upper);
 box("truck frame",2.4,.48,4.8,0,.85,0,steel,truckRoot);box("truck cab",2.2,1.7,1.45,0,1.72,1.55,gold,truckRoot);box("truck glass",1.88,.76,.04,0,2.09,2.29,glass,truckRoot);
 for(const x of [-1.15,1.15])for(const z of [-1.55,1.55]){const w=cyl("tire",1.1,.5,x,.62,z,dark,truckRoot);w.rotation.z=Math.PI/2;const hub=cyl("hub",.47,.53,x,.62,z,steel,truckRoot);hub.rotation.z=Math.PI/2}
-box("bed",2.35,.27,2.8,0,1.28,-.65,gold,truckRoot);for(const x of [-1.1,1.1])box("side",.13,.75,2.8,x,1.77,-.65,gold,truckRoot);box("tailgate",2.3,.75,.13,0,1.77,-2,gold,truckRoot);box("headboard",2.3,.75,.13,0,1.77,.7,gold,truckRoot);const pile=box("cargo",1.99,.6,2.5,0,1.45,-.65,earth,truckRoot);
+const bedRoot=new B.TransformNode("rear bed hinge",scene);bedRoot.parent=truckRoot;bedRoot.position=V(0,1.28,-2.03);
+box("bed",2.35,.27,2.8,0,0,1.38,gold,bedRoot);for(const x of [-1.1,1.1])box("side",.13,.75,2.8,x,.49,1.38,gold,bedRoot);
+box("headboard",2.3,.75,.13,0,.49,2.73,gold,bedRoot);
+const gate=new B.TransformNode("tailgate hinge",scene);gate.parent=bedRoot;gate.position=V(0,.86,.03);box("tailgate",2.3,.75,.13,0,-.37,0,gold,gate);
+const pile=box("cargo",1.99,.6,2.5,0,.25,1.38,earth,bedRoot);
+const hoist=box("hydraulic hoist",.22,1,.22,0,0,0,steel,truckRoot);
+const dischargeBits=Array.from({length:12},(_,i)=>{const m=box("falling ore "+i,.12,.12,.12,0,0,0,earth,truckRoot);m.isVisible=false;return m});
+let flowTime=0,flowActive=false;
+
 const boom=box("boom",.38,1,.46,0,0,0,gold),stick=box("stick",.27,1,.34,0,0,0,gold),ram=box("hydraulic",.12,1,.12,0,0,0,steel);
 const bucketYaw=new B.TransformNode("bucket heading",scene),bucket=new B.TransformNode("bucket hinge",scene);bucket.parent=bucketYaw;
 const profile=[[-.46,-.40],[.02,-.50],[.35,-.27],[.38,.25],[.06,.65],[-.46,.78]];
@@ -214,7 +256,7 @@ const pin=cyl("bucket hinge pin",.22,1.12,0,0,0,dark,bucket);pin.rotation.z=Math
 const bucketOre=box("bucket material",.84,.45,.82,0,-.10,.13,earth,bucket);
 
 const marker=B.MeshBuilder.CreateTorus("target",{diameter:1.6,thickness:.07,tessellation:28},scene);marker.material=white;
-const sales={x:-20,z:11},loading={x:-3,z:4};
+const sales={x:-21,z:11},approachPad={x:-17,z:11},loading={x:-3,z:4};
 function tileAt(x,z){return tileAtState(state,x,z)}
 function ground(x,z){const t=tileAt(x,z);return t?t.h:x>3?-3.2:0}
 function tip(){const e=state.ex,a=e.yaw+e.slew;return {x:e.x+Math.sin(a)*e.reach,z:e.z+Math.cos(a)*e.reach,y:ground(e.x,e.z)+e.lift}}
@@ -226,7 +268,13 @@ truckRoot.position=V(t.x,ground(t.x,t.z),t.z);truckRoot.rotation.y=t.yaw;
 const base=V(e.x+Math.sin(a)*.65,y+1.7,e.z+Math.cos(a)*.65),joint=V(e.x+Math.sin(a)*e.reach*.58,y+Math.max(2.5,e.lift+1.5),e.z+Math.cos(a)*e.reach*.58),end=V(p.x,p.y+.45,p.z);
 beam(boom,base,joint);beam(stick,joint,end);beam(ram,base.add(V(0,-.25,0)),joint.add(V(0,-.3,0)));
 const pose=bucketPose(e,y);bucketYaw.position=V(pose.pivot.x,pose.pivot.y,pose.pivot.z);bucketYaw.rotation.y=a;bucket.rotation.x=e.curl||0;bucketOre.isVisible=mass(state.bucket)>.01;bucketOre.scaling.y=Math.max(.03,mass(state.bucket)/4);bucketOre.material=state.bucket.ore?iron:earth;
-pile.isVisible=mass(state.load)>0;pile.scaling.y=Math.max(.1,mass(state.load)/16);pile.position.y=1.42+.3*pile.scaling.y;pile.material=state.load.ore?iron:earth;
+const tipAngle=t.tip||0;
+bedRoot.rotation.x=-tipAngle;gate.rotation.x=Math.max(0,Math.min(1.15,(tipAngle-.3)*2.1));
+pile.isVisible=mass(state.load)>.001;pile.scaling.y=Math.max(.04,mass(state.load)/16);pile.position.y=.135+.3*pile.scaling.y;pile.position.z=1.38-Math.min(.75,tipAngle*.6);pile.material=state.load.ore?iron:earth;
+const pinA=V(0,.83,-.15),pinB=V(0,1.28+Math.sin(tipAngle)*1.65,-2.03+Math.cos(tipAngle)*1.65);beam(hoist,pinA,pinB);
+stock.scaling.y=1+Math.min(10,state.sold/20);stock.position.y=.1*stock.scaling.y;
+for(let i=0;i<dischargeBits.length;i++){const m=dischargeBits[i],p=(flowTime*2.6+i/12)%1;m.isVisible=flowActive;m.position=V((i%5-2)*.18,1.25-p*1.16,-2.08-p*.85);m.material=state.load.ore?iron:earth}
+
 const target=tileAt(pose.tooth.x,pose.tooth.z);marker.isVisible=selected==="ex"&&!!target;marker.position=V(pose.tooth.x,(target?target.h:0)+.06,pose.tooth.z);
 if(selected==="watch")return;
 const obj=state[selected],sy=ground(obj.x,obj.z),f=V(Math.sin(obj.yaw),0,Math.cos(obj.yaw));
@@ -241,7 +289,14 @@ function operateBucket(dt,command){
  else{const result=dumpArc(state,baseY,ground(state.truck.x,state.truck.z),from,to);if(result.tons>0)say("Dumping into Hauler 01 · "+fmtT(mass(state.load))+" / 16 t");else if(result.reason&&mass(state.bucket)>.01)say(result.reason)}
  e.curl=to;dirty=true;
 }
-function deliver(){if(dist(state.truck,sales)>4){say("Drive Hauler 01 onto the blue sales pad.");return}const v=sell(state);if(!v){say("Truck is empty.");return}dirty=true;say("Delivered materials for $"+v.toLocaleString()+".")}
+function tipTruck(dt,command){
+ const t=state.truck,old=t.tip||0;t.tip=clamp(old+command*dt*.62,0,1.02);
+ if(Math.abs(t.tip-old)>1e-8)dirty=true;
+}
+function unloadTruck(dt){
+ flowTime+=dt;const n=discharge(state,dt);flowActive=n>0;
+ if(n>0){dirty=true;say("Discharging into receiving hopper · "+fmtT(mass(state.load))+" t left");if(mass(state.load)<.001)say("Delivery complete — lower bed before driving.")}
+}
 function watchView(){
  view=0;watchTop=false;orbit.detachControl();scene.activeCamera=orbit;orbit.attachControl(canvas,true);
  const e=state.ex,t=state.truck;
@@ -299,24 +354,30 @@ bindTouch("leftStick","left");bindTouch("rightStick","right");bindTouch("trackLe
 if(touchMode.addEventListener)touchMode.addEventListener("change",resetTouch);
 document.addEventListener("visibilitychange",()=>{if(document.hidden){resetTouch();keys.clear();held.clear()}});
 
-function press(k){if(k==="1")choose("ex");else if(k==="2")choose("truck");else if(k==="3")choose("watch");else if(k==="c")toggleCamera();else if(k===" "||k==="u"){if(selected==="truck")deliver()}}
-window.addEventListener("keydown",e=>{if(["w","a","s","d","q","e","r","f","z","x","j","k","1","2","3","c"," ","u"].includes(e.key.toLowerCase())){e.preventDefault();const k=e.key.toLowerCase();keys.add(k);if(!e.repeat)press(k)}});
+function press(k){if(k==="1")choose("ex");else if(k==="2")choose("truck");else if(k==="3")choose("watch");else if(k==="c")toggleCamera();}
+window.addEventListener("keydown",e=>{if(["w","a","s","d","q","e","r","f","z","x","j","k","1","2","3","c"," ","u","i"].includes(e.key.toLowerCase())){e.preventDefault();const k=e.key.toLowerCase();keys.add(k);if(!e.repeat)press(k)}});
 window.addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));window.addEventListener("blur",()=>{keys.clear();held.clear();resetTouch()});
 document.querySelectorAll("[data-hold]").forEach(b=>{b.addEventListener("pointerdown",e=>{e.preventDefault();b.setPointerCapture(e.pointerId);held.set(e.pointerId,b.dataset.hold)});const release=e=>held.delete(e.pointerId);b.addEventListener("pointerup",release);b.addEventListener("pointercancel",release);b.addEventListener("lostpointercapture",release)});
 const down=k=>keys.has(k)||Array.from(held.values()).includes(k),axis=(a,b)=>Number(down(a))-Number(down(b));
-$("exSelect").onclick=()=>choose("ex");$("truckSelect").onclick=()=>choose("truck");$("watchSelect").onclick=()=>choose("watch");$("sendTruck").onclick=()=>{if(state.auto&&autoPhase==="wait"&&mass(state.load)>.01){sendRequested=true;say("Partial load dispatch requested; waiting for bucket to clear.");}};$("camera").onclick=toggleCamera;$("auto").onclick=autoToggle;$("autoEx").onclick=toggleEx;$("sell").onclick=deliver;$("save").onclick=()=>save();$("reset").onclick=()=>{if(confirm("Reset this quarry and all progress?")){try{localStorage.removeItem(key)}catch(e){}location.reload()}};
+$("exSelect").onclick=()=>choose("ex");$("truckSelect").onclick=()=>choose("truck");$("watchSelect").onclick=()=>choose("watch");$("sendTruck").onclick=()=>{if(state.auto&&autoPhase==="wait"&&mass(state.load)>.01){sendRequested=true;say("Partial load dispatch requested; waiting for bucket to clear.");}};$("camera").onclick=toggleCamera;$("auto").onclick=autoToggle;$("autoEx").onclick=toggleEx;$("save").onclick=()=>save();$("reset").onclick=()=>{if(confirm("Reset this quarry and all progress?")){try{localStorage.removeItem(key)}catch(e){}location.reload()}};
 function canDrive(x,z,from){if(x<-29||x>24||z<-13||z>15)return false;const h=ground(x,z);return Math.abs(h-ground(from.x,from.z))<.45&&h>-3}
 function advance(o,dx,dz){const nx=o.x+dx,nz=o.z+dz;if(canDrive(nx,nz,o)){o.x=nx;o.z=nz;dirty=true}}
 function driveAI(dt){
  const t=state.truck;
  if(autoPhase==="wait"){
+  if((t.tip||0)>.001){tipTruck(dt,-1);return}
   const cargo=mass(state.load);
   if(dispatchDecision(cargo,exPhase,state.exAuto,sendRequested)){autoPhase="toSale";sendRequested=false}
   else if(cargo<=.01&&state.exAuto&&exStatus==="Truck out of reach"&&dist(t,loading)>.4&&dist(state.ex,loading)<7.5)autoPhase="return";
  }
  if(autoPhase==="wait")return;
- const dest=autoPhase==="toSale"?sales:loading,d=dist(t,dest);
- if(d<.35){if(autoPhase==="toSale"){deliver();autoPhase="return"}else{autoPhase="wait";exDelay=0}return}
+ if(autoPhase==="tip"){tipTruck(dt,1);if(mass(state.load)<=1e-6)autoPhase="lower";return}
+ if(autoPhase==="lower"){tipTruck(dt,-1);if(t.tip<=.001)autoPhase="return";return}
+ if((t.tip||0)>.001){tipTruck(dt,-1);return}
+ if(autoPhase==="align"){const delta=angleDelta(t.yaw,Math.PI/2);t.yaw+=Math.max(-dt*1.4,Math.min(dt*1.4,delta));dirty=true;if(Math.abs(delta)<.025){t.yaw=Math.PI/2;autoPhase="reverse"}return}
+ if(autoPhase==="reverse"){if(dist(t,sales)<.05){autoPhase="tip";return}advance(t,-Math.min(2.2*dt,Math.max(0,t.x-sales.x)),clamp(sales.z-t.z,-dt,dt));return}
+ const dest=autoPhase==="toSale"?approachPad:loading,d=dist(t,dest);
+ if(d<.12){if(autoPhase==="toSale"){t.x=dest.x;t.z=dest.z;autoPhase="align"}else{autoPhase="wait";exDelay=0}return}
  const dx=dest.x-t.x,dz=dest.z-t.z;t.yaw=Math.atan2(dx,dz);advance(t,dx/d*Math.min(d,5*dt),dz/d*Math.min(d,5*dt))
 }
 function excavatorAI(dt,truckMoving){
@@ -356,11 +417,11 @@ function excavatorAI(dt,truckMoving){
  dirty=true;
 }
 function tick(dt){
-let turn=0,speed=0;if(selected!=="watch"){const o=state[selected];turn=axis("d","a");speed=axis("w","s");if(touchMode.matches){const m=selected==="ex"?trackMix(-touch.trackL.y,-touch.trackR.y):{speed:-touch.left.y,turn:touch.left.x};turn=clamp(turn+m.turn,-1,1);speed=clamp(speed+m.speed,-1,1)}if(selected==="ex"&&state.exAuto&&(Math.abs(turn)+Math.abs(speed)+Math.abs(axis("e","q"))+Math.abs(axis("r","f"))+Math.abs(axis("x","z"))+Math.abs(axis("j","k"))+(touchMode.matches?Math.abs(touch.left.x)+Math.abs(touch.left.y)+Math.abs(touch.right.x)+Math.abs(touch.right.y):0)>.01)){state.exAuto=false;exPhase="plan";exJob=null;dirty=true;say("Manual excavator control — operator paused.")}o.yaw+=turn*dt*1.45;if(turn)dirty=true;if(speed)advance(o,Math.sin(o.yaw)*speed*dt*(selected==="ex"?2.6:6),Math.cos(o.yaw)*speed*dt*(selected==="ex"?2.6:6));
+let turn=0,speed=0;if(selected!=="watch"){const o=state[selected];turn=axis("d","a");speed=axis("w","s");if(touchMode.matches){const m=selected==="ex"?trackMix(-touch.trackL.y,-touch.trackR.y):{speed:-touch.left.y,turn:touch.left.x};turn=clamp(turn+m.turn,-1,1);speed=clamp(speed+m.speed,-1,1)}if(selected==="ex"&&state.exAuto&&(Math.abs(turn)+Math.abs(speed)+Math.abs(axis("e","q"))+Math.abs(axis("r","f"))+Math.abs(axis("x","z"))+Math.abs(axis("j","k"))+(touchMode.matches?Math.abs(touch.left.x)+Math.abs(touch.left.y)+Math.abs(touch.right.x)+Math.abs(touch.right.y):0)>.01)){state.exAuto=false;exPhase="plan";exJob=null;dirty=true;say("Manual excavator control — operator paused.")}if(selected==="truck"){const bedCommand=axis("u","i");if(bedCommand)tipTruck(dt,bedCommand);if((o.tip||0)>.12){if(Math.abs(turn)+Math.abs(speed)>.01)say("Lower the dump bed before driving.");turn=0;speed=0}}o.yaw+=turn*dt*1.45;if(turn)dirty=true;if(speed)advance(o,Math.sin(o.yaw)*speed*dt*(selected==="ex"?2.6:6),Math.cos(o.yaw)*speed*dt*(selected==="ex"?2.6:6));
 if(selected==="ex"&&!state.exAuto){const e=state.ex,sw=clamp(axis("e","q")+(touchMode.matches?touch.left.x:0),-1,1),li=clamp(axis("r","f")+(touchMode.matches?-touch.right.y:0),-1,1),re=clamp(axis("x","z")+(touchMode.matches?-touch.left.y:0),-1,1),curl=clamp(axis("j","k")+(touchMode.matches?-touch.right.x:0),-1,1);e.slew=(e.slew+sw*dt*1.5+Math.PI*4)%(Math.PI*2);e.lift=clamp(e.lift+li*dt*1.7,-3,3.5);e.reach=clamp(e.reach+re*dt*1.7,2.7,7);if(curl)operateBucket(dt,curl);if(sw||li||re||curl)dirty=true}
 }
-if(state.exAuto)excavatorAI(dt,selected==="truck"&&(Math.abs(turn)+Math.abs(speed)>.01));if(state.auto)driveAI(dt);updateModels();repeat+=dt;if(repeat>.15){hud();repeat=0}lastSave+=dt;if(lastSave>10){if(dirty)save(false);lastSave=0}}
-function hud(){$("hud").classList.toggle("watching",selected==="watch");$("watchSelect").classList.toggle("active",selected==="watch");$("sendTruck").hidden=!(state.auto&&autoPhase==="wait"&&mass(state.load)>.01&&mass(state.load)<16-1e-6);$("sendTruck").disabled=sendRequested;$("sendTruck").textContent=sendRequested?"Dispatch queued":"Send partial load";$("mobileControls").classList.toggle("truck",selected==="truck");$("leftTitle").textContent=selected==="ex"?"Left joystick":"Drive joystick";$("leftHelp").textContent=selected==="ex"?"Swing · stick in/out":"Forward/reverse · steer";$("leftStick").setAttribute("aria-label",selected==="ex"?"Left joystick: swing and reach":"Truck drive and steering");$("cash").textContent="$"+state.cash.toLocaleString();$("bucket").textContent=fmtT(mass(state.bucket))+"/4 t";$("cargo").textContent=fmtT(mass(state.load))+"/16 t";$("sold").textContent=fmtT(state.sold)+" t";$("exSelect").classList.toggle("active",selected==="ex");$("truckSelect").classList.toggle("active",selected==="truck");$("auto").textContent=!state.hired?"Hire truck driver $500":state.auto?"Truck driver: active":"Truck driver: paused";$("autoEx").textContent=!state.exHired?"Hire excavator $750":state.exAuto?"Excavator: auto":"Excavator: paused";$("autoEx").classList.toggle("active",!!state.exAuto);$("auto").classList.toggle("active",state.auto);$("sell").textContent=touchMode.matches?"SELL LOAD":"SELL LOAD / U";$("sell").disabled=selected!=="truck";$("arm").style.opacity=selected==="ex"?"1":".45";$("arm").querySelectorAll("button").forEach(b=>b.disabled=selected!=="ex");$("objective").textContent=state.sold?"Quarry operating · expand production":"Deliver your first load";const e=state.ex,pose=bucketPose(e,ground(e.x,e.z)),t=tileAt(pose.tooth.x,pose.tooth.z),aligned=aboveBed(pose.outlet,state.truck,ground(state.truck.x,state.truck.z));$("detail").textContent=state.exAuto?"Operator: "+(exStatus||"Starting")+(state.auto?" · Truck: "+(autoPhase==="wait"?"waiting for full load "+fmtT(mass(state.load))+"/16 t":autoPhase==="return"?"returning":"hauling"):""):selected==="ex"?(aligned?"Over truck bed · uncurl right":"Teeth "+pose.tooth.y.toFixed(1)+" m · "+(t?"ground "+t.h.toFixed(1)+" m":"outside dig area")):selected==="watch"?"Watching all machines · "+(state.auto?(autoPhase==="wait"?"Truck waiting: "+fmtT(mass(state.load))+"/16 t":autoPhase==="return"?"Truck returning":"Truck hauling"):"Truck operator paused"):"Sales pad "+dist(state.truck,sales).toFixed(1)+" m away"}
+if(state.exAuto)excavatorAI(dt,selected==="truck"&&(Math.abs(turn)+Math.abs(speed)>.01));if(state.auto)driveAI(dt);unloadTruck(dt);updateModels();repeat+=dt;if(repeat>.15){hud();repeat=0}lastSave+=dt;if(lastSave>10){if(dirty)save(false);lastSave=0}}
+function hud(){$("hud").classList.toggle("watching",selected==="watch");$("watchSelect").classList.toggle("active",selected==="watch");$("sendTruck").hidden=!(state.auto&&autoPhase==="wait"&&mass(state.load)>.01&&mass(state.load)<16-1e-6);$("sendTruck").disabled=sendRequested;$("sendTruck").textContent=sendRequested?"Dispatch queued":"Send partial load";$("mobileControls").classList.toggle("truck",selected==="truck");$("leftTitle").textContent=selected==="ex"?"Left joystick":"Drive joystick";$("leftHelp").textContent=selected==="ex"?"Swing · stick in/out":"Forward/reverse · steer";$("leftStick").setAttribute("aria-label",selected==="ex"?"Left joystick: swing and reach":"Truck drive and steering");$("cash").textContent="$"+Math.round(state.cash).toLocaleString();$("bucket").textContent=fmtT(mass(state.bucket))+"/4 t";$("cargo").textContent=fmtT(mass(state.load))+"/16 t";$("sold").textContent=fmtT(state.sold)+" t";$("exSelect").classList.toggle("active",selected==="ex");$("truckSelect").classList.toggle("active",selected==="truck");$("auto").textContent=!state.hired?"Hire truck driver $500":state.auto?"Truck driver: active":"Truck driver: paused";$("autoEx").textContent=!state.exHired?"Hire excavator $750":state.exAuto?"Excavator: auto":"Excavator: paused";$("autoEx").classList.toggle("active",!!state.exAuto);$("auto").classList.toggle("active",state.auto);$("tipUp").hidden=selected!=="truck";$("tipDown").hidden=selected!=="truck";$("tipUp").disabled=(state.truck.tip||0)>=1.019;$("tipDown").disabled=(state.truck.tip||0)<=.001;$("arm").style.opacity=selected==="ex"?"1":".45";$("arm").querySelectorAll("button").forEach(b=>b.disabled=selected!=="ex");$("objective").textContent=state.sold?"Quarry operating · expand production":"Deliver your first load";const e=state.ex,pose=bucketPose(e,ground(e.x,e.z)),t=tileAt(pose.tooth.x,pose.tooth.z),aligned=aboveBed(pose.outlet,state.truck,ground(state.truck.x,state.truck.z));$("detail").textContent=state.exAuto?"Operator: "+(exStatus||"Starting")+(state.auto?" · Truck: "+(autoPhase==="wait"?"waiting for full load "+fmtT(mass(state.load))+"/16 t":autoPhase==="return"?"returning":autoPhase==="tip"?"tipping":autoPhase==="lower"?"lowering bed":autoPhase==="align"||autoPhase==="reverse"?"backing into hopper":"hauling"):""):selected==="ex"?(aligned?"Over truck bed · uncurl right":"Teeth "+pose.tooth.y.toFixed(1)+" m · "+(t?"ground "+t.h.toFixed(1)+" m":"outside dig area")):selected==="watch"?"Watching all machines · "+(state.auto?(autoPhase==="wait"?"Truck waiting: "+fmtT(mass(state.load))+"/16 t":autoPhase==="return"?"Truck returning":autoPhase==="tip"?"Truck unloading":autoPhase==="lower"?"Truck lowering bed":autoPhase==="align"||autoPhase==="reverse"?"Truck backing into hopper":"Truck hauling"):"Truck operator paused"):"Bed "+Math.round((state.truck.tip||0)*180/Math.PI)+"° · "+(rearOverHopper(state.truck)?"Aligned — raise bed":"Reverse onto hopper facing east · "+dist(state.truck,sales).toFixed(1)+" m")}
 if(state.auto&&state.exAuto)choose("watch");hud();updateModels();engine.runRenderLoop(()=>{tick(Math.min(.05,engine.getDeltaTime()/1000));scene.render()});window.addEventListener("resize",()=>engine.resize());window.addEventListener("pagehide",()=>{if(dirty)save(false)});
 }
 try{start()}catch(e){$("error").style.display="block";$("error").textContent="Unable to start 3D renderer: "+e.message;console.error(e)}
