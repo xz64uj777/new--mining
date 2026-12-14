@@ -1,0 +1,79 @@
+// Half-metre samples. Each old 3 m block contained 5 tonnes per metre.
+const Terrain=(()=>{
+ const width=161, unit=5/36;
+ const id=(x,z)=>Math.round(2*z+48)*width+Math.round(2*x+80);
+ function init(s){
+  if(s.surface)return;
+  s.surface={};
+  for(const t of s.tiles)
+   for(let i=-3;i<3;i++)for(let j=-3;j<3;j++)
+    s.surface[id(t.x+i/2,t.z+j/2)]={base:t.h,iron:t.ore,dirt:0,ore:0};
+ }
+ const height=c=>c?c.base+(c.dirt+c.ore)/unit:0;
+ function sample(s,x,z){
+  const a=Math.floor(x*2),b=Math.floor(z*2),k=id(a/2,b/2),u=x*2-a,v=z*2-b;
+  const h=i=>height(s.surface[i]);
+  return (1-v)*((1-u)*h(k)+u*h(k+1))+v*((1-u)*h(k+width)+u*h(k+width+1));
+ }
+ function brush(p,r,visit){
+  for(let i=Math.ceil(2*(p.x-r));i<=2*(p.x+r);i++)
+   for(let j=Math.ceil(2*(p.z-r));j<=2*(p.z+r);j++){
+    const d=Math.hypot(i/2-p.x,j/2-p.z);
+    if(d<r)visit(id(i/2,j/2),d/r);
+   }
+ }
+ function deposit(s,p,dirt,ore){
+  const weights=[];let sum=0;
+  brush(p,2.4,(k,d)=>{
+   const w=(1-d)/(1+Math.max(0,height(s.surface[k]))**2);
+   weights.push([k,w]);sum+=w;
+  });
+  for(const [k,w] of weights){
+   const c=s.surface[k]??={base:0,dirt:0,ore:0};
+   c.dirt+=dirt*w/sum;c.ore+=ore*w/sum;
+  }
+  revision++;
+ }
+ let revision=0;
+ function cut(s,p,limit){
+  let taken=0;
+  brush(p,1.05,(k,d)=>{
+   let c=s.surface[k];if(!c)return;
+   if(s.preview&&!Object.hasOwn(s.surface,k))c=s.surface[k]={...c};
+   const loose=c.dirt+c.ore;
+   const n=Math.min(limit-taken,(height(c)-p.y+.12-d*d*.75)*unit,loose+(c.iron===undefined?0:(c.base+3)*unit));
+   if(n<=1e-10)return;
+   const recycled=Math.min(loose,n),native=n-recycled;
+   const dirt=(loose?recycled*c.dirt/loose:0)+(c.iron?Math.min(native,Math.max(0,c.base+.4)*unit):native);
+   if(loose){const f=1-recycled/loose;c.dirt*=f;c.ore*=f}
+   c.base-=native/unit;s.bucket.dirt+=dirt;s.bucket.ore+=n-dirt;
+   taken+=n;s.dug+=n;
+  });
+  if(taken&&!s.preview)revision++;
+  return taken;
+ }
+ function render(B,scene,s){
+  const mesh=B.MeshBuilder.CreateGround("terrain",{width:80,height:48,subdivisionsX:160,subdivisionsY:96,updatable:true},scene);
+  mesh.material=new B.StandardMaterial("strata",scene);
+  mesh.material.specularColor=B.Color3.Black();
+  const pos=mesh.getVerticesData("position"),norm=mesh.getVerticesData("normal"),indices=mesh.getIndices();
+  const colors=new Float32Array(pos.length/3*4);
+  mesh.setVerticesData("color",colors,true);
+  let last=-1;
+  return ()=>{
+   if(last===revision)return;
+   last=revision;
+   for(let i=0;i<pos.length;i+=3){
+    const c=s.surface[id(pos[i],pos[i+2])];
+    pos[i+1]=height(c);
+    const loose=c&&c.dirt+c.ore>0;
+    colors.set(!c?[.43,.37,.28,1]:(loose?c.ore>c.dirt:c.iron&&c.base<=-.4)?[.74,.29,.13,1]:!loose&&c.base<=-.4?[.44,.43,.4,1]:[.63,.44,.26,1],i/3*4);
+   }
+   B.VertexData.ComputeNormals(pos,indices,norm);
+   mesh.updateVerticesData("position",pos,true);
+   mesh.updateVerticesData("normal",norm);
+   mesh.updateVerticesData("color",colors);
+  };
+ }
+ return {init,sample,deposit,cut,render};
+})();

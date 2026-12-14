@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Living Mine | Field Test 09</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Living Mine | Field Test 10</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#19232b;color:#eaf0f2;font:14px system-ui,sans-serif;overflow:hidden}canvas{width:100%;height:100%;display:block;touch-action:none;outline:none}#hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:12px;gap:8px}header,footer,.panel{background:#142029ed;border:1px solid #52616b;border-radius:10px;padding:10px;box-shadow:0 4px 18px #0005}header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{font-weight:900;letter-spacing:2px;color:#ffce75}.sub{color:#a8b5bc;font-size:11px;letter-spacing:1px}.stats{display:flex;gap:16px;flex-wrap:wrap}.stat small{display:block;color:#9eacb6;font-size:10px;text-transform:uppercase;letter-spacing:1px}.stat b{font-size:18px}.panel{align-self:flex-start;max-width:320px;font-size:12px;line-height:1.45}#message{color:#ffe1a3;min-height:32px}footer{pointer-events:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:780px;align-self:center;width:100%}.wide{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.controls{display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:center}button{pointer-events:auto;touch-action:none;min-height:38px;border-radius:7px;border:1px solid #586973;background:#293a45;color:#eaf0f2;font:700 12px system-ui;padding:8px 11px;cursor:pointer}button:active,button.active{background:#d99a43;color:#101c24;border-color:#ffd083}button.action{background:#d99a43;color:#172028;border-color:#ffd083}button:disabled{opacity:.45;cursor:not-allowed}.help{color:#b6c4cc;font-size:11px;text-align:center}.sectionlabel{font-size:10px;letter-spacing:1px;color:#a5b6c0}#error{position:absolute;inset:30% 10%;display:none;background:#1c272f;padding:24px;border-radius:8px;z-index:5}.legend{display:flex;gap:8px;flex-wrap:wrap}.legend span{color:#b7c5cb} @media(max-width:640px){#hud{padding:6px}header{padding:7px;gap:5px}.stats{gap:10px}.stat b{font-size:14px}.brand{font-size:12px}.sub{font-size:9px}.panel{max-width:245px;padding:7px;font-size:11px}footer{padding:6px;gap:4px}button{font-size:11px;min-height:35px;padding:6px 8px}.help{display:none}.controls{gap:4px}}
 
@@ -80,7 +80,7 @@
 button[hidden]{display:none!important}
 @media(pointer:coarse) and (hover:none){#hud.watching footer{gap:6px;padding-bottom:5px}}
 </style></head><body><canvas id="world" tabindex="0" aria-label="Mining simulation"></canvas>
-<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub">FIELD TEST 09 · FASTER AUTO BOOM</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Bucket</small><b id="bucket"></b></div><div class="stat"><small>Truck</small><b id="cargo"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div></div></header>
+<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub">FIELD TEST 10 · LIVING TERRAIN</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Bucket</small><b id="bucket"></b></div><div class="stat"><small>Truck</small><b id="cargo"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div></div></header>
 <div class="panel"><div class="sectionlabel">WORK ORDER · 01</div><b id="objective">Deliver your first load</b><div id="message" role="status">Lower the open bucket to the ground, then curl left to scoop. Raise, swing over the hauler and uncurl right to dump.</div><div class="legend"><span>■ Brown: topsoil</span><span>■ Rust: iron</span><span>■ Blue: hopper approach</span></div><div id="detail"></div></div>
 <footer><div class="wide"><button id="exSelect">Excavator 01</button><button id="truckSelect">Hauler 01</button><button id="watchSelect">Watch all</button><button id="camera">Camera: orbit</button><button id="auto">Hire truck driver $500</button><button id="autoEx">Hire excavator $750</button><button id="save">Save</button><button id="reset">Reset</button></div>
 <div class="controls"><span class="sectionlabel">DRIVE</span><button data-hold="w">▲</button><button data-hold="s">▼</button><button data-hold="a">↶</button><button data-hold="d">↷</button></div><div class="controls" id="arm"><span class="sectionlabel">ARM</span><button data-hold="q">Swing L</button><button data-hold="e">Swing R</button><button data-hold="r">Raise</button><button data-hold="f">Lower</button><button data-hold="z">Retract</button><button data-hold="x">Extend</button><button data-hold="j">Curl</button><button data-hold="k">Dump</button></div>
@@ -90,7 +90,8 @@ button[hidden]{display:none!important}
 <div class="stick-unit" id="rightUnit"><div class="stick-title" id="rightTitle">Right joystick</div><div id="rightStick" class="joystick" role="group" aria-label="Right joystick: boom and bucket curl"><span class="knob"></span></div><div class="stick-help" id="rightHelp">Boom · left curl / right dump</div></div>
 </div>
 <div class="wide"><button class="action" id="tipUp" data-hold="u" hidden>▲ RAISE BED</button><button id="tipDown" data-hold="i" hidden>▼ LOWER BED</button><button id="sendTruck" hidden>Send partial load</button></div><div class="wide help">WASD drive · Q/E slew · R/F lift · Z/X reach · J/K curl/dump · U/I raise/lower truck bed · 1/2 switch · 3 watch · C camera · drag to orbit · scroll to zoom</div></footer></div><div id="error" role="alert"></div>
-<script src="https://cdn.babylonjs.com/babylon.js"></script><script>
+<script src="https://cdn.babylonjs.com/babylon.js"></script><script src="terrain.js"></script><script>
+
 "use strict";
 function createModel(){
  const tiles=[];
@@ -104,35 +105,50 @@ function bucketPose(e,baseY,angle=e.curl||0){
  const point=(y,z)=>({x:px+Math.sin(yaw)*(y*s+z*c),y:py+y*c-z*s,z:pz+Math.cos(yaw)*(y*s+z*c)});
  return {pivot:{x:px,y:py,z:pz},tooth:point(-.53,.9),outlet:point(-.46,.19)};
 }
-function tileAtState(s,x,z){return s.tiles.find(t=>Math.abs(t.x-x)<=1.5&&Math.abs(t.z-z)<=1.5)}
 function scoopArc(s,baseY,from,to){
- if(to<=from||mass(s.bucket)>=4-1e-8)return {tons:0,changed:[]};
- const count=Math.max(1,Math.ceil((to-from)/.025)),step=(to-from)/count,changed=new Set();let tons=0;
- for(let i=0;i<count;i++){
-  const p=bucketPose(s.ex,baseY,from+step*(i+.5)).tooth,t=tileAtState(s,p.x,p.z);
-  if(!t||t.h<=-3||p.y>t.h+.18||p.y<t.h-.95)continue;
-  const amount=Math.min(step*10,4-mass(s.bucket),(t.h+3)/.2);
-  if(amount<=1e-8)continue;
-  const dirt=t.ore?Math.min(amount,Math.max(0,(t.h+.4)/.2)):amount;
-  s.bucket.dirt+=dirt;s.bucket.ore+=amount-dirt;s.dug+=amount;tons+=amount;
-  t.h=Math.max(-3,t.h-amount*.2);changed.add(s.tiles.indexOf(t));
+ const count=Math.ceil((to-from)/.025);
+ let tons=0;
+ for(let i=1;i<=count&&mass(s.bucket)<4;i++){
+  const p=bucketPose(s.ex,baseY,from+(to-from)*i/count).tooth;
+  tons+=Terrain.cut(s,p,4-mass(s.bucket));
  }
- return {tons,changed:Array.from(changed)};
+ return {tons};
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 function aboveBed(p,t,truckY){
  const dx=p.x-t.x,dz=p.z-t.z,c=Math.cos(t.yaw),s=Math.sin(t.yaw);
  const x=dx*c-dz*s,z=dx*s+dz*c;
  return Math.abs(x)<=1.04&&z>=-1.93&&z<=.62&&p.y>=truckY+2.15;
 }
 function dumpArc(s,baseY,truckY,from,to){
- if((s.truck.tip||0)>.08||to>=from||mass(s.bucket)<=1e-8)return {tons:0,reason:""};
+ if(to>=from||mass(s.bucket)<=1e-8)return {tons:0,reason:""};
+
  const active=Math.min(from,1.12)-Math.max(to,0);
  if(active<=0)return {tons:0,reason:""};
  const count=Math.max(1,Math.ceil(active/.025)),step=active/count;
  let tons=0,reason="";
  for(let i=0;i<count;i++){
   const angle=Math.min(from,1.12)-step*(i+.5),p=bucketPose(s.ex,baseY,angle).outlet;
-  if(!aboveBed(p,s.truck,truckY)){reason="Align bucket above the truck bed.";continue}
+  if(s.truck.tip>.08||!aboveBed(p,s.truck,truckY)){
+   const total=mass(s.bucket);if(!total)break;
+   const f=Math.min(1,step*13/total);
+   Terrain.deposit(s,p,s.bucket.dirt*f,s.bucket.ore*f);
+   s.bucket.dirt*=1-f;s.bucket.ore*=1-f;
+   reason="Dumping onto terrain";continue;
+  }
   const total=mass(s.bucket),room=16-mass(s.load),amount=Math.min(total,room,step*13);
   if(total<=1e-8)break;
   if(amount<=1e-8){reason="Hauler is full.";break}
@@ -147,16 +163,20 @@ const $=id=>document.getElementById(id),say=m=>{$("message").textContent=m},clam
 let state=createModel(),selected="ex",view=0,dirty=false,autoPhase="wait",lastSave=0,exPhase="plan",exJob=null,exStatus="",exDelay=0,sendRequested=false,watchTop=false;
 const key="living-mine-v1";
 try{const saved=JSON.parse(localStorage.getItem(key));if(saved&&saved.v===1&&Array.isArray(saved.tiles)&&saved.tiles.length===state.tiles.length&&saved.ex&&saved.truck&&saved.bucket&&saved.load){state=saved;say("Previous quarry restored.")}}catch(e){}
+Terrain.init(state);
 if(state.ex.bucketPose!==2){state.ex.curl=mass(state.bucket)>0?2.2:0;state.ex.bucketPose=2}
+
 function planDig(s,baseY){
- const e=s.ex,candidates=s.tiles.filter(t=>t.h>-2.999).map(t=>({t,d:Math.hypot(t.x-e.x,t.z-e.z)})).filter(p=>p.d>=2.7&&p.d<=7).sort((a,b)=>a.d-b.d);
+ const e=s.ex,candidates=s.tiles.map(t=>({...t,h:Terrain.sample(s,t.x,t.z)})).map(t=>({t,d:Math.hypot(t.x-e.x,t.z-e.z)})).filter(p=>p.d>=2.7&&p.d<=7).sort((a,b)=>a.d-b.d);
+
  let best=null;
  for(const {t,d} of candidates){
   const slew=Math.atan2(t.x-e.x,t.z-e.z)-e.yaw;
   for(const offset of [-.15,.1,-.4]){
    const lift=Math.max(-3,Math.min(3.5,t.h-baseY+offset));
    const target={slew,reach:d,lift};
-   const preview={...s,ex:{...e,...target,curl:0},tiles:s.tiles.map(x=>({...x})),bucket:{...s.bucket}};
+   const preview={...s,ex:{...e,...target,curl:0},preview:true,surface:Object.create(s.surface),bucket:{...s.bucket}};
+
    const result=scoopArc(preview,baseY,0,2.2);
    if(result.tons>.05&&(!best||result.tons>best.tons))best={...target,tons:result.tons};
    if(result.tons>=4-mass(s.bucket)-1e-6)return {...target,tons:result.tons};
@@ -185,14 +205,18 @@ function rearOverHopper(t){
  return Math.abs(x+23.25)<=1.6&&Math.abs(z-11)<=2&&Math.sin(t.yaw)>.65;
 }
 function discharge(s,dt){
- if((s.truck.tip||0)<.48||!rearOverHopper(s.truck))return 0;
+ if((s.truck.tip||0)<.48)return 0;
  const total=s.load.dirt+s.load.ore;
  if(total<=1e-8)return 0;
  const amount=Math.min(total,dt*7*Math.min(1,(s.truck.tip-.48)/.26));
  if(amount<=0)return 0;
  const dirt=amount*s.load.dirt/total,ore=amount-dirt;
  s.load.dirt=Math.max(0,s.load.dirt-dirt);s.load.ore=Math.max(0,s.load.ore-ore);
- s.sold+=amount;s.cash+=dirt*12+ore*85;
+ if(rearOverHopper(s.truck)){s.sold+=amount;s.cash+=dirt*12+ore*85}
+ else{
+  const t=s.truck;
+  Terrain.deposit(s,{x:t.x-3*Math.sin(t.yaw),z:t.z-3*Math.cos(t.yaw)},dirt,ore);
+ }
  return amount;
 }
 function save(show=true){try{localStorage.setItem(key,JSON.stringify(state));dirty=false;if(show)say("Quarry saved on this device.")}catch(e){if(show)say("Browser storage unavailable.")}}
@@ -208,7 +232,7 @@ const mat=(name,hex)=>{const m=new B.StandardMaterial(name,scene);m.diffuseColor
 const earth=mat("earth","#937451"),soil=mat("soil","#a18764"),iron=mat("iron","#a64c30"),stone=mat("stone","#746c61"),grass=mat("grass","#718265"),road=mat("road","#b6a68b"),gold=mat("equipment","#e6a638"),dark=mat("rubber","#253139"),steel=mat("steel","#56656e"),glass=mat("glass","#8bbbc5"),blue=mat("sell","#397c97"),white=mat("mark","#ebdfb9");
 function box(name,w,h,d,x,y,z,m,parent=null){const a=B.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);a.parent=parent;a.position=V(x,y,z);a.material=m;return a}
 function cyl(name,d,h,x,y,z,m,parent=null){const a=B.MeshBuilder.CreateCylinder(name,{diameter:d,height:h,tessellation:12},scene);a.parent=parent;a.position=V(x,y,z);a.material=m;return a}
-box("world",90,.4,80,0,-3.5,0,grass);box("yard",42,3.3,45,-18,-1.65,0,soil);box("quarry base",24,.3,26,15,-3.15,0,stone);
+box("world",90,.4,80,0,-3.5,0,grass);
 box("haul road",38,.07,5,-14,.035,11,road);
 box("hopper approach",5,.055,5,-19,.06,11,blue);
 const hopperX=-23.25,hopperZ=11;
@@ -229,9 +253,9 @@ const sign=B.MeshBuilder.CreatePlane("hopper instructions",{width:3.1,height:1.2
 
 for(let i=0;i<7;i++)box("road mark",1.4,.025,.15,-5-i*4,.09,11,white);
 for(let i=0;i<12;i++){const a=i*Math.PI/6,x=32*Math.cos(a),z=28*Math.sin(a);if(x<-28&&Math.abs(z)<16)continue;const rock=B.MeshBuilder.CreatePolyhedron("boulder",{type:1,size:1.3+(i%3)*.4},scene);rock.position=V(x,-2.7,z);rock.material=stone}
-const tileMeshes=state.tiles.map((t,i)=>box("cell"+i,2.99,1,2.99,t.x,0,t.z,earth));
-function redrawTile(i){const t=state.tiles[i],m=tileMeshes[i],height=t.h+3.3;m.scaling.y=height;m.position.y=-3.3+height/2;m.material=t.h<-.39?(t.ore?iron:stone):earth}
-state.tiles.forEach((t,i)=>redrawTile(i));
+const refreshTerrain=Terrain.render(B,scene,state);
+
+
 const exRoot=new B.TransformNode("Excavator 01",scene);const truckRoot=new B.TransformNode("Hauler 01",scene);
 for(const x of [-.93,.93]){box("track",.6,.64,2.9,x,.38,0,dark,exRoot);for(let z=-1;z<=1;z+=.5)box("track tread",.62,.12,.13,x,.73,z,steel,exRoot)}
 box("underbody",1.6,.45,2.5,0,.72,0,steel,exRoot);
@@ -260,12 +284,15 @@ const bucketOre=box("bucket material",.84,.45,.82,0,-.10,.13,earth,bucket);
 
 const marker=B.MeshBuilder.CreateTorus("target",{diameter:1.6,thickness:.07,tessellation:28},scene);marker.material=white;
 const sales={x:-21,z:11},approachPad={x:-17,z:11},loading={x:-3,z:4};
-function tileAt(x,z){return tileAtState(state,x,z)}
-function ground(x,z){const t=tileAt(x,z);return t?t.h:x>3?-3.2:0}
+function ground(x,z){return Terrain.sample(state,x,z)}
+function tileAt(x,z){return {h:ground(x,z)}}
+
 function tip(){const e=state.ex,a=e.yaw+e.slew;return {x:e.x+Math.sin(a)*e.reach,z:e.z+Math.cos(a)*e.reach,y:ground(e.x,e.z)+e.lift}}
 function beam(m,a,b){const d=b.subtract(a);m.position=a.add(b).scale(.5);m.scaling.y=Math.max(.01,d.length());m.rotationQuaternion=m.rotationQuaternion||new B.Quaternion();B.Quaternion.FromUnitVectorsToRef(B.Axis.Y,d.normalize(),m.rotationQuaternion)}
 function updateModels(){
+refreshTerrain();
 const e=state.ex,t=state.truck,p=tip(),a=e.yaw+e.slew,y=ground(e.x,e.z);
+
 exRoot.position=V(e.x,y,e.z);exRoot.rotation.y=e.yaw;upper.rotation.y=e.slew;
 truckRoot.position=V(t.x,ground(t.x,t.z),t.z);truckRoot.rotation.y=t.yaw;
 const base=V(e.x+Math.sin(a)*.65,y+1.7,e.z+Math.cos(a)*.65),joint=V(e.x+Math.sin(a)*e.reach*.58,y+Math.max(2.5,e.lift+1.5),e.z+Math.cos(a)*e.reach*.58),end=V(p.x,p.y+.45,p.z);
@@ -288,8 +315,10 @@ function operateBucket(dt,command){
  const e=state.ex,from=e.curl||0,to=clamp(from+command*dt*1.5,0,2.2);
  if(Math.abs(to-from)<1e-9)return;
  const baseY=ground(e.x,e.z);
- if(to>from){const result=scoopArc(state,baseY,from,to);for(const i of result.changed)redrawTile(i);if(result.tons>0)say("Scooping · "+fmtT(mass(state.bucket))+" / 4 t");else if(mass(state.bucket)>=3.999)say("Bucket full — raise and swing over the hauler.")}
- else{const result=dumpArc(state,baseY,ground(state.truck.x,state.truck.z),from,to);if(result.tons>0)say("Dumping into Hauler 01 · "+fmtT(mass(state.load))+" / 16 t");else if(result.reason&&mass(state.bucket)>.01)say(result.reason)}
+ if(to>from){const result=scoopArc(state,baseY,from,to);if(result.tons>0)say("Scooping · "+fmtT(mass(state.bucket))+" / 4 t");else if(mass(state.bucket)>=3.999)say("Bucket full — raise and swing over the hauler.")}
+
+ else{const result=dumpArc(state,baseY,ground(state.truck.x,state.truck.z),from,to);if(result.tons>0)say("Dumping into Hauler 01 · "+fmtT(mass(state.load))+" / 16 t");else if(result.reason)say(result.reason)}
+
  e.curl=to;dirty=true;
 }
 function tipTruck(dt,command){
@@ -298,7 +327,8 @@ function tipTruck(dt,command){
 }
 function unloadTruck(dt){
  flowTime+=dt;const n=discharge(state,dt);flowActive=n>0;
- if(n>0){dirty=true;say("Discharging into receiving hopper · "+fmtT(mass(state.load))+" t left");if(mass(state.load)<.001)say("Delivery complete — lower bed before driving.")}
+ if(n>0){dirty=true;if(!rearOverHopper(state.truck)){say("Tipping onto terrain · "+fmtT(mass(state.load))+" t left");return}say("Discharging into receiving hopper · "+fmtT(mass(state.load))+" t left");if(mass(state.load)<.001)say("Delivery complete — lower bed before driving.")}
+
 }
 function watchView(){
  view=0;watchTop=false;orbit.detachControl();scene.activeCamera=orbit;orbit.attachControl(canvas,true);
@@ -363,7 +393,14 @@ window.addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));window.addE
 document.querySelectorAll("[data-hold]").forEach(b=>{b.addEventListener("pointerdown",e=>{e.preventDefault();b.setPointerCapture(e.pointerId);held.set(e.pointerId,b.dataset.hold)});const release=e=>held.delete(e.pointerId);b.addEventListener("pointerup",release);b.addEventListener("pointercancel",release);b.addEventListener("lostpointercapture",release)});
 const down=k=>keys.has(k)||Array.from(held.values()).includes(k),axis=(a,b)=>Number(down(a))-Number(down(b));
 $("exSelect").onclick=()=>choose("ex");$("truckSelect").onclick=()=>choose("truck");$("watchSelect").onclick=()=>choose("watch");$("sendTruck").onclick=()=>{if(state.auto&&autoPhase==="wait"&&mass(state.load)>.01){sendRequested=true;say("Partial load dispatch requested; waiting for bucket to clear.");}};$("camera").onclick=toggleCamera;$("auto").onclick=autoToggle;$("autoEx").onclick=toggleEx;$("save").onclick=()=>save();$("reset").onclick=()=>{if(confirm("Reset this quarry and all progress?")){try{localStorage.removeItem(key)}catch(e){}location.reload()}};
-function canDrive(x,z,from){if(x<-29||x>24||z<-13||z>15)return false;const h=ground(x,z);return Math.abs(h-ground(from.x,from.z))<.45&&h>-3}
+function canDrive(x,z,from){
+ if(x<-29||x>24||z<-13||z>15)return false;
+ const other=from===state.ex?state.truck:state.ex;
+ if(Math.hypot(x-other.x,z-other.z)<Math.min(3.6,dist(from,other)))return false;
+ const h=ground(x,z),dx=x-from.x,dz=z-from.z,len=Math.hypot(dx,dz)||1;
+ const ahead=ground(x+dx/len,z+dz/len);
+ return h>-3&&Math.abs(h-ground(from.x,from.z))<.45&&Math.abs(ahead-h)<.95;
+}
 function advance(o,dx,dz){const nx=o.x+dx,nz=o.z+dz;if(canDrive(nx,nz,o)){o.x=nx;o.z=nz;dirty=true}}
 function driveAI(dt){
  const t=state.truck;
