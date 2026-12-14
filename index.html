@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Living Mine | Field Test 05</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Living Mine | Field Test 06</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#19232b;color:#eaf0f2;font:14px system-ui,sans-serif;overflow:hidden}canvas{width:100%;height:100%;display:block;touch-action:none;outline:none}#hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:12px;gap:8px}header,footer,.panel{background:#142029ed;border:1px solid #52616b;border-radius:10px;padding:10px;box-shadow:0 4px 18px #0005}header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{font-weight:900;letter-spacing:2px;color:#ffce75}.sub{color:#a8b5bc;font-size:11px;letter-spacing:1px}.stats{display:flex;gap:16px;flex-wrap:wrap}.stat small{display:block;color:#9eacb6;font-size:10px;text-transform:uppercase;letter-spacing:1px}.stat b{font-size:18px}.panel{align-self:flex-start;max-width:320px;font-size:12px;line-height:1.45}#message{color:#ffe1a3;min-height:32px}footer{pointer-events:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:780px;align-self:center;width:100%}.wide{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.controls{display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:center}button{pointer-events:auto;touch-action:none;min-height:38px;border-radius:7px;border:1px solid #586973;background:#293a45;color:#eaf0f2;font:700 12px system-ui;padding:8px 11px;cursor:pointer}button:active,button.active{background:#d99a43;color:#101c24;border-color:#ffd083}button.action{background:#d99a43;color:#172028;border-color:#ffd083}button:disabled{opacity:.45;cursor:not-allowed}.help{color:#b6c4cc;font-size:11px;text-align:center}.sectionlabel{font-size:10px;letter-spacing:1px;color:#a5b6c0}#error{position:absolute;inset:30% 10%;display:none;background:#1c272f;padding:24px;border-radius:8px;z-index:5}.legend{display:flex;gap:8px;flex-wrap:wrap}.legend span{color:#b7c5cb} @media(max-width:640px){#hud{padding:6px}header{padding:7px;gap:5px}.stats{gap:10px}.stat b{font-size:14px}.brand{font-size:12px}.sub{font-size:9px}.panel{max-width:245px;padding:7px;font-size:11px}footer{padding:6px;gap:4px}button{font-size:11px;min-height:35px;padding:6px 8px}.help{display:none}.controls{gap:4px}}
 
@@ -69,17 +69,24 @@
     .stick-title,.track-title,.stick-help,.track-channel{font-size:9px}
   }
 }
+
+#hud.watching .controls,#hud.watching .mobile-controls,#hud.watching .help{display:none}
+#hud.watching footer{grid-template-columns:1fr}
+#hud.watching footer .wide{grid-column:1/-1}
+#hud.watching #sell{display:none}
+button[hidden]{display:none!important}
+@media(pointer:coarse) and (hover:none){#hud.watching footer{gap:6px;padding-bottom:5px}}
 </style></head><body><canvas id="world" tabindex="0" aria-label="Mining simulation"></canvas>
-<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub">FIELD TEST 05 · FLEET OPERATORS</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Bucket</small><b id="bucket"></b></div><div class="stat"><small>Truck</small><b id="cargo"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div></div></header>
+<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub">FIELD TEST 06 · WATCH & DISPATCH</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Bucket</small><b id="bucket"></b></div><div class="stat"><small>Truck</small><b id="cargo"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div></div></header>
 <div class="panel"><div class="sectionlabel">WORK ORDER · 01</div><b id="objective">Deliver your first load</b><div id="message" role="status">Lower the open bucket to the ground, then curl left to scoop. Raise, swing over the hauler and uncurl right to dump.</div><div class="legend"><span>■ Brown: topsoil</span><span>■ Rust: iron</span><span>■ Blue: selling pad</span></div><div id="detail"></div></div>
-<footer><div class="wide"><button id="exSelect">Excavator 01</button><button id="truckSelect">Hauler 01</button><button id="camera">Camera: orbit</button><button id="auto">Hire truck driver $500</button><button id="autoEx">Hire excavator $750</button><button id="save">Save</button><button id="reset">Reset</button></div>
+<footer><div class="wide"><button id="exSelect">Excavator 01</button><button id="truckSelect">Hauler 01</button><button id="watchSelect">Watch all</button><button id="camera">Camera: orbit</button><button id="auto">Hire truck driver $500</button><button id="autoEx">Hire excavator $750</button><button id="save">Save</button><button id="reset">Reset</button></div>
 <div class="controls"><span class="sectionlabel">DRIVE</span><button data-hold="w">▲</button><button data-hold="s">▼</button><button data-hold="a">↶</button><button data-hold="d">↷</button></div><div class="controls" id="arm"><span class="sectionlabel">ARM</span><button data-hold="q">Swing L</button><button data-hold="e">Swing R</button><button data-hold="r">Raise</button><button data-hold="f">Lower</button><button data-hold="z">Retract</button><button data-hold="x">Extend</button><button data-hold="j">Curl</button><button data-hold="k">Dump</button></div>
 <div class="mobile-controls" id="mobileControls" aria-label="Mobile equipment controls">
 <div class="stick-unit"><div class="stick-title" id="leftTitle">Left joystick</div><div id="leftStick" class="joystick" role="group" aria-label="Left joystick"><span class="knob"></span></div><div class="stick-help" id="leftHelp">Swing · stick in/out</div></div>
 <div class="track-bank"><div class="track-title">Tracks</div><div class="track-pair"><div class="track-channel"><div id="trackLeft" class="track-lever" role="group" aria-label="Left track lever"><span class="knob"></span></div>L</div><div class="track-channel"><div id="trackRight" class="track-lever" role="group" aria-label="Right track lever"><span class="knob"></span></div>R</div></div><div class="stick-help">Fwd / rev</div></div>
 <div class="stick-unit" id="rightUnit"><div class="stick-title">Right joystick</div><div id="rightStick" class="joystick" role="group" aria-label="Right joystick: boom and bucket curl"><span class="knob"></span></div><div class="stick-help">Boom · left curl / right dump</div></div>
 </div>
-<div class="wide"><button class="action" id="sell">SELL LOAD / U</button></div><div class="wide help">WASD drive · Q/E slew · R/F lift · Z/X reach · J/K curl/dump · 1/2 switch · C camera · drag to orbit · scroll to zoom</div></footer></div><div id="error" role="alert"></div>
+<div class="wide"><button class="action" id="sell">SELL LOAD / U</button><button id="sendTruck" hidden>Send partial load</button></div><div class="wide help">WASD drive · Q/E slew · R/F lift · Z/X reach · J/K curl/dump · 1/2 switch · 3 watch · C camera · drag to orbit · scroll to zoom</div></footer></div><div id="error" role="alert"></div>
 <script src="https://cdn.babylonjs.com/babylon.js"></script><script>
 "use strict";
 function createModel(){
@@ -134,7 +141,7 @@ function dumpArc(s,baseY,truckY,from,to){
 function fmtT(n){return (Math.round(n*10)/10).toFixed(1).replace(/\.0$/,"")}
 function sell(s){const n=mass(s.load);if(!n)return 0;const value=Math.round(s.load.dirt*12+s.load.ore*85);s.cash+=value;s.sold+=n;s.load={dirt:0,ore:0};return value}
 const $=id=>document.getElementById(id),say=m=>{$("message").textContent=m},clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-let state=createModel(),selected="ex",view=0,dirty=false,autoPhase="wait",lastSave=0,exPhase="plan",exJob=null,exStatus="",exDelay=0;
+let state=createModel(),selected="ex",view=0,dirty=false,autoPhase="wait",lastSave=0,exPhase="plan",exJob=null,exStatus="",exDelay=0,sendRequested=false,watchTop=false;
 const key="living-mine-v1";
 try{const saved=JSON.parse(localStorage.getItem(key));if(saved&&saved.v===1&&Array.isArray(saved.tiles)&&saved.tiles.length===state.tiles.length&&saved.ex&&saved.truck&&saved.bucket&&saved.load){state=saved;say("Previous quarry restored.")}}catch(e){}
 if(state.ex.bucketPose!==2){state.ex.curl=mass(state.bucket)>0?2.2:0;state.ex.bucketPose=2}
@@ -164,6 +171,10 @@ function planDump(s,baseY,truckY){
 }
 function approach(v,target,delta){return v<target?Math.min(target,v+delta):Math.max(target,v-delta)}
 function angleDelta(a,b){return Math.atan2(Math.sin(b-a),Math.cos(b-a))}
+function dispatchDecision(cargo,phase,excavatorAuto,sendRequested){
+ if(excavatorAuto&&phase==="dump")return false;
+ return cargo>=16-1e-6||(sendRequested&&cargo>.01);
+}
 function save(show=true){try{localStorage.setItem(key,JSON.stringify(state));dirty=false;if(show)say("Quarry saved on this device.")}catch(e){if(show)say("Browser storage unavailable.")}}
 function start(){
 if(!window.BABYLON)throw Error("Babylon.js did not load. Check your connection and reload.");
@@ -217,6 +228,7 @@ beam(boom,base,joint);beam(stick,joint,end);beam(ram,base.add(V(0,-.25,0)),joint
 const pose=bucketPose(e,y);bucketYaw.position=V(pose.pivot.x,pose.pivot.y,pose.pivot.z);bucketYaw.rotation.y=a;bucket.rotation.x=e.curl||0;bucketOre.isVisible=mass(state.bucket)>.01;bucketOre.scaling.y=Math.max(.03,mass(state.bucket)/4);bucketOre.material=state.bucket.ore?iron:earth;
 pile.isVisible=mass(state.load)>0;pile.scaling.y=Math.max(.1,mass(state.load)/16);pile.position.y=1.42+.3*pile.scaling.y;pile.material=state.load.ore?iron:earth;
 const target=tileAt(pose.tooth.x,pose.tooth.z);marker.isVisible=selected==="ex"&&!!target;marker.position=V(pose.tooth.x,(target?target.h:0)+.06,pose.tooth.z);
+if(selected==="watch")return;
 const obj=state[selected],sy=ground(obj.x,obj.z),f=V(Math.sin(obj.yaw),0,Math.cos(obj.yaw));
 if(view===0)orbit.target.copyFromFloats(obj.x,sy+.6,obj.z);
 else{const origin=V(obj.x,sy+(view===1?5:2.45),obj.z);follow.position.copyFrom(origin.add(f.scale(view===1?-9:.3)));follow.setTarget(origin.add(f.scale(view===1?4:10)).add(V(0,view===1?-3:-1,0)))}
@@ -230,10 +242,30 @@ function operateBucket(dt,command){
  e.curl=to;dirty=true;
 }
 function deliver(){if(dist(state.truck,sales)>4){say("Drive Hauler 01 onto the blue sales pad.");return}const v=sell(state);if(!v){say("Truck is empty.");return}dirty=true;say("Delivered materials for $"+v.toLocaleString()+".")}
-function choose(s){if(s!==selected)resetTouch();selected=s;if(s==="ex"&&state.exAuto){state.exAuto=false;exPhase="plan";exJob=null;say("Excavator operator paused for manual control.")}if(s==="truck"&&state.auto){state.auto=false;autoPhase="wait";say("Driver paused for manual control.")}dirty=true;hud()}
-function toggleCamera(){view=(view+1)%3;orbit.detachControl();scene.activeCamera=view?follow:orbit;if(!view)orbit.attachControl(canvas,true);$("camera").textContent="Camera: "+["orbit","chase","cab"][view]}
-function toggleEx(){if(!state.exHired){if(state.cash<750){say("Not enough cash to hire excavator operator.");return}state.cash-=750;state.exHired=true}state.exAuto=!state.exAuto;exPhase="plan";exJob=null;exDelay=0;resetTouch();dirty=true;say(state.exAuto?"Excavator operator active. Park a hauler within reach.":"Excavator operator paused.");hud()}
-function autoToggle(){if(!state.hired){if(state.cash<500){say("Not enough cash.");return}state.cash-=500;state.hired=true}state.auto=!state.auto;autoPhase="wait";if(state.auto&&selected==="truck"){resetTouch();selected="ex";}dirty=true;say(state.auto?"Driver hired / active. Hauls automatically when loaded.":"Driver paused.");hud()}
+function watchView(){
+ view=0;watchTop=false;orbit.detachControl();scene.activeCamera=orbit;orbit.attachControl(canvas,true);
+ const e=state.ex,t=state.truck;
+ const minX=Math.min(e.x,t.x,sales.x),maxX=Math.max(e.x,t.x,sales.x,10),minZ=Math.min(e.z,t.z,sales.z,-6),maxZ=Math.max(e.z,t.z,sales.z);
+ orbit.target.copyFromFloats((minX+maxX)/2,0,(minZ+maxZ)/2);
+ orbit.radius=Math.min(74,Math.max(42,Math.hypot(maxX-minX,maxZ-minZ)*1.6));orbit.beta=.8;orbit.panningSensibility=1000;
+ $("camera").textContent="Camera: overview";
+}
+function choose(s){
+ if(s!==selected){resetTouch();keys.clear();held.clear()}
+ selected=s;
+ if(s==="watch"){watchView();say("Spectator mode — operators continue working.");hud();return}
+ orbit.panningSensibility=0;
+ if(s==="ex"&&state.exAuto){state.exAuto=false;exPhase="plan";exJob=null;say("Excavator operator paused for manual control.")}
+ if(s==="truck"&&state.auto){state.auto=false;autoPhase="wait";sendRequested=false;say("Driver paused for manual control.")}
+ if(view===0){orbit.radius=28;orbit.beta=1.05;$("camera").textContent="Camera: orbit"}
+ dirty=true;hud();
+}
+function toggleCamera(){
+ if(selected==="watch"){watchTop=!watchTop;orbit.beta=watchTop?.18:.8;$("camera").textContent=watchTop?"Camera: overhead":"Camera: overview";return}
+ view=(view+1)%3;orbit.detachControl();scene.activeCamera=view?follow:orbit;if(!view)orbit.attachControl(canvas,true);$("camera").textContent="Camera: "+["orbit","chase","cab"][view]
+}
+function toggleEx(){if(!state.exHired){if(state.cash<750){say("Not enough cash to hire excavator operator.");return}state.cash-=750;state.exHired=true}state.exAuto=!state.exAuto;exPhase="plan";exJob=null;exDelay=0;resetTouch();dirty=true;say(state.exAuto?"Excavator operator active. Park a hauler within reach.":"Excavator operator paused.");if(state.exAuto&&state.auto&&selected!=="watch")choose("watch");hud()}
+function autoToggle(){if(!state.hired){if(state.cash<500){say("Not enough cash.");return}state.cash-=500;state.hired=true}state.auto=!state.auto;autoPhase="wait";sendRequested=false;dirty=true;say(state.auto?"Truck driver active. Waiting for a full 16 t load.":"Driver paused.");if(state.auto&&(state.exAuto||selected==="truck")&&selected!=="watch")choose("watch");hud()}
 const keys=new Set(),held=new Map();let repeat=0;
 const touchMode=window.matchMedia("(pointer:coarse) and (hover:none)");
 const touch={left:{x:0,y:0},right:{x:0,y:0},trackL:{x:0,y:0},trackR:{x:0,y:0}};
@@ -267,24 +299,26 @@ bindTouch("leftStick","left");bindTouch("rightStick","right");bindTouch("trackLe
 if(touchMode.addEventListener)touchMode.addEventListener("change",resetTouch);
 document.addEventListener("visibilitychange",()=>{if(document.hidden){resetTouch();keys.clear();held.clear()}});
 
-function press(k){if(k==="1")choose("ex");else if(k==="2")choose("truck");else if(k==="c")toggleCamera();else if(k===" "||k==="u"){if(selected==="truck")deliver()}}
-window.addEventListener("keydown",e=>{if(["w","a","s","d","q","e","r","f","z","x","j","k","1","2","c"," ","u"].includes(e.key.toLowerCase())){e.preventDefault();const k=e.key.toLowerCase();keys.add(k);if(!e.repeat)press(k)}});
+function press(k){if(k==="1")choose("ex");else if(k==="2")choose("truck");else if(k==="3")choose("watch");else if(k==="c")toggleCamera();else if(k===" "||k==="u"){if(selected==="truck")deliver()}}
+window.addEventListener("keydown",e=>{if(["w","a","s","d","q","e","r","f","z","x","j","k","1","2","3","c"," ","u"].includes(e.key.toLowerCase())){e.preventDefault();const k=e.key.toLowerCase();keys.add(k);if(!e.repeat)press(k)}});
 window.addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));window.addEventListener("blur",()=>{keys.clear();held.clear();resetTouch()});
 document.querySelectorAll("[data-hold]").forEach(b=>{b.addEventListener("pointerdown",e=>{e.preventDefault();b.setPointerCapture(e.pointerId);held.set(e.pointerId,b.dataset.hold)});const release=e=>held.delete(e.pointerId);b.addEventListener("pointerup",release);b.addEventListener("pointercancel",release);b.addEventListener("lostpointercapture",release)});
 const down=k=>keys.has(k)||Array.from(held.values()).includes(k),axis=(a,b)=>Number(down(a))-Number(down(b));
-$("exSelect").onclick=()=>choose("ex");$("truckSelect").onclick=()=>choose("truck");$("camera").onclick=toggleCamera;$("auto").onclick=autoToggle;$("autoEx").onclick=toggleEx;$("sell").onclick=deliver;$("save").onclick=()=>save();$("reset").onclick=()=>{if(confirm("Reset this quarry and all progress?")){try{localStorage.removeItem(key)}catch(e){}location.reload()}};
+$("exSelect").onclick=()=>choose("ex");$("truckSelect").onclick=()=>choose("truck");$("watchSelect").onclick=()=>choose("watch");$("sendTruck").onclick=()=>{if(state.auto&&autoPhase==="wait"&&mass(state.load)>.01){sendRequested=true;say("Partial load dispatch requested; waiting for bucket to clear.");}};$("camera").onclick=toggleCamera;$("auto").onclick=autoToggle;$("autoEx").onclick=toggleEx;$("sell").onclick=deliver;$("save").onclick=()=>save();$("reset").onclick=()=>{if(confirm("Reset this quarry and all progress?")){try{localStorage.removeItem(key)}catch(e){}location.reload()}};
 function canDrive(x,z,from){if(x<-29||x>24||z<-13||z>15)return false;const h=ground(x,z);return Math.abs(h-ground(from.x,from.z))<.45&&h>-3}
 function advance(o,dx,dz){const nx=o.x+dx,nz=o.z+dz;if(canDrive(nx,nz,o)){o.x=nx;o.z=nz;dirty=true}}
-function driveAI(dt){const t=state.truck;
-if(autoPhase==="wait"){
- const cargo=mass(state.load);
- if(state.exAuto){
-  if(exPhase==="dump")return;
-  if(cargo>=16-1e-6||(cargo>.01&&(exStatus==="No reachable material"||exStatus==="Truck out of reach")))autoPhase="toSale";
-  else if(cargo<=.01&&dist(t,loading)>.4&&exStatus==="Truck out of reach"&&dist(state.ex,loading)<7.5)autoPhase="return";
- }else if(cargo>.01)autoPhase="toSale";
+function driveAI(dt){
+ const t=state.truck;
+ if(autoPhase==="wait"){
+  const cargo=mass(state.load);
+  if(dispatchDecision(cargo,exPhase,state.exAuto,sendRequested)){autoPhase="toSale";sendRequested=false}
+  else if(cargo<=.01&&state.exAuto&&exStatus==="Truck out of reach"&&dist(t,loading)>.4&&dist(state.ex,loading)<7.5)autoPhase="return";
+ }
+ if(autoPhase==="wait")return;
+ const dest=autoPhase==="toSale"?sales:loading,d=dist(t,dest);
+ if(d<.35){if(autoPhase==="toSale"){deliver();autoPhase="return"}else{autoPhase="wait";exDelay=0}return}
+ const dx=dest.x-t.x,dz=dest.z-t.z;t.yaw=Math.atan2(dx,dz);advance(t,dx/d*Math.min(d,5*dt),dz/d*Math.min(d,5*dt))
 }
-if(autoPhase==="wait")return;const dest=autoPhase==="toSale"?sales:loading;const d=dist(t,dest);if(d<.35){if(autoPhase==="toSale"){deliver();autoPhase="return"}else autoPhase="wait";return}const dx=dest.x-t.x,dz=dest.z-t.z;t.yaw=Math.atan2(dx,dz);advance(t,dx/d*Math.min(d,5*dt),dz/d*Math.min(d,5*dt))}
 function excavatorAI(dt,truckMoving){
  const e=state.ex,baseY=ground(e.x,e.z),truckY=ground(state.truck.x,state.truck.z);
  const status=m=>{exStatus=m};
@@ -322,11 +356,12 @@ function excavatorAI(dt,truckMoving){
  dirty=true;
 }
 function tick(dt){
-const o=state[selected];let turn=axis("d","a"),speed=axis("w","s");if(touchMode.matches){const m=selected==="ex"?trackMix(-touch.trackL.y,-touch.trackR.y):{speed:-touch.left.y,turn:touch.left.x};turn=clamp(turn+m.turn,-1,1);speed=clamp(speed+m.speed,-1,1)}if(selected==="ex"&&state.exAuto&&(Math.abs(turn)+Math.abs(speed)+Math.abs(axis("e","q"))+Math.abs(axis("r","f"))+Math.abs(axis("x","z"))+Math.abs(axis("j","k"))+(touchMode.matches?Math.abs(touch.left.x)+Math.abs(touch.left.y)+Math.abs(touch.right.x)+Math.abs(touch.right.y):0)>.01)){state.exAuto=false;exPhase="plan";exJob=null;dirty=true;say("Manual excavator control — operator paused.")}o.yaw+=turn*dt*1.45;if(turn)dirty=true;if(speed)advance(o,Math.sin(o.yaw)*speed*dt*(selected==="ex"?2.6:6),Math.cos(o.yaw)*speed*dt*(selected==="ex"?2.6:6));
+let turn=0,speed=0;if(selected!=="watch"){const o=state[selected];turn=axis("d","a");speed=axis("w","s");if(touchMode.matches){const m=selected==="ex"?trackMix(-touch.trackL.y,-touch.trackR.y):{speed:-touch.left.y,turn:touch.left.x};turn=clamp(turn+m.turn,-1,1);speed=clamp(speed+m.speed,-1,1)}if(selected==="ex"&&state.exAuto&&(Math.abs(turn)+Math.abs(speed)+Math.abs(axis("e","q"))+Math.abs(axis("r","f"))+Math.abs(axis("x","z"))+Math.abs(axis("j","k"))+(touchMode.matches?Math.abs(touch.left.x)+Math.abs(touch.left.y)+Math.abs(touch.right.x)+Math.abs(touch.right.y):0)>.01)){state.exAuto=false;exPhase="plan";exJob=null;dirty=true;say("Manual excavator control — operator paused.")}o.yaw+=turn*dt*1.45;if(turn)dirty=true;if(speed)advance(o,Math.sin(o.yaw)*speed*dt*(selected==="ex"?2.6:6),Math.cos(o.yaw)*speed*dt*(selected==="ex"?2.6:6));
 if(selected==="ex"&&!state.exAuto){const e=state.ex,sw=clamp(axis("e","q")+(touchMode.matches?touch.left.x:0),-1,1),li=clamp(axis("r","f")+(touchMode.matches?-touch.right.y:0),-1,1),re=clamp(axis("x","z")+(touchMode.matches?-touch.left.y:0),-1,1),curl=clamp(axis("j","k")+(touchMode.matches?-touch.right.x:0),-1,1);e.slew=(e.slew+sw*dt*1.5+Math.PI*4)%(Math.PI*2);e.lift=clamp(e.lift+li*dt*1.7,-3,3.5);e.reach=clamp(e.reach+re*dt*1.7,2.7,7);if(curl)operateBucket(dt,curl);if(sw||li||re||curl)dirty=true}
+}
 if(state.exAuto)excavatorAI(dt,selected==="truck"&&(Math.abs(turn)+Math.abs(speed)>.01));if(state.auto)driveAI(dt);updateModels();repeat+=dt;if(repeat>.15){hud();repeat=0}lastSave+=dt;if(lastSave>10){if(dirty)save(false);lastSave=0}}
-function hud(){$("mobileControls").classList.toggle("truck",selected==="truck");$("leftTitle").textContent=selected==="ex"?"Left joystick":"Drive joystick";$("leftHelp").textContent=selected==="ex"?"Swing · stick in/out":"Forward/reverse · steer";$("leftStick").setAttribute("aria-label",selected==="ex"?"Left joystick: swing and reach":"Truck drive and steering");$("cash").textContent="$"+state.cash.toLocaleString();$("bucket").textContent=fmtT(mass(state.bucket))+"/4 t";$("cargo").textContent=fmtT(mass(state.load))+"/16 t";$("sold").textContent=fmtT(state.sold)+" t";$("exSelect").classList.toggle("active",selected==="ex");$("truckSelect").classList.toggle("active",selected==="truck");$("auto").textContent=!state.hired?"Hire truck driver $500":state.auto?"Truck driver: active":"Truck driver: paused";$("autoEx").textContent=!state.exHired?"Hire excavator $750":state.exAuto?"Excavator: auto":"Excavator: paused";$("autoEx").classList.toggle("active",!!state.exAuto);$("auto").classList.toggle("active",state.auto);$("sell").textContent=touchMode.matches?"SELL LOAD":"SELL LOAD / U";$("sell").disabled=selected!=="truck";$("arm").style.opacity=selected==="ex"?"1":".45";$("arm").querySelectorAll("button").forEach(b=>b.disabled=selected!=="ex");$("objective").textContent=state.sold?"Quarry operating · expand production":"Deliver your first load";const e=state.ex,pose=bucketPose(e,ground(e.x,e.z)),t=tileAt(pose.tooth.x,pose.tooth.z),aligned=aboveBed(pose.outlet,state.truck,ground(state.truck.x,state.truck.z));$("detail").textContent=state.exAuto?"Operator: "+(exStatus||"Starting")+(state.auto?" · Truck: "+(autoPhase==="wait"?"loading":autoPhase==="return"?"returning":"hauling"):""):selected==="ex"?(aligned?"Over truck bed · uncurl right":"Teeth "+pose.tooth.y.toFixed(1)+" m · "+(t?"ground "+t.h.toFixed(1)+" m":"outside dig area")):"Sales pad "+dist(state.truck,sales).toFixed(1)+" m away"}
-hud();updateModels();engine.runRenderLoop(()=>{tick(Math.min(.05,engine.getDeltaTime()/1000));scene.render()});window.addEventListener("resize",()=>engine.resize());window.addEventListener("pagehide",()=>{if(dirty)save(false)});
+function hud(){$("hud").classList.toggle("watching",selected==="watch");$("watchSelect").classList.toggle("active",selected==="watch");$("sendTruck").hidden=!(state.auto&&autoPhase==="wait"&&mass(state.load)>.01&&mass(state.load)<16-1e-6);$("sendTruck").disabled=sendRequested;$("sendTruck").textContent=sendRequested?"Dispatch queued":"Send partial load";$("mobileControls").classList.toggle("truck",selected==="truck");$("leftTitle").textContent=selected==="ex"?"Left joystick":"Drive joystick";$("leftHelp").textContent=selected==="ex"?"Swing · stick in/out":"Forward/reverse · steer";$("leftStick").setAttribute("aria-label",selected==="ex"?"Left joystick: swing and reach":"Truck drive and steering");$("cash").textContent="$"+state.cash.toLocaleString();$("bucket").textContent=fmtT(mass(state.bucket))+"/4 t";$("cargo").textContent=fmtT(mass(state.load))+"/16 t";$("sold").textContent=fmtT(state.sold)+" t";$("exSelect").classList.toggle("active",selected==="ex");$("truckSelect").classList.toggle("active",selected==="truck");$("auto").textContent=!state.hired?"Hire truck driver $500":state.auto?"Truck driver: active":"Truck driver: paused";$("autoEx").textContent=!state.exHired?"Hire excavator $750":state.exAuto?"Excavator: auto":"Excavator: paused";$("autoEx").classList.toggle("active",!!state.exAuto);$("auto").classList.toggle("active",state.auto);$("sell").textContent=touchMode.matches?"SELL LOAD":"SELL LOAD / U";$("sell").disabled=selected!=="truck";$("arm").style.opacity=selected==="ex"?"1":".45";$("arm").querySelectorAll("button").forEach(b=>b.disabled=selected!=="ex");$("objective").textContent=state.sold?"Quarry operating · expand production":"Deliver your first load";const e=state.ex,pose=bucketPose(e,ground(e.x,e.z)),t=tileAt(pose.tooth.x,pose.tooth.z),aligned=aboveBed(pose.outlet,state.truck,ground(state.truck.x,state.truck.z));$("detail").textContent=state.exAuto?"Operator: "+(exStatus||"Starting")+(state.auto?" · Truck: "+(autoPhase==="wait"?"waiting for full load "+fmtT(mass(state.load))+"/16 t":autoPhase==="return"?"returning":"hauling"):""):selected==="ex"?(aligned?"Over truck bed · uncurl right":"Teeth "+pose.tooth.y.toFixed(1)+" m · "+(t?"ground "+t.h.toFixed(1)+" m":"outside dig area")):selected==="watch"?"Watching all machines · "+(state.auto?(autoPhase==="wait"?"Truck waiting: "+fmtT(mass(state.load))+"/16 t":autoPhase==="return"?"Truck returning":"Truck hauling"):"Truck operator paused"):"Sales pad "+dist(state.truck,sales).toFixed(1)+" m away"}
+if(state.auto&&state.exAuto)choose("watch");hud();updateModels();engine.runRenderLoop(()=>{tick(Math.min(.05,engine.getDeltaTime()/1000));scene.render()});window.addEventListener("resize",()=>engine.resize());window.addEventListener("pagehide",()=>{if(dirty)save(false)});
 }
 try{start()}catch(e){$("error").style.display="block";$("error").textContent="Unable to start 3D renderer: "+e.message;console.error(e)}
 </script></body></html>
