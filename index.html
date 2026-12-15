@@ -96,7 +96,7 @@ dialog{width:min(470px,92vw);max-height:85dvh;overflow:auto;background:#192832;c
 #optionsMessage{color:#ffce75;min-height:18px;font-size:12px}
 @media(pointer:coarse) and (hover:none){footer .mainbar{gap:5px}.control-group{gap:4px;padding:3px}.mainbar button{padding:7px 10px;min-height:38px}.mainbar .operators{order:1}.mainbar .management{order:2}}
 </style></head><body><canvas id="world" tabindex="0" aria-label="Mining simulation"></canvas>
-<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub">FIELD TEST 22 · HAUL QUEUE</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Bucket</small><b id="bucket"></b></div><div class="stat"><small>Truck</small><b id="cargo"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div></div></header>
+<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub">FIELD TEST 23 · SMART DISPATCH</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Bucket</small><b id="bucket"></b></div><div class="stat"><small>Truck</small><b id="cargo"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div></div></header>
 <div class="panel"><div class="sectionlabel">WORK ORDER · 01</div><b id="objective">Deliver your first load</b><div id="message" role="status">Lower the open bucket to the ground, then curl left to scoop. Raise, swing over the hauler and uncurl right to dump.</div><div class="legend"><span>■ Brown: topsoil</span><span>■ Rust: iron</span><span><b style="color:#289cff">■</b> Blue: hopper approach</span></div><div id="detail"></div></div>
 <footer><div class="wide mainbar"><div class="control-group"><button id="exSelect">Excavator 01</button><button id="truckSelect">Hauler 01</button><button id="watchSelect">Watch all</button></div><div class="control-group operators"><button id="auto">Hire truck driver $500</button><button id="autoEx">Hire excavator $750</button></div><div class="control-group management"><button id="dealer">Dealership</button><button id="options">⚙ Options</button></div><button id="quickRecover" class="action" hidden>Recover hauler</button></div>
 <div class="controls"><span class="sectionlabel">DRIVE</span><button data-hold="w">▲</button><button data-hold="s">▼</button><button data-hold="a">↶</button><button data-hold="d">↷</button></div><div class="controls" id="arm"><span class="sectionlabel">ARM</span><button data-hold="q">Swing L</button><button data-hold="e">Swing R</button><button data-hold="r">Raise</button><button data-hold="f">Lower</button><button data-hold="z">Retract</button><button data-hold="x">Extend</button><button data-hold="j">Curl</button><button data-hold="k">Dump</button></div>
@@ -224,8 +224,7 @@ function planDig(s,baseY){
   }
   return false;
  }
- for(const p of centers)if(inspect(p,[-.15,.1,-.4]))return best;
- if(best&&best.tons>=Math.min(room,2.5))return best;
+ for(const p of centers)if(inspect(p,[-.15,-.4,-.75,-1.1,-1.45,-1.8,.1]))return best;
  // The old cell centers miss intact material between previously excavated cuts.
  const fine=[];
  for(let x=Math.ceil((e.x-7)*2)/2;x<=e.x+7;x+=.5)for(let z=Math.ceil((e.z-7)*2)/2;z<=e.z+7;z+=.5){
@@ -240,8 +239,7 @@ function planDig(s,baseY){
  }
  fine.sort((a,b)=>b.height-a.height||a.d-b.d);
  for(const p of fine){
-  if(inspect(p,[-.15,-.55,.25,-.95]))return best;
-  if(best&&best.tons>=Math.min(room,2.5))return best;
+  if(inspect(p,[-.15,-.55,-.95,-1.35,-1.75,.25]))return best;
  }
  return best;
 }
@@ -262,7 +260,7 @@ function planDump(s,baseY,truckY){
 function approach(v,target,delta){return v<target?Math.min(target,v+delta):Math.max(target,v-delta)}
 function angleDelta(a,b){return Math.atan2(Math.sin(b-a),Math.cos(b-a))}
 function dispatchDecision(cargo,phase,excavatorAuto,sendRequested){
- if(excavatorAuto&&phase==="dump")return false;
+ if(excavatorAuto&&(phase==="dump"||phase==="aimDump"))return false;
  return cargo>=16-1e-6||(sendRequested&&cargo>.01);
 }
 state.truck.tip=Math.max(0,Math.min(1.02,Number(state.truck.tip)||0));
@@ -703,7 +701,7 @@ $("recoverCrew").onclick=requestCrewRecovery;
   outgoing.job={phase:"toSale"};
   state.fleetTurn=(state.fleetTurn||0)+1;outgoing.lastServed=state.fleetTurn;
   state.auto=true;autoPhase="wait";dockTarget=null;dockCheck=0;driveBlocked=0;truckRoute=null;routeRetry=0;recoveryNeeded=false;sendRequested=false;flowActive=false;
-  if(mass(state.bucket)>.001){exPhase="raiseLoaded";exJob=null;exDelay=0}
+  if(mass(state.bucket)>.001&&exPhase!=="relocate"){exPhase="raiseLoaded";exJob=null;exDelay=0}
   crewIdle=0;crewSnapshot="";dirty=true;
   say(haulerName(oldId)+" hauling · "+haulerName(next.id)+" called to loading bay");
   save(false);return true;
@@ -759,18 +757,22 @@ $("recoverCrew").onclick=requestCrewRecovery;
  const t=state.truck,e=state.ex,cargo=mass(state.load);
  dockCheck=Math.max(0,dockCheck-dt);recoveryCooldown=Math.max(0,recoveryCooldown-dt);routeRetry=Math.max(0,routeRetry-dt);
  if(recoveryNeeded&&recoveryCooldown<=0&&!firmTruckPad(t)){if(recoverHauler(true))return}
- // Pause haul travel while the excavator tracks to a new face; finish stationary tipping safely.
- if(state.exAuto&&exPhase==="relocate"&&autoPhase!=="tip"&&autoPhase!=="lower"){truckRoute=null;return}
+ // Outbound delivery may continue during relocation; inbound docking waits for the new stand.
+ const relocating=state.exAuto&&exPhase==="relocate";
+ if(relocating&&(autoPhase==="return"||autoPhase==="dockAlign")){
+  if(sendRequested&&cargo>.01){autoPhase="wait";dockTarget=null;truckRoute=null}
+  else{truckRoute=null;return}
+ }
  if(autoPhase==="wait"){
   if((t.tip||0)>.001){tipTruck(dt,-1);return}
   if(dispatchDecision(cargo,exPhase,state.exAuto,sendRequested)){if(backgroundHauler())return;if(rotateLoadingQueue())return;autoPhase="toSale";sendRequested=false;dockTarget=null}
-  else if(state.exAuto&&exPhase!=="dump"&&exPhase!=="aimDump"&&dockCheck<=0){
+  else if(!relocating&&state.exAuto&&exPhase!=="dump"&&exPhase!=="aimDump"&&dockCheck<=0){
    dockCheck=1;
    if(!firmTruckPad(t)||!planDump(state,ground(e.x,e.z),ground(t.x,t.z))){
     dockTarget=findDock();if(dockTarget)autoPhase="return";
     else if(!firmTruckPad(t)){recoveryNeeded=true;exStatus="Hauler needs safe ground"}else if(exPhase==="waitTruck"||exPhase==="aimDump"){
      exRoute=findWorkStand(false);
-     if(exRoute){exPhase="relocate";exJob=null;exStatus="Moving excavator into loading reach";dockCheck=2;return}
+     if(exRoute){beginRelocation();exJob=null;exStatus="Moving excavator into loading reach";dockCheck=2;return}
      exStatus="No connected loading bay — reposition excavator onto firm quarry edge";dockCheck=4;
     }
    }
@@ -794,7 +796,12 @@ $("recoverCrew").onclick=requestCrewRecovery;
   if(driveBlocked>=1.5){driveBlocked=0;recoveryNeeded=true;say("Hauler route blocked — recovery available.");if(!firmTruckPad(t)&&recoveryCooldown<=0){recoverHauler(true);return}if(autoPhase==="return"){dockTarget=null;autoPhase="wait";dockCheck=2}}
  }else {driveBlocked=0;recoveryNeeded=false;}
  }
- function excavatorAI(dt,truckMoving){
+ function beginRelocation(){
+ exPhase="relocate";
+ // Latch dispatch for the outgoing load, even if the hopper is busy until relocation ends.
+ if(state.auto&&mass(state.load)>.01&&["wait","return","dockAlign"].includes(autoPhase))sendRequested=true;
+}
+function excavatorAI(dt,truckMoving){
  const e=state.ex,baseY=ground(e.x,e.z),truckY=ground(state.truck.x,state.truck.z);
  const status=m=>{exStatus=m};
  const rates=exRates(true),boomLiftRate=rates.boom,boomLowerRate=rates.boom;
@@ -810,7 +817,7 @@ $("recoverCrew").onclick=requestCrewRecovery;
    exJob=planDig(state,baseY);
    if(!exJob||exJob.tons<.12){
     exRoute=findFreshFace();
-    if(exRoute){exPhase="relocate";status("Relocating to fresh material");return}
+    if(exRoute){beginRelocation();status("Relocating to fresh material");return}
     if(!exJob){status("No safe fresh dig face — reposition manually");if(state.auto&&room<16-.01)sendRequested=true;exDelay=5;return}
    }
    exPhase="raiseEmpty";status("Preparing to dig")
