@@ -693,7 +693,7 @@ $("recoverCrew").onclick=requestCrewRecovery;
  function backgroundHauler(){return state.parkedHaulers.find(v=>v.job)}
  function rotateLoadingQueue(){
   if(!state.auto||!state.exAuto||selected!=="watch"||backgroundHauler()||exPhase==="dump"||exPhase==="aimDump"||autoPhase!=="wait"||!dispatchDecision(mass(state.load),exPhase,true,sendRequested)||(state.truck.tip||0)>.001)return false;
-  const candidates=state.parkedHaulers.filter(v=>v.hired&&!v.job&&mass(v.load)<16-1e-6&&(v.truck.tip||0)<.01).sort((a,b)=>a.id-b.id);
+  const candidates=state.parkedHaulers.filter(v=>v.hired&&!v.job&&mass(v.load)<16-1e-6&&(v.truck.tip||0)<.01).sort((a,b)=>(a.lastServed||0)-(b.lastServed||0)||a.id-b.id);
   if(!candidates.length)return false;
   // Validate the outgoing truck can reach the receiving approach before transferring the dock.
   if(!routeBetween(state.truck,approachPad,state.ex))return false;
@@ -701,6 +701,7 @@ $("recoverCrew").onclick=requestCrewRecovery;
   if(assignHauler(state,next.id))return false;
   const outgoing=state.parkedHaulers.find(v=>v.id===oldId);
   outgoing.job={phase:"toSale"};
+  state.fleetTurn=(state.fleetTurn||0)+1;outgoing.lastServed=state.fleetTurn;
   state.auto=true;autoPhase="wait";dockTarget=null;dockCheck=0;driveBlocked=0;truckRoute=null;routeRetry=0;recoveryNeeded=false;sendRequested=false;flowActive=false;
   if(mass(state.bucket)>.001){exPhase="raiseLoaded";exJob=null;exDelay=0}
   crewIdle=0;crewSnapshot="";dirty=true;
