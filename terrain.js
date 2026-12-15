@@ -126,5 +126,17 @@ const Terrain=(()=>{
    mesh.updateVerticesData("color",colors);
   };
  }
- return {init,sample,deposit,cut,rip,grade,render};
+ function intake(s,dt){
+ if(!(dt>0))return 0;
+ const cells=[];let total=0;
+ for(let i=-49;i<=-44;i++)for(let j=18;j<=26;j++){
+  const c=s.surface[id(i/2,j/2)];if(!c)continue;
+  const n=c.dirt+c.ore;if(n>0){cells.push(c);total+=n}
+ }
+ if(total<=1e-10)return 0;
+ const amount=Math.min(total,dt*7),f=amount/total;let dirt=0,ore=0;
+ for(const c of cells){const d=c.dirt*f,o=c.ore*f;dirt+=d;ore+=o;c.dirt=Math.max(0,c.dirt-d);c.ore=Math.max(0,c.ore-o)}
+ s.sold+=dirt+ore;s.cash+=dirt*12+ore*85;revision++;return dirt+ore;
+}
+ return {init,sample,deposit,cut,rip,grade,render,intake};
 })();
