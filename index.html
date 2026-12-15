@@ -945,8 +945,8 @@ function dozerWork(d,travel,automatic=false){
   d.blade=ripping?Math.min(.7,d.blade+dt*.7):Math.max(-.07,d.blade-dt*.7);
   d.ripper=ripping?Math.min(.32,d.ripper+dt*.65):Math.max(0,d.ripper-dt*.65);dirty=true;
   if(ripping?d.ripper<.319||d.blade<.69:d.ripper>.001||d.blade>-.069)return;
-  const n=Math.min(1.05*dt,j.end.x-d.x);
-  if(n<=.01){
+  const remaining=j.end.x-d.x,n=Math.min(1.05*dt,remaining);
+  if(remaining<=.01){
    if(ripping){j.phase="return";j.route=[j.start];return}
    d.completed.push(j.z);stop("Work strip prepared",2);return;
   }
