@@ -52,6 +52,56 @@ const Terrain=(()=>{
   if(taken&&!s.preview)revision++;
   return taken;
  }
+
+ // Dozer tools use the same half-metre material grid as the excavator.
+ function cells(p,r,allowed){
+  const out=[];
+  brush(p,r,(k,d)=>{
+   const x=(k%width-80)/2,z=(Math.floor(k/width)-48)/2;
+   if(allowed(x,z))out.push({k,x,z,w:1-d});
+  });
+  return out;
+ }
+ function rip(s,p,depth,travel,allowed=()=>true){
+  if(depth<=0||travel<=0)return 0;
+  const targets=cells(p,1.35,allowed).filter(({k})=>{
+   const c=s.surface[k];return c&&c.iron!==undefined&&c.base>-3;
+  });
+  const weight=targets.reduce((a,c)=>a+c.w,0);
+  let total=0;
+  for(const {k,w} of targets){
+   const c=s.surface[k],loose=c.dirt+c.ore;
+   const n=Math.max(0,Math.min((c.base+3)*unit,depth*unit-loose,2.8*travel*w/weight));
+   if(n<=1e-9)continue;
+   const dirt=c.iron?Math.min(n,Math.max(0,c.base+.4)*unit):n;
+   c.base-=n/unit;c.dirt+=dirt;c.ore+=n-dirt;total+=n;
+  }
+  if(total>0)revision++;
+  return total;
+ }
+ function grade(s,p,dest,level,travel,allowed=()=>true){
+  if(travel<=0)return 0;
+  const targets=cells(p,1.45,allowed).filter(({k})=>!!s.surface[k]);
+  const destinations=cells(dest,1.15,allowed).filter(q=>Math.hypot(q.x-p.x,q.z-p.z)>1.05);
+  const weight=targets.reduce((a,c)=>a+c.w,0),outWeight=destinations.reduce((a,c)=>a+c.w,0);
+  if(!weight||!outWeight)return 0;
+  let dirt=0,ore=0;
+  for(const {k,w} of targets){
+   const c=s.surface[k],loose=c.dirt+c.ore;
+   const n=Math.max(0,Math.min((height(c)-level)*unit,loose+(c.iron===undefined?0:Math.max(0,c.base+3)*unit),3.2*travel*w/weight));
+   if(n<=1e-9)continue;
+   const recycled=Math.min(loose,n),native=n-recycled;
+   const soil=(loose?recycled*c.dirt/loose:0)+(c.iron?Math.min(native,Math.max(0,c.base+.4)*unit):native);
+   if(loose){const f=1-recycled/loose;c.dirt*=f;c.ore*=f}
+   c.base-=native/unit;dirt+=soil;ore+=n-soil;
+  }
+  if(dirt+ore<=1e-9)return 0;
+  for(const {k,w} of destinations){
+   const c=s.surface[k]??={base:0,dirt:0,ore:0};c.dirt+=dirt*w/outWeight;c.ore+=ore*w/outWeight;
+  }
+  revision++;
+  return dirt+ore;
+ }
  function render(B,scene,s){
   const mesh=B.MeshBuilder.CreateGround("terrain",{width:80,height:48,subdivisionsX:160,subdivisionsY:96,updatable:true},scene);
   mesh.material=new B.StandardMaterial("strata",scene);
@@ -67,7 +117,7 @@ const Terrain=(()=>{
     const c=s.surface[id(pos[i],pos[i+2])];
     pos[i+1]=height(c);
     const loose=c&&c.dirt+c.ore>0;
-    colors.set(!c?[.43,.37,.28,1]:(loose?c.ore>c.dirt:c.iron&&c.base<=-.4)?[.74,.29,.13,1]:!loose&&c.base<=-.4?[.44,.43,.4,1]:[.63,.44,.26,1],i/3*4);
+    colors.set(!c?[.43,.37,.28,1]:(loose?c.ore>c.dirt:c.iron&&c.base<=-.4)?[.74,.29,.13,1]:loose?[.75,.56,.34,1]:c.base<=-.4?[.44,.43,.4,1]:[.63,.44,.26,1],i/3*4);
    }
    B.VertexData.ComputeNormals(pos,indices,norm);
    mesh.updateVerticesData("position",pos,true);
@@ -75,5 +125,5 @@ const Terrain=(()=>{
    mesh.updateVerticesData("color",colors);
   };
  }
- return {init,sample,deposit,cut,render};
+ return {init,sample,deposit,cut,rip,grade,render};
 })();
