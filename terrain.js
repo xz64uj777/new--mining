@@ -10,9 +10,9 @@ const Terrain=(()=>{
     s.surface[id(t.x+i/2,t.z+j/2)]={base:t.h,iron:t.ore,dirt:0,ore:0};
  }
  const height=c=>c?c.base+(c.dirt+c.ore)/unit:0;
- function sample(s,x,z){
+ function sample(s,x,z,hard=false){
   const a=Math.floor(x*2),b=Math.floor(z*2),k=id(a/2,b/2),u=x*2-a,v=z*2-b;
-  const h=i=>height(s.surface[i]);
+  const h=i=>hard?(s.surface[i]?.base??0):height(s.surface[i]);
   return (1-v)*((1-u)*h(k)+u*h(k+1))+v*((1-u)*h(k+width)+u*h(k+width+1));
  }
  function brush(p,r,visit){
@@ -88,12 +88,13 @@ const Terrain=(()=>{
   let dirt=0,ore=0;
   for(const {k,w} of targets){
    const c=s.surface[k],loose=c.dirt+c.ore;
-   const n=Math.max(0,Math.min((height(c)-level)*unit,loose+(c.iron===undefined?0:Math.max(0,c.base+3)*unit),3.2*travel*w/weight));
+   // The ripper loosens native ground. A lowered blade rides on the
+   // remaining hard layer, even as the tracks descend into a ripped strip.
+   const n=Math.min((height(c)-level)*unit,loose,3.2*travel*w/weight);
    if(n<=1e-9)continue;
-   const recycled=Math.min(loose,n),native=n-recycled;
-   const soil=(loose?recycled*c.dirt/loose:0)+(c.iron?Math.min(native,Math.max(0,c.base+.4)*unit):native);
-   if(loose){const f=1-recycled/loose;c.dirt*=f;c.ore*=f}
-   c.base-=native/unit;dirt+=soil;ore+=n-soil;
+   const fraction=n/loose;
+   dirt+=c.dirt*fraction;ore+=c.ore*fraction;
+   c.dirt*=1-fraction;c.ore*=1-fraction;
   }
   if(dirt+ore<=1e-9)return 0;
   for(const {k,w} of destinations){

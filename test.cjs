@@ -15,3 +15,25 @@ assert(Terrain.cut(s,{x:-3,z:1,y:0},4)>0);
 assert(s.bucket.ore>0);assert(Math.abs(inventory()-16)<1e-8);
 console.log("Passed",job,s.bucket);
 `)(assert);
+
+// Follow chassis height with the blade held fully down, as in manual drive.
+new Function('assert',fs.readFileSync('terrain.js','utf8')+`
+for(const ripped of [false,true]){
+ const s={tiles:[]};
+ for(let x=4.5;x<=22.5;x+=3)for(let z of [-1.5,1.5])s.tiles.push({x,z,h:0,ore:true});
+ Terrain.init(s);
+ if(ripped)for(let x=5;x<17;x+=.08)Terrain.rip(s,{x,z:0},.8,.08);
+ const bases=Object.entries(s.surface).map(([k,c])=>[k,c.base]);
+ const totals=()=>Object.values(s.surface).reduce(([d,o],c)=>[d+c.dirt,o+c.ore],[0,0]);
+ const before=totals();
+ let pushed=0;
+ for(let pass=0;pass<5;pass++)for(let x=3;x<15;x+=.08){
+  pushed+=Terrain.grade(s,{x:x+2.55,z:0},{x:x+4.05,z:0},Terrain.sample(s,x,0)-.45,.08);
+ }
+ const low=Math.min(...Object.values(s.surface).map(c=>c.base));
+ console.log({ripped,low,pushed});
+ assert(bases.every(([k,h])=>s.surface[k].base===h));
+ assert.equal(pushed>0,ripped);
+ totals().forEach((n,i)=>assert(Math.abs(n-before[i])<1e-8));
+}
+`)(assert);
