@@ -130,11 +130,11 @@ const Terrain=(()=>{
   if(!(dt>0))return 0;
   // Full speed at the grizzly; slow feed from the receiving apron.
   const throat=[],apron=[];
-  for(let i=-53;i<=-28;i++)for(let j=12;j<=32;j++){
+  for(let i=-49;i<=-33;i++)for(let j=17;j<=27;j++){
    const c=s.surface[id(i/2,j/2)];if(!c||c.dirt+c.ore<=0)continue;
    const x=i/2,z=j/2;
    if(Math.abs(x+23.25)<=1.65&&Math.abs(z-11)<=2.15)throat.push(c);
-   else apron.push(c);
+   else if(x>=-21.5&&x<=-16.5&&Math.abs(z-11)<=2.5)apron.push(c);
   }
   function feed(cells,rate){
    const total=cells.reduce((sum,c)=>sum+c.dirt+c.ore,0);
