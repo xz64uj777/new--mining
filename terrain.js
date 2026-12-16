@@ -127,16 +127,28 @@ const Terrain=(()=>{
   };
  }
  function intake(s,dt){
- if(!(dt>0))return 0;
- const cells=[];let total=0;
- for(let i=-49;i<=-44;i++)for(let j=18;j<=26;j++){
-  const c=s.surface[id(i/2,j/2)];if(!c)continue;
-  const n=c.dirt+c.ore;if(n>0){cells.push(c);total+=n}
+  if(!(dt>0))return 0;
+  // Full speed at the grizzly; slow feed from the receiving apron.
+  const throat=[],apron=[];
+  for(let i=-50;i<=-33;i++)for(let j=16;j<=28;j++){
+   const c=s.surface[id(i/2,j/2)];if(!c||c.dirt+c.ore<=0)continue;
+   const x=i/2,z=j/2;
+   if(Math.abs(x+23.25)<=1.65&&Math.abs(z-11)<=2.15)throat.push(c);
+   else if(x>=-24.75&&Math.abs(z-11)<=3)apron.push(c);
+  }
+  function feed(cells,rate){
+   const total=cells.reduce((sum,c)=>sum+c.dirt+c.ore,0);
+   if(total<=0)return 0;
+   const amount=Math.min(total,dt*rate),f=amount/total;let dirt=0,ore=0;
+   for(const c of cells){
+    const d=c.dirt*f,o=c.ore*f;dirt+=d;ore+=o;
+    c.dirt=Math.max(0,c.dirt-d);c.ore=Math.max(0,c.ore-o);
+   }
+   s.sold+=dirt+ore;s.cash+=dirt*12+ore*85;return dirt+ore;
+  }
+  const n=feed(throat,7)+feed(apron,1.2);
+  if(n>0)revision++;
+  return n;
  }
- if(total<=1e-10)return 0;
- const amount=Math.min(total,dt*7),f=amount/total;let dirt=0,ore=0;
- for(const c of cells){const d=c.dirt*f,o=c.ore*f;dirt+=d;ore+=o;c.dirt=Math.max(0,c.dirt-d);c.ore=Math.max(0,c.ore-o)}
- s.sold+=dirt+ore;s.cash+=dirt*12+ore*85;revision++;return dirt+ore;
-}
  return {init,sample,deposit,cut,rip,grade,render,intake};
 })();
