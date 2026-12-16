@@ -37,7 +37,7 @@ const Terrain=(()=>{
  let revision=0;
  function cut(s,p,limit){
   let taken=0;
-  brush(p,1.05,(k,d)=>{
+  brush(p,1.25,(k,d)=>{
    let c=s.surface[k];if(!c)return;
    if(s.preview&&!Object.hasOwn(s.surface,k))c=s.surface[k]={...c};
    const loose=c.dirt+c.ore;
@@ -160,7 +160,7 @@ const Terrain=(()=>{
     const d=c.dirt*f,o=c.ore*f;dirt+=d;ore+=o;
     c.dirt=amount===total?0:Math.max(0,c.dirt-d);c.ore=amount===total?0:Math.max(0,c.ore-o);
    }
-   s.sold+=dirt+ore;s.cash+=dirt*12+ore*85;return dirt+ore;
+   s.sold+=dirt+ore;s.cash+=dirt*24+ore*170;return dirt+ore;
   }
   const n=feed(throat,7)+feed(apron,1.2);
   if(n>0)revision++;
