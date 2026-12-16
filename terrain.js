@@ -150,5 +150,21 @@ const Terrain=(()=>{
   if(n>0)revision++;
   return n;
  }
- return {init,sample,deposit,cut,rip,grade,render,intake};
+ // Wheel loader recovers loose stock without cutting native ground.
+ function scoopLoose(s,p,r,limit,allowed=()=>true){
+  const cargo={dirt:0,ore:0};
+  if(!(limit>0))return cargo;
+  const targets=[];
+  brush(p,r,(k,d)=>{const c=s.surface[k];if(c&&c.dirt+c.ore>0&&allowed(k))targets.push({c,d})});
+  targets.sort((a,b)=>a.d-b.d);
+  for(const {c} of targets){
+   const loose=c.dirt+c.ore,n=Math.min(loose,limit-cargo.dirt-cargo.ore);
+   if(n<=1e-10)break;
+   const dirt=n*c.dirt/loose;cargo.dirt+=dirt;cargo.ore+=n-dirt;
+   c.dirt=Math.max(0,c.dirt-dirt);c.ore=Math.max(0,c.ore-(n-dirt));
+  }
+  if(cargo.dirt+cargo.ore>0)revision++;
+  return cargo;
+ }
+ return {init,sample,deposit,cut,rip,grade,render,intake,scoopLoose};
 })();
