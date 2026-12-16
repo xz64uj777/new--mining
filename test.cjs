@@ -53,8 +53,28 @@ for(const machine of [state.ex,state.truck,state.dozer,state.loader,...state.par
  const path=routeBetween(machine,{x:7,z:16},machine===state.ex?state.truck:state.ex);
  assert(path);
  for(let i=0;i<200&&path.length;i++)followRoute(machine,path,.05,2,2);
- assert(!path.length&&ground(machine.x,machine.z)>1.9);
+ assert(!path.length&&ground(machine.x,machine.z)===0);
  Object.assign(machine,saved);
+}
+assert(Landscape.elevation.every(h=>h===0));
+const oreTest=createModel();Terrain.init(oreTest);
+const seam=oreTest.tiles.find(t=>t.ore);
+Terrain.cut(oreTest,{...seam,y:-.2},4);
+assert(oreTest.bucket.dirt>0&&oreTest.bucket.ore===0);
+Terrain.cut(oreTest,{...seam,y:-1},4);
+assert(oreTest.bucket.ore>0);
+for(const t of [state.truck,...state.parkedHaulers.map(v=>v.truck)]){
+ const saved={...t};
+ for(const z of [-21,18]){
+  Object.assign(t,{x:6,z,yaw:Math.PI/2});
+  for(const x of [33,6]){
+   const path=routeBetween(t,{x,z},state.ex);
+   assert(path);
+   for(let i=0;i<300&&path.length;i++)followRoute(t,path,.05,4,2);
+   assert(!path.length&&Math.abs(t.x-x)<.04);
+  }
+ }
+ Object.assign(t,saved);
 }
 const axis=()=>0,touchMode={matches:false};
 const loader=state.loader;
@@ -64,9 +84,9 @@ loader.curl=-.6;operateLoader(loader,.1,0);assert.equal(mass(loader.cargo),0);
 Object.assign(state.dozer,{x:13,z:0,ripper:.5});
 assert(dozerWork(state.dozer,.08)>0);
 state.truck.tip=1;state.load.dirt=4;assert.equal(discharge(state,1),4);
-assert(!safeSegment({x:13,z:4},{x:13,z:10},state.truck,state.dozer));
-assert(routeBetween({x:13,z:4},{x:13,z:10},state.truck,state.dozer)?.length>1);
+assert(safeSegment({x:13,z:4},{x:13,z:10},state.truck,state.dozer));
+assert(routeBetween({x:13,z:4},{x:13,z:10},state.truck,state.dozer)?.length===1);
 routingDeadline=performance.now()-1;
 assert.equal(routeBetween(state.ex,{x:7,z:16},state.truck),null);
-console.log('Six vehicles climbed the ramp. Claims, tools and routing guards passed.');
+console.log('Six vehicles drove level ground. Three haulers turned around on both edges. Claims, tools and routing guards passed.');
 `)(assert);
