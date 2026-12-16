@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Living Mine | Build 40</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Living Mine | Build 41</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#19232b;color:#eaf0f2;font:14px system-ui,sans-serif;overflow:hidden}canvas{width:100%;height:100%;display:block;touch-action:none;outline:none}#hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:12px;gap:8px}header,footer,.panel{background:#142029ed;border:1px solid #52616b;border-radius:10px;padding:10px;box-shadow:0 4px 18px #0005}header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{font-weight:900;letter-spacing:2px;color:#ffce75}.sub{color:#a8b5bc;font-size:11px;letter-spacing:1px}.stats{display:flex;gap:16px;flex-wrap:wrap}.stat small{display:block;color:#9eacb6;font-size:10px;text-transform:uppercase;letter-spacing:1px}.stat b{font-size:18px}.panel{align-self:flex-start;max-width:320px;font-size:12px;line-height:1.45}#message{color:#ffe1a3;min-height:32px}footer{pointer-events:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:780px;align-self:center;width:100%}.wide{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.controls{display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:center}button{pointer-events:auto;touch-action:none;min-height:38px;border-radius:7px;border:1px solid #586973;background:#293a45;color:#eaf0f2;font:700 12px system-ui;padding:8px 11px;cursor:pointer}button:active,button.active{background:#d99a43;color:#101c24;border-color:#ffd083}button.action{background:#d99a43;color:#172028;border-color:#ffd083}button:disabled{opacity:.45;cursor:not-allowed}.help{color:#b6c4cc;font-size:11px;text-align:center}.sectionlabel{font-size:10px;letter-spacing:1px;color:#a5b6c0}#error{position:absolute;inset:30% 10%;display:none;background:#1c272f;padding:24px;border-radius:8px;z-index:5}.legend{display:flex;gap:8px;flex-wrap:wrap}.legend span{color:#b7c5cb} @media(max-width:640px){#hud{padding:6px}header{padding:7px;gap:5px}.stats{gap:10px}.stat b{font-size:14px}.brand{font-size:12px}.sub{font-size:9px}.panel{max-width:245px;padding:7px;font-size:11px}footer{padding:6px;gap:4px}button{font-size:11px;min-height:35px;padding:6px 8px}.help{display:none}.controls{gap:4px}}
 
@@ -100,7 +100,7 @@ dialog{width:min(470px,92vw);max-height:85dvh;overflow:auto;background:#192832;c
  @media(pointer:coarse) and (hover:none){#dozerTools{display:none!important}}
  @media(pointer:coarse) and (hover:none){#loaderTools{display:none!important}}
 </style></head><body><canvas id="world" tabindex="0" aria-label="Mining simulation"></canvas>
-<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub" id="buildVersion">BUILD 40 · ROUTING STABILITY</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Bucket</small><b id="bucket"></b></div><div class="stat"><small>Truck</small><b id="cargo"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div></div></header>
+<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub" id="buildVersion">BUILD 41 · DEEP PIT PRODUCTIVITY</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Bucket</small><b id="bucket"></b></div><div class="stat"><small>Truck</small><b id="cargo"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div></div></header>
 <div class="panel"><div class="sectionlabel">WORK ORDER · 01</div><b id="objective">Deliver your first load</b><div id="message" role="status">Lower the open bucket to the ground, then curl left to scoop. Raise, swing over the hauler and uncurl right to dump.</div><div class="legend"><span>■ Brown: topsoil</span><span>■ Rust: iron</span><span><b style="color:#289cff">■</b> Blue: hopper approach</span></div><div id="detail"></div></div>
 <footer><div class="wide mainbar"><div class="control-group"><button id="exSelect">Excavator 01</button><button id="truckSelect">Hauler 01</button><button id="truckSelectAlt1" hidden></button><button id="truckSelectAlt2" hidden></button><button id="dozerSelect" hidden>Dozer 01</button><button id="loaderSelect">Buy loader</button><button id="watchSelect">Watch all</button></div><div class="control-group operators"><button id="auto">Hire truck driver $500</button><button id="autoEx">Hire excavator $750</button><button id="autoDozer" hidden>Hire dozer operator $750</button><button id="autoLoader" hidden>Hire loader operator $750</button></div><div class="control-group management"><button id="dealer">Dealership</button><button id="options">⚙ Options</button></div><button id="quickRecover" class="action" hidden>Recover hauler</button></div>
 <div class="controls"><span class="sectionlabel">DRIVE</span><button data-hold="w">▲</button><button data-hold="s">▼</button><button data-hold="a">↶</button><button data-hold="d">↷</button></div><div class="controls" id="arm"><span class="sectionlabel">ARM</span><button data-hold="q">Swing L</button><button data-hold="e">Swing R</button><button data-hold="r">Raise</button><button data-hold="f">Lower</button><button data-hold="z">Retract</button><button data-hold="x">Extend</button><button data-hold="j">Curl</button><button data-hold="k">Dump</button></div>
@@ -719,8 +719,8 @@ function followRoute(o,route,dt,speed,turnRate){
  const step=Math.min(d,dt*speed);
  return advance(o,(p.x-o.x)/d*step,(p.z-o.z)/d*step)?"moving":"blocked";
 }
-const PRODUCTIVE_SCOOP=2.5, REPOSITION_SCOOP=2, WEAK_SCOOP=1.5;
-let exWeakScoops=0,exFreshRetry=0;
+const PRODUCTIVE_SCOOP=2.5, REPOSITION_SCOOP=2, WEAK_SCOOP=2;
+let exWeakScoops=0,exFreshRetry=0,exFaceSearch=null;
 function findWorkStand(requireDig,currentYield=0){
  const e=state.ex,t=state.truck,positions=[];
  for(const x of [-2,0,2])for(let z=-12;z<=12;z+=2)positions.push({x,z});
@@ -746,7 +746,43 @@ function findWorkStand(requireDig,currentYield=0){
  }
  return fallbackRoute;
 }
-function findFreshFace(currentYield){return findWorkStand(true,currentYield)}
+// Spread candidate routing, docking and yield checks across frames.
+ function startFreshFace(currentYield){
+  const e=state.ex,positions=[];
+  for(const x of [-2,0,2,25.5,27.5])for(let z=-12;z<=12;z+=2)positions.push({x,z});
+  for(const z of [-15,-13,-12,12,13,15])for(let x=4;x<=24;x+=2)positions.push({x,z});
+  positions.sort((a,b)=>dist(e,a)-dist(e,b));
+  exFaceSearch={positions,index:0,stage:"route",candidate:null,best:null,minimum:Math.max(REPOSITION_SCOOP,Math.min(PRODUCTIVE_SCOOP,currentYield+.5))};
+ }
+ function stepFreshFace(){
+  const j=exFaceSearch,e=state.ex,t=state.truck;
+  if(!j)return {done:true,route:null};
+  if(routeBudgetExhausted())return {done:false};
+  if(j.stage==="route"){
+   while(j.index<j.positions.length){
+    const p=j.positions[j.index++];
+    if(dist(e,p)<1.5||[t,...parkedEquipment(state)].some(o=>dist(p,o)<3.8))continue;
+    const y=ground(p.x,p.z);
+    if(Math.abs(y)>.4||[[-1,0],[1,0],[0,1],[0,-1]].some(([dx,dz])=>Math.abs(ground(p.x+dx,p.z+dz)-y)>.4))continue;
+    const route=routeBetween(e,p,t);
+    if(route){j.candidate={next:{...e,...p},y,route};j.stage="dock";}
+    return {done:false};
+   }
+   return {done:true,route:j.best?.route||null};
+  }
+  if(j.stage==="dock"){
+   const p=j.candidate;
+   p.dock=state.auto?findDock(p.next):t;
+   if(!p.dock||!planDump({...state,ex:p.next,truck:p.dock},p.y,ground(p.dock.x,p.dock.z))){j.stage="route";return {done:false};}
+   j.stage="yield";return {done:false};
+  }
+  const p=j.candidate;
+  const job=planDig({...state,ex:p.next,truck:p.dock,bucket:{dirt:0,ore:0}},p.y);
+  j.stage="route";
+  if(job&&job.tons>=PRODUCTIVE_SCOOP)return {done:true,route:p.route};
+  if(job&&job.tons>=j.minimum&&(!j.best||job.tons>j.best.tons))j.best={route:p.route,tons:job.tons};
+  return {done:false};
+ }
 function firmTruckPad(p){
   const y=ground(p.x,p.z);if(Math.abs(y)>.2)return false;
   for(const dx of [-1.4,0,1.4])for(const dz of [-2.2,0,2.2]){
@@ -783,7 +819,7 @@ function firmTruckPad(p){
  function findDock(e=state.ex,rescue=false){
  const t=state.truck,base=ground(e.x,e.z),options=[];
  const check=(x,z,yaw)=>{
-  if(x<-27||x>22||z<-12||z>14||Math.hypot(x-e.x,z-e.z)<3.8||parkedEquipment(state).some(o=>dist({x,z},o)<3.8))return;
+  if(x<-27||x>32||z<-17||z>17||Math.hypot(x-e.x,z-e.z)<3.8||parkedEquipment(state).some(o=>dist({x,z},o)<3.8))return;
   const y=ground(x,z);
    if(!firmTruckPad({x,z,yaw}))return;
   const candidate={x,z,yaw,tip:0};
@@ -826,7 +862,7 @@ function recoverCrew(){
  save(false);say("Crew recovered together — all cargo, cash and terrain retained.");return true;
 }
 function crewWatchdog(dt){
- if(!state.auto||!state.exAuto){crewIdle=0;crewSnapshot="";return}
+ if(!state.auto||!state.exAuto||exPhase==="freshSearch"){crewIdle=0;crewSnapshot="";return}
  const background=backgroundHauler();
  crewCooldown=Math.max(0,crewCooldown-dt);
  const e=state.ex,t=state.truck;
@@ -923,7 +959,7 @@ $("recoverCrew").onclick=requestCrewRecovery;
  dockCheck=Math.max(0,dockCheck-dt);recoveryCooldown=Math.max(0,recoveryCooldown-dt);routeRetry=Math.max(0,routeRetry-dt);
  if(recoveryNeeded&&recoveryCooldown<=0&&!firmTruckPad(t)){if(recoverHauler(true))return}
  // Outbound delivery may continue during relocation; inbound docking waits for the new stand.
- const relocating=state.exAuto&&exPhase==="relocate";
+ const relocating=state.exAuto&&(exPhase==="relocate"||exPhase==="freshSearch");
  if(relocating&&(autoPhase==="return"||autoPhase==="dockAlign")){
   if(sendRequested&&cargo>.01){autoPhase="wait";dockTarget=null;truckRoute=null}
   else{truckRoute=null;return}
@@ -982,20 +1018,30 @@ function excavatorAI(dt,truckMoving){
   else{
    exJob=planDig(state,baseY);
    const predicted=exJob?.tons||0, persistentWeak=exWeakScoops>=2;
-   if((predicted<REPOSITION_SCOOP||persistentWeak)&&(exFreshRetry<=0||predicted<.12)){
-    // Actual weak buckets also trigger relocation if the planner overestimates the cut.
-    exRoute=findFreshFace(persistentWeak?Math.min(predicted,WEAK_SCOOP):predicted);
-    if(exRoute){beginRelocation();status("Low bucket yield — moving to fresh material");return}
-    exFreshRetry=2;
-   }
-   if(predicted<.12){status("No safe productive dig face — reposition manually");if(state.auto&&room<16-.01)sendRequested=true;exDelay=5;return}
-   if(exFreshRetry>0)exFreshRetry--;
-   exPhase="raiseEmpty";status(predicted<REPOSITION_SCOOP?"Finishing low-yield material — no richer safe stand":"Preparing to dig")
+   if(predicted<REPOSITION_SCOOP||persistentWeak){
+     startFreshFace(persistentWeak?Math.min(predicted,WEAK_SCOOP):predicted);
+     exPhase="freshSearch";status("Low bucket yield — searching the pit for a fresh face");return;
+    }
+    exPhase="raiseEmpty";status("Preparing to dig")
   }
  }
  if((exPhase==="aimDump"||exPhase==="dump")&&!truckAvailable){exPhase="raiseLoaded";exJob=null;status("Waiting for stationary hauler")}
  switch(exPhase){
-  case "relocate":{
+  case "freshSearch":{
+    const result=stepFreshFace();
+    if(!result.done)break;
+    exFaceSearch=null;
+    if(result.route){exRoute=result.route;beginRelocation();status("Moving to a productive dig face");break}
+    const predicted=exJob?.tons||0;
+    if(predicted>=.12&&exWeakScoops<2){
+     exPhase="raiseEmpty";status("Finishing remaining material — no richer safe stand");
+    }else{
+     if(state.auto&&room<16-.01)sendRequested=true;
+     exPhase="plan";exDelay=8;status("No productive safe face — retrying; move excavator or clear access");
+    }
+    break;
+   }
+   case "relocate":{
    if(!raise())break;
    if(!curlTo(2.2))break;
    e.reach=approach(e.reach,2.7,dt*rates.reach);
