@@ -8,7 +8,7 @@ const $=id=>document.getElementById(id), status=m=>{$("status").textContent=m;};
 function parseSave(raw){
  if(typeof raw!=="string"||!raw||raw.length>5000000)throw Error("No valid quarry save found.");
  const s=JSON.parse(raw);
- if(!s||s.v!==1||!Array.isArray(s.tiles)||s.tiles.length!==56||!s.ex||!s.truck||!s.bucket||!s.load||!Number.isFinite(s.cash)||!Number.isFinite(s.sold))throw Error("Quarry format not recognized. Nothing was changed.");
+ if(!s||s.v!==1||!Array.isArray(s.tiles)||s.tiles.length!==56+(s.northClaim===true?14:0)+(s.southClaim===true?14:0)||!s.ex||!s.truck||!s.bucket||!s.load||!Number.isFinite(s.cash)||!Number.isFinite(s.sold))throw Error("Quarry format not recognized. Nothing was changed.");
  if(s.parkedHaulers!==undefined&&!Array.isArray(s.parkedHaulers))throw Error("Invalid haul fleet.");
  return s;
 }

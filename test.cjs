@@ -1,6 +1,6 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const script=fs.readFileSync('index.html','utf8').split('<script>')[1].split('function start()')[0];
-new Function('assert',fs.readFileSync('terrain.js','utf8')+'\n'+script+`
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+'\n'+script+`
 const s=state;
 const inventory=()=>Object.values(s.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(s.bucket)+mass(s.load)+s.sold);
 const job=planDig(s,0);assert(job);assert.equal(inventory(),0);
@@ -17,7 +17,7 @@ console.log("Passed",job,s.bucket);
 `)(assert);
 
 // Follow chassis height with the blade held fully down, as in manual drive.
-new Function('assert',fs.readFileSync('terrain.js','utf8')+`
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+`
 for(const ripped of [false,true]){
  const s={tiles:[]};
  for(let x=4.5;x<=22.5;x+=3)for(let z of [-1.5,1.5])s.tiles.push({x,z,h:0,ore:true});
@@ -36,4 +36,37 @@ for(const ripped of [false,true]){
  assert.equal(pushed>0,ripped);
  totals().forEach((n,i)=>assert(Math.abs(n-before[i])<1e-8));
 }
+`)(assert);
+
+const game=fs.readFileSync('index.html','utf8').split('<script>')[1].split('</script>')[0];
+const section=(start,end)=>game.slice(game.indexOf(start),game.indexOf(end,game.indexOf(start)));
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function withinTravelBounds','const PRODUCTIVE_SCOOP')+
+ section('function dozerWork','// Work in bounded')+section('function loaderPose','function updateLoader')+
+ section('function operateLoader','function createHaulerModel').split('const haulerModels')[0]+`
+state.cash=80000;
+for(const buy of [buyLoader,buyDozer,purchaseHauler,purchaseHauler,buyNorthClaim,s=>buyNorthClaim(s,true)])assert.equal(buy(state),null);
+assert(validClaim(JSON.parse(JSON.stringify(state)),56));
+for(const machine of [state.ex,state.truck,state.dozer,state.loader,...state.parkedHaulers.map(h=>h.truck)]){
+ const saved={...machine};
+ Object.assign(machine,{x:7,z:3,yaw:0});
+ const path=routeBetween(machine,{x:7,z:16},machine===state.ex?state.truck:state.ex);
+ assert(path);
+ for(let i=0;i<200&&path.length;i++)followRoute(machine,path,.05,2,2);
+ assert(!path.length&&ground(machine.x,machine.z)>1.9);
+ Object.assign(machine,saved);
+}
+const axis=()=>0,touchMode={matches:false};
+const loader=state.loader;
+Terrain.deposit(state,loaderPose(loader),3,1);
+operateLoader(loader,.05,1);assert(mass(loader.cargo)>0);
+loader.curl=-.6;operateLoader(loader,.1,0);assert.equal(mass(loader.cargo),0);
+Object.assign(state.dozer,{x:13,z:0,ripper:.5});
+assert(dozerWork(state.dozer,.08)>0);
+state.truck.tip=1;state.load.dirt=4;assert.equal(discharge(state,1),4);
+assert(!safeSegment({x:13,z:4},{x:13,z:10},state.truck,state.dozer));
+assert(routeBetween({x:13,z:4},{x:13,z:10},state.truck,state.dozer)?.length>1);
+routingDeadline=performance.now()-1;
+assert.equal(routeBetween(state.ex,{x:7,z:16},state.truck),null);
+console.log('Six vehicles climbed the ramp. Claims, tools and routing guards passed.');
 `)(assert);

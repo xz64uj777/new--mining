@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Living Mine | Build 45</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Living Mine | Build 46</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#19232b;color:#eaf0f2;font:14px system-ui,sans-serif;overflow:hidden}canvas{width:100%;height:100%;display:block;touch-action:none;outline:none}#hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:12px;gap:8px}header,footer,.panel{background:#142029ed;border:1px solid #52616b;border-radius:10px;padding:10px;box-shadow:0 4px 18px #0005}header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{font-weight:900;letter-spacing:2px;color:#ffce75}.sub{color:#a8b5bc;font-size:11px;letter-spacing:1px}.stats{display:flex;gap:16px;flex-wrap:wrap}.stat small{display:block;color:#9eacb6;font-size:10px;text-transform:uppercase;letter-spacing:1px}.stat b{font-size:18px}.panel{align-self:flex-start;max-width:320px;font-size:12px;line-height:1.45}#message{color:#ffe1a3;min-height:32px}footer{pointer-events:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:780px;align-self:center;width:100%}.wide{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.controls{display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:center}button{pointer-events:auto;touch-action:none;min-height:38px;border-radius:7px;border:1px solid #586973;background:#293a45;color:#eaf0f2;font:700 12px system-ui;padding:8px 11px;cursor:pointer}button:active,button.active{background:#d99a43;color:#101c24;border-color:#ffd083}button.action{background:#d99a43;color:#172028;border-color:#ffd083}button:disabled{opacity:.45;cursor:not-allowed}.help{color:#b6c4cc;font-size:11px;text-align:center}.sectionlabel{font-size:10px;letter-spacing:1px;color:#a5b6c0}#error{position:absolute;inset:30% 10%;display:none;background:#1c272f;padding:24px;border-radius:8px;z-index:5}.legend{display:flex;gap:8px;flex-wrap:wrap}.legend span{color:#b7c5cb} @media(max-width:640px){#hud{padding:6px}header{padding:7px;gap:5px}.stats{gap:10px}.stat b{font-size:14px}.brand{font-size:12px}.sub{font-size:9px}.panel{max-width:245px;padding:7px;font-size:11px}footer{padding:6px;gap:4px}button{font-size:11px;min-height:35px;padding:6px 8px}.help{display:none}.controls{gap:4px}}
 
@@ -100,7 +100,7 @@ dialog{width:min(470px,92vw);max-height:85dvh;overflow:auto;background:#192832;c
  @media(pointer:coarse) and (hover:none){#dozerTools{display:none!important}}
  @media(pointer:coarse) and (hover:none){#loaderTools{display:none!important}}
 .range-setting{display:flex;align-items:center;gap:8px;flex:0 1 185px;min-width:125px}.range-setting input{width:100%;min-width:70px;accent-color:#e6a638;touch-action:pan-y}.range-setting output{min-width:36px;text-align:right;font-variant-numeric:tabular-nums;color:#ffce75}.stats .stat b{white-space:nowrap;font-variant-numeric:tabular-nums}.stats .stat[hidden]{display:none}@media(max-width:640px){.stats{column-gap:9px;row-gap:4px}.stats .stat small{font-size:9px;letter-spacing:.3px}.stats .stat b{font-size:13px}}</style></head><body><canvas id="world" tabindex="0" aria-label="Mining simulation"></canvas>
-<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub" id="buildVersion">BUILD 45 · MINE EXPANSION</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Excavator</small><b id="bucket"></b></div><div class="stat" id="loaderLoadStat" hidden><small>Loader</small><b id="loaderLoad"></b></div><div class="stat"><small id="cargoLabel">Hauler 01</small><b id="cargo"></b></div><div class="stat" id="extraLoadStat1" hidden><small id="extraLoadLabel1"></small><b id="extraLoad1"></b></div><div class="stat" id="extraLoadStat2" hidden><small id="extraLoadLabel2"></small><b id="extraLoad2"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div></div></header>
+<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub" id="buildVersion">BUILD 46 · OPEN PIT</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Excavator</small><b id="bucket"></b></div><div class="stat" id="loaderLoadStat" hidden><small>Loader</small><b id="loaderLoad"></b></div><div class="stat"><small id="cargoLabel">Hauler 01</small><b id="cargo"></b></div><div class="stat" id="extraLoadStat1" hidden><small id="extraLoadLabel1"></small><b id="extraLoad1"></b></div><div class="stat" id="extraLoadStat2" hidden><small id="extraLoadLabel2"></small><b id="extraLoad2"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div></div></header>
 <div class="panel"><div class="sectionlabel">WORK ORDER · 01</div><b id="objective">Deliver your first load</b><div id="message" role="status">Lower the open bucket to the ground, then curl left to scoop. Raise, swing over the hauler and uncurl right to dump.</div><div class="legend"><span>■ Brown: topsoil</span><span>■ Rust: iron</span><span><b style="color:#289cff">■</b> Blue: hopper approach</span></div><div id="detail"></div></div>
 <footer><div class="wide mainbar"><div class="control-group"><button id="exSelect">Excavator 01</button><button id="truckSelect">Hauler 01</button><button id="truckSelectAlt1" hidden></button><button id="truckSelectAlt2" hidden></button><button id="dozerSelect" hidden>Dozer 01</button><button id="loaderSelect">Buy loader</button><button id="watchSelect">Watch all</button></div><div class="control-group operators"><button id="auto">Hire truck driver $500</button><button id="autoEx">Hire excavator $750</button><button id="autoDozer" hidden>Hire dozer operator $750</button><button id="autoLoader" hidden>Hire loader operator $750</button></div><div class="control-group management"><button id="dealer">Dealership</button><button id="options">⚙ Options</button></div><button id="quickRecover" class="action" hidden>Recover hauler</button></div>
 <div class="controls"><span class="sectionlabel">DRIVE</span><button data-hold="w">▲</button><button data-hold="s">▼</button><button data-hold="a">↶</button><button data-hold="d">↷</button></div><div class="controls" id="arm"><span class="sectionlabel">ARM</span><button data-hold="q">Swing L</button><button data-hold="e">Swing R</button><button data-hold="r">Raise</button><button data-hold="f">Lower</button><button data-hold="z">Retract</button><button data-hold="x">Extend</button><button data-hold="j">Curl</button><button data-hold="k">Dump</button></div>
@@ -109,8 +109,8 @@ dialog{width:min(470px,92vw);max-height:85dvh;overflow:auto;background:#192832;c
 <div class="track-bank"><div class="track-title">Tracks</div><div class="track-pair"><div class="track-channel"><div id="trackLeft" class="track-lever" role="group" aria-label="Left track lever"><span class="knob"></span></div>L</div><div class="track-channel"><div id="trackRight" class="track-lever" role="group" aria-label="Right track lever"><span class="knob"></span></div>R</div></div><div class="stick-help">Fwd / rev</div></div>
 <div class="stick-unit" id="rightUnit"><div class="stick-title" id="rightTitle">Right joystick</div><div id="rightStick" class="joystick" role="group" aria-label="Right joystick: boom and bucket curl"><span class="knob"></span></div><div class="stick-help" id="rightHelp">Boom · left curl / right dump</div></div>
 </div>
-<div class="wide"><button class="action" id="tipUp" data-hold="u" hidden>▲ RAISE BED</button><button id="tipDown" data-hold="i" hidden>▼ LOWER BED</button><button id="sendTruck" hidden>Send partial load</button></div><div class="wide help">WASD drive · Q/E slew · R/F lift · Z/X reach · J/K curl/dump · U/I raise/lower truck bed · 1/2 switch · 3 watch · C camera · drag to orbit · scroll to zoom</div></footer></div><dialog id="optionsPanel" aria-labelledby="optionsTitle"><div class="dealer-head"><div><div class="sectionlabel">LIVING MINE / SETTINGS</div><h2 id="optionsTitle">Options</h2></div><button id="optionsClose">Done</button></div><div class="option-section"><h3>Controls &amp; camera</h3><div class="option-row"><div><b>Manual sensitivity</b><small>Does not affect AI operators</small></div><div class="range-setting"><input id="sensitivity" aria-label="Manual control sensitivity" type="range" min="25" max="150" step="5"><output id="sensitivityValue"></output></div></div><div class="option-row"><div><b>Camera sensitivity</b><small>Orbit, pan and zoom speed</small></div><div class="range-setting"><input id="cameraSensitivity" aria-label="Camera sensitivity" type="range" min="10" max="150" step="5"><output id="cameraSensitivityValue"></output></div></div><div class="option-row"><div><b>Camera mode</b><small>Cycle available views</small></div><button id="camera">Camera: orbit</button></div></div><div class="option-section"><h3>Fleet assistance</h3><div class="option-row"><div><b>Restart automation</b><small>Resume hired operators</small></div><button id="resumeFleet" hidden>Resume operators</button></div><div class="option-row"><div><b>Vehicle recovery</b><small>Move assigned hauler to safe ground; keep cargo</small></div><button id="recoverTruck">Recover hauler</button></div><div class="option-row"><div><b>Recover entire crew</b><small>Reposition both machines together without losing material</small></div><button id="recoverCrew" class="action">Recover crew</button></div><details><summary>Fleet diagnostics</summary><pre id="fleetDiagnostics" style="white-space:pre-wrap;font-size:11px;color:#b6c4cc"></pre></details></div><div class="option-section"><h3>Quarry progress</h3><div class="option-row"><div><b>Save progress</b><small>Stored on this device</small></div><button id="save">Save</button></div><div class="option-row"><div><b>Start over</b><small>Erases this quarry after confirmation</small></div><button id="reset" class="danger">Reset quarry</button></div></div><p id="optionsMessage" role="status"></p></dialog><dialog id="dealerPanel" aria-labelledby="dealerTitle"><div class="dealer-head"><div><div class="sectionlabel">FLEET MANAGEMENT</div><h2 id="dealerTitle">Equipment dealership</h2></div><button id="dealerClose">Close</button></div><p id="dealerCash"></p><h3>Mine expansion</h3><div class="dealer-offer"><b>Northern claim · 126 m²</b><span>14 fresh dig blocks · 25% more mining area · existing quarry retained</span><button class="action" id="buyNorthClaim">Buy north claim · $6,500</button></div><div class="dealer-offer"><b>16-ton haul truck</b><span>Hydraulic tipping bed · manual or hired driver</span><button class="action" id="buyHauler">Buy hauler · $4,500</button></div><div class="dealer-offer"><b>Tracked bulldozer</b><span>Working grading blade · rear ripper · manual or hired operator</span><button class="action" id="buyDozer">Buy dozer · $6,500</button></div><div id="dozerHireRow" class="option-row" hidden><div><b>Dozer operator</b><small id="dozerOperatorStatus">Not hired</small></div><button id="hireDozer">Hire operator · $750</button></div><div class="dealer-offer"><b>Wheel loader</b><span>3-ton bucket · loose material recovery · manual or hired operator</span><button class="action" id="buyLoader">Buy loader · $5,000</button></div><div id="loaderHireRow" class="option-row" hidden><div><b>Loader operator</b><small id="loaderOperatorStatus">Not hired</small></div><button id="hireLoader">Hire operator · $750</button></div><h3>Your haul fleet</h3><div id="fleetList"></div><p class="dealer-note">Purchasing does not interrupt production. Hire a separate driver for each truck. Hired haulers rotate through the loading bay automatically. One truck uses the receiving hopper at a time. Choose any owned hauler from the main controls or here. Taking manual control pauses that driver; a raised bed must be lowered before switching.</p><div id="dealerMessage" role="status"></div></dialog><div id="error" role="alert"></div>
-<script src="https://cdn.babylonjs.com/babylon.js"></script><script src="terrain.js?v=loader39"></script><script>
+<div class="wide"><button class="action" id="tipUp" data-hold="u" hidden>▲ RAISE BED</button><button id="tipDown" data-hold="i" hidden>▼ LOWER BED</button><button id="sendTruck" hidden>Send partial load</button></div><div class="wide help">WASD drive · Q/E slew · R/F lift · Z/X reach · J/K curl/dump · U/I raise/lower truck bed · 1/2 switch · 3 watch · C camera · drag to orbit · scroll to zoom</div></footer></div><dialog id="optionsPanel" aria-labelledby="optionsTitle"><div class="dealer-head"><div><div class="sectionlabel">LIVING MINE / SETTINGS</div><h2 id="optionsTitle">Options</h2></div><button id="optionsClose">Done</button></div><div class="option-section"><h3>Controls &amp; camera</h3><div class="option-row"><div><b>Manual sensitivity</b><small>Does not affect AI operators</small></div><div class="range-setting"><input id="sensitivity" aria-label="Manual control sensitivity" type="range" min="25" max="150" step="5"><output id="sensitivityValue"></output></div></div><div class="option-row"><div><b>Camera sensitivity</b><small>Orbit, pan and zoom speed</small></div><div class="range-setting"><input id="cameraSensitivity" aria-label="Camera sensitivity" type="range" min="10" max="150" step="5"><output id="cameraSensitivityValue"></output></div></div><div class="option-row"><div><b>Camera mode</b><small>Cycle available views</small></div><button id="camera">Camera: orbit</button></div></div><div class="option-section"><h3>Fleet assistance</h3><div class="option-row"><div><b>Restart automation</b><small>Resume hired operators</small></div><button id="resumeFleet" hidden>Resume operators</button></div><div class="option-row"><div><b>Vehicle recovery</b><small>Move assigned hauler to safe ground; keep cargo</small></div><button id="recoverTruck">Recover hauler</button></div><div class="option-row"><div><b>Recover entire crew</b><small>Reposition both machines together without losing material</small></div><button id="recoverCrew" class="action">Recover crew</button></div><details><summary>Fleet diagnostics</summary><pre id="fleetDiagnostics" style="white-space:pre-wrap;font-size:11px;color:#b6c4cc"></pre></details></div><div class="option-section"><h3>Quarry progress</h3><div class="option-row"><div><b>Save progress</b><small>Stored on this device</small></div><button id="save">Save</button></div><div class="option-row"><div><b>Start over</b><small>Erases this quarry after confirmation</small></div><button id="reset" class="danger">Reset quarry</button></div></div><p id="optionsMessage" role="status"></p></dialog><dialog id="dealerPanel" aria-labelledby="dealerTitle"><div class="dealer-head"><div><div class="sectionlabel">FLEET MANAGEMENT</div><h2 id="dealerTitle">Equipment dealership</h2></div><button id="dealerClose">Close</button></div><p id="dealerCash"></p><h3>Mine expansion</h3><div class="dealer-offer"><b>Northern claim · 126 m²</b><span>14 fresh dig blocks · 25% more mining area · existing quarry retained</span><button class="action" id="buyNorthClaim">Buy north claim · $6,500</button></div><div class="dealer-offer"><b>South benches</b><span>14 blocks · follow the pale ramps</span><button class="action" id="buySouthClaim">Buy south claim · $6,500</button></div><div class="dealer-offer"><b>16-ton haul truck</b><span>Hydraulic tipping bed · manual or hired driver</span><button class="action" id="buyHauler">Buy hauler · $4,500</button></div><div class="dealer-offer"><b>Tracked bulldozer</b><span>Working grading blade · rear ripper · manual or hired operator</span><button class="action" id="buyDozer">Buy dozer · $6,500</button></div><div id="dozerHireRow" class="option-row" hidden><div><b>Dozer operator</b><small id="dozerOperatorStatus">Not hired</small></div><button id="hireDozer">Hire operator · $750</button></div><div class="dealer-offer"><b>Wheel loader</b><span>3-ton bucket · loose material recovery · manual or hired operator</span><button class="action" id="buyLoader">Buy loader · $5,000</button></div><div id="loaderHireRow" class="option-row" hidden><div><b>Loader operator</b><small id="loaderOperatorStatus">Not hired</small></div><button id="hireLoader">Hire operator · $750</button></div><h3>Your haul fleet</h3><div id="fleetList"></div><p class="dealer-note">Purchasing does not interrupt production. Hire a separate driver for each truck. Hired haulers rotate through the loading bay automatically. One truck uses the receiving hopper at a time. Choose any owned hauler from the main controls or here. Taking manual control pauses that driver; a raised bed must be lowered before switching.</p><div id="dealerMessage" role="status"></div></dialog><div id="error" role="alert"></div>
+<script src="https://cdn.babylonjs.com/babylon.js"></script><script src="landscape.js"></script><script src="terrain.js?v=survey1"></script><script>
 
 "use strict";
 function createModel(){
@@ -119,19 +119,20 @@ function createModel(){
  return {v:1,cash:12000,sold:0,dug:0,tiles,bucket:{dirt:0,ore:0},load:{dirt:0,ore:0},ex:{x:0,z:0,yaw:Math.PI/2,slew:0,lift:.1,reach:4.5,curl:0,bucketPose:2},truck:{x:-3,z:4,yaw:0,tip:0},auto:false};
 }
 const NORTH_CLAIM_PRICE=6500;
-function northClaimTiles(){
- const tiles=[];for(let x=4.5;x<=22.5;x+=3)for(const z of [-16.5,-13.5])tiles.push({x,z,h:0,ore:((Math.round(x/3)+Math.round(z/3))%3!==0)});return tiles;
+function northClaimTiles(south=false){
+ const tiles=[];for(let x=4.5;x<=22.5;x+=3)for(const z of (south?[13.5,16.5]:[-16.5,-13.5]))tiles.push({x,z,h:0,ore:((Math.round(x/3)+Math.round(z/3))%3!==0)});return tiles;
 }
-function validClaim(s,originalCount){return Array.isArray(s.tiles)&&s.tiles.length===originalCount+(s.northClaim===true?14:0);}
-function buyNorthClaim(s){
- if(s.northClaim)return "North claim already owned.";
+function validClaim(s,originalCount){return Array.isArray(s.tiles)&&s.tiles.length===originalCount+(s.northClaim===true?14:0)+(s.southClaim===true?14:0);}
+function buyNorthClaim(s,south=false){
+ const field=south?"southClaim":"northClaim";
+ if(s[field])return "Claim already owned.";
  if(s.cash<NORTH_CLAIM_PRICE)return "Not enough cash.";
- const tiles=northClaimTiles(),addition={tiles};Terrain.init(addition);
+ const tiles=northClaimTiles(south),addition={tiles};Terrain.init(addition);
  for(const [k,c] of Object.entries(addition.surface)){
   const old=s.surface[k];if(!old)s.surface[k]=c;
   else if(old.iron===undefined){old.iron=c.iron;old.base=c.base;}
  }
- s.tiles.push(...tiles);s.northClaim=true;s.cash-=NORTH_CLAIM_PRICE;
+ s.tiles.push(...tiles);s[field]=true;s.cash-=NORTH_CLAIM_PRICE;
  // Zero-mass deposit on existing native cells invalidates the terrain mesh without changing material.
  Terrain.deposit(s,{x:10,z:0},0,0);return null;
 }
@@ -346,8 +347,8 @@ const mat=(name,hex)=>{const m=new B.StandardMaterial(name,scene);m.diffuseColor
 const earth=mat("earth","#937451"),soil=mat("soil","#a18764"),iron=mat("iron","#a64c30"),stone=mat("stone","#746c61"),grass=mat("grass","#718265"),road=mat("road","#b6a68b"),gold=mat("equipment","#e6a638"),dark=mat("rubber","#253139"),steel=mat("steel","#56656e"),glass=mat("glass","#8bbbc5"),blue=mat("sell","#087bff"),white=mat("mark","#ebdfb9");
 function box(name,w,h,d,x,y,z,m,parent=null){const a=B.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);a.parent=parent;a.position=V(x,y,z);a.material=m;return a}
 function cyl(name,d,h,x,y,z,m,parent=null){const a=B.MeshBuilder.CreateCylinder(name,{diameter:d,height:h,tessellation:12},scene);a.parent=parent;a.position=V(x,y,z);a.material=m;return a}
-box("world",90,.4,80,0,-3.5,0,grass);
-box("haul road",38,.07,5,-14,.035,11,road);
+
+
 blue.emissiveColor=B.Color3.FromHexString("#1557b8");
 box("hopper approach",5,.09,5,-19,.14,11,blue);
 for(const z of [-2.2,2.2])box("hopper white boundary",4.8,.025,.09,-19,.20,11+z,white);
@@ -368,7 +369,7 @@ const signMat=new B.StandardMaterial("receiving label",scene);signMat.diffuseTex
 const sign=B.MeshBuilder.CreatePlane("hopper instructions",{width:3.1,height:1.2,sideOrientation:B.Mesh.DOUBLESIDE},scene);sign.position=V(-25.3,1.85,13.8);sign.rotation.y=Math.PI/2;sign.material=signMat;
 
 for(let i=0;i<7;i++)box("road mark",1.4,.025,.15,-5-i*4,.09,11,white);
-for(let i=0;i<12;i++){const a=i*Math.PI/6,x=32*Math.cos(a),z=28*Math.sin(a);if(x<-28&&Math.abs(z)<16)continue;const rock=B.MeshBuilder.CreatePolyhedron("boulder",{type:1,size:1.3+(i%3)*.4},scene);rock.position=V(x,-2.7,z);rock.material=stone}
+for(let i=0;i<12;i++){const a=i*Math.PI/6,x=32*Math.cos(a),z=28*Math.sin(a);if(x<-28&&Math.abs(z)<16)continue;const rock=B.MeshBuilder.CreatePolyhedron("boulder",{type:1,size:1.3+(i%3)*.4},scene);rock.position=V(x,Terrain.sample(state,x,z)-1.1,z);rock.material=stone}
 // Claim ends before x=24. Mark the separate east-side spoil collection area.
 for(const z of [-11.8,11.8])box("stockpile end marker",4,.035,.13,26,.03,z,gold);
 for(const x of [24.1,28])for(let z=-10;z<=10;z+=2)box("stockpile side marker",.13,.035,.65,x,.03,z,gold);
@@ -642,6 +643,8 @@ function selectManualHauler(id){
  }
  function dealerStatus(message=""){
  $("dealerCash").textContent="Available: $"+Math.round(state.cash).toLocaleString();
+ $("buySouthClaim").disabled=!!state.southClaim||state.cash<NORTH_CLAIM_PRICE;
+ $("buySouthClaim").textContent=state.southClaim?"South claim owned":"Buy south claim · $6,500";
  $("buyNorthClaim").disabled=!!state.northClaim||state.cash<NORTH_CLAIM_PRICE;$("buyNorthClaim").textContent=state.northClaim?"North claim owned":"Buy north claim · $6,500";
  $("buyHauler").disabled=state.cash<HAULER_PRICE||allHaulers(state).length>=MAX_HAULERS;
  $("buyDozer").disabled=!!state.dozer||state.cash<DOZER_PRICE;$("buyDozer").textContent=state.dozer?"Dozer owned":"Buy dozer · $6,500";
@@ -664,6 +667,7 @@ function selectManualHauler(id){
 $("options").onclick=()=>{resetTouch();keys.clear();held.clear();$("optionsMessage").textContent="";hud();$("optionsPanel").showModal()};$("optionsClose").onclick=()=>$("optionsPanel").close();$("dealer").onclick=()=>{resetTouch();keys.clear();held.clear();dealerStatus();$("dealerPanel").showModal()};
 $("dealerClose").onclick=()=>$("dealerPanel").close();
  $("buyNorthClaim").onclick=()=>{const error=buyNorthClaim(state);if(error){dealerStatus(error);return;}exFreshRetry=0;exFaceSearch=null;dirty=true;save(false);dealerStatus("North claim opened. 14 fresh blocks available to dig. Existing fleet stays on duty.");hud();};
+ $("buySouthClaim").onclick=()=>{const error=buyNorthClaim(state,true);if(error){dealerStatus(error);return;}exFreshRetry=0;exFaceSearch=null;dirty=true;save(false);dealerStatus("South claim opened. 14 fresh blocks available to dig. Existing fleet stays on duty.");hud();};
 $("buyDozer").onclick=()=>{const error=buyDozer(state,deliveryBayClear);if(error){dealerStatus(error);return}dirty=true;save(false);dealerStatus("Dozer delivered. Hire an operator or choose Dozer 01 for manual control.");hud()};$("dozerSelect").onclick=()=>choose("dozer");
 $("loaderSelect").onclick=()=>{if(state.loader)choose("loader");else $("dealer").click()};$("buyLoader").onclick=()=>{const error=buyLoader(state,deliveryBayClear);if(error){dealerStatus(error);return}dirty=true;save(false);dealerStatus("Loader delivered. Choose Loader 01 to drive.");$("dealerPanel").close();choose("loader");say("Loader delivered. Drive with the left joystick; lift and curl with the right.")};
  $("buyHauler").onclick=()=>{const error=purchaseHauler(state,deliveryBayClear);if(error){dealerStatus(error);return}dirty=true;dockCheck=0;routeRetry=0;crewIdle=0;crewCooldown=0;crewSnapshot="";save(false);dealerStatus("Truck delivered to a safe parking bay. Current operators continue working. Hire its own driver below.");hud()};
@@ -686,7 +690,7 @@ function safeSegment(a,b,other,mover=a,extra=[]){
  let prev=a;
  for(let i=1;i<=n;i++){
   const p={x:a.x+(b.x-a.x)*i/n,z:a.z+(b.z-a.z)*i/n},y=ground(p.x,p.z);
-  if(!withinTravelBounds(p.x,p.z)||y<=-3||dist(p,other)<Math.min(3.6,initial)-1e-6||Math.abs(y-ground(prev.x,prev.z))>=.4||Math.abs(ground(p.x+dx,p.z+dz)-y)>=.9)return false;
+  if(!withinTravelBounds(p.x,p.z)||y<=-3||dist(p,other)<Math.min(3.6,initial)-1e-6||Math.abs(y-ground(prev.x,prev.z))>=.4||Math.abs(ground(p.x+dx,p.z+dz)-y)>=.75)return false;
   if(parked.some(v=>dist(p,v.truck)<Math.min(3.6,v.initial)-1e-6))return false;
   prev=p;
  }
@@ -697,7 +701,7 @@ let routingDeadline=Infinity;
 const routeBudgetExhausted=()=>performance.now()>=routingDeadline;
 function routeBetween(start,end,other,mover=start,extra=[]){
  if(routeBudgetExhausted())return null;
- const deadline=Math.min(routingDeadline,performance.now()+16);
+ const deadline=Math.min(routingDeadline,performance.now()+6);
  const parked=[...parkedEquipment(state),...extra].filter(o=>o!==mover&&o!==other);
  const obstacles=[other,...parked];
  const clear=(a,b)=>{
@@ -707,7 +711,7 @@ function routeBetween(start,end,other,mover=start,extra=[]){
   let prevY=ground(a.x,a.z);
   for(let i=1;i<=n;i++){
    const x=a.x+(b.x-a.x)*i/n,z=a.z+(b.z-a.z)*i/n,y=ground(x,z);
-   if(!withinTravelBounds(x,z)||y<=-3||Math.abs(y-prevY)>=.4||Math.abs(ground(x+dx,z+dz)-y)>=.9)return false;
+   if(!withinTravelBounds(x,z)||y<=-3||Math.abs(y-prevY)>=.4||Math.abs(ground(x+dx,z+dz)-y)>=.75)return false;
    for(let j=0;j<obstacles.length;j++)if(Math.hypot(x-obstacles[j].x,z-obstacles[j].z)<minimum[j])return false;
    prevY=y;
   }
@@ -716,19 +720,29 @@ function routeBetween(start,end,other,mover=start,extra=[]){
  if(!withinTravelBounds(end.x,end.z)||ground(end.x,end.z)<=-3||
     obstacles.some(o=>dist(end,o)<Math.min(3.6,dist(start,o))-1e-6))return null;
  if(clear(start,end))return [{x:end.x,z:end.z}];
+ // Try the two surveyed ramps before spending the frame budget on grid search.
+ if(start.x>2&&end.x>2&&Math.abs(start.z-end.z)>3){
+  const cost=x=>Math.abs(start.x-x)+Math.abs(end.x-x);
+  for(const x of (cost(7)<=cost(20)?[7,20]:[20,7])){
+   if(performance.now()>=deadline)return null;
+   const a={x,z:start.z},b={x,z:end.z};
+   if(clear(start,a)&&clear(a,b)&&clear(b,end))return [a,b,{x:end.x,z:end.z}];
+  }
+ }
  const key=(x,z)=>x+","+z,open=[],seen=new Map(),closed=new Set();
  const less=(a,b)=>a.f<b.f||(a.f===b.f&&a.h<b.h);
  function push(node){let i=open.length;open.push(node);while(i){const p=(i-1)>>1;if(!less(open[i],open[p]))break;[open[i],open[p]]=[open[p],open[i]];i=p;}}
  function pop(){const top=open[0],last=open.pop();if(open.length){open[0]=last;let i=0;for(;;){const l=i*2+1,r=l+1;let m=i;if(l<open.length&&less(open[l],open[m]))m=l;if(r<open.length&&less(open[r],open[m]))m=r;if(m===i)break;[open[i],open[m]]=[open[m],open[i]];i=m;}}return top;}
- function add(x,z,g,parent){const k=key(x,z),old=seen.get(k);if(old&&old.g<=g)return;const h=dist({x,z},end),node={x,z,g,h,f:g+h,parent,k};seen.set(k,node);push(node)}
+ function add(x,z,g,parent){const k=key(x,z),old=seen.get(k);if(old&&old.g<=g)return;const h=dist({x,z},end),node={x,z,g,h,f:g+1.18*h,parent,k};seen.set(k,node);push(node)}
  for(let x=Math.floor(start.x)-1;x<=Math.ceil(start.x)+1;x++)for(let z=Math.floor(start.z)-1;z<=Math.ceil(start.z)+1;z++)if(clear(start,{x,z}))add(x,z,dist(start,{x,z}),null);
  let expanded=0;
- while(open.length&&expanded<1400&&performance.now()<deadline){
+ while(open.length&&expanded<650&&performance.now()<deadline){
   const p=pop();if(closed.has(p.k)||seen.get(p.k)!==p)continue;closed.add(p.k);expanded++;
   if(dist(p,end)<=2&&clear(p,end)){const path=[{x:end.x,z:end.z}];for(let q=p;q;q=q.parent)path.unshift({x:q.x,z:q.z});return path}
   for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
    const x=p.x+dx,z=p.z+dz;if(!withinTravelBounds(x,z)||closed.has(key(x,z)))continue;
-   if(clear(p,{x,z}))add(x,z,p.g+Math.hypot(dx,dz),p);
+   const cost=p.g+Math.hypot(dx,dz)*(Terrain.onRoad(x,z)?1:1.14)+2*Math.abs(ground(x,z)-ground(p.x,p.z));
+   if((seen.get(key(x,z))?.g??Infinity)>cost&&clear(p,{x,z}))add(x,z,cost,p);
   }
  }
  return null;
@@ -810,7 +824,7 @@ function firmTruckPad(p){
   const y=ground(p.x,p.z);if(Math.abs(y)>.2)return false;
   for(const dx of [-1.4,0,1.4])for(const dz of [-2.2,0,2.2]){
    const x=p.x+dx*Math.cos(p.yaw)+dz*Math.sin(p.yaw),z=p.z-dx*Math.sin(p.yaw)+dz*Math.cos(p.yaw);
-   if(x>=2.5&&x<=24.5&&z>=(state.northClaim?-18.5:-12.5)&&z<=12.5)return false;
+   if(x>=2.5&&x<=24.5&&z>=(state.northClaim?-18.5:-12.5)&&z<=(state.southClaim?18.5:12.5))return false;
    if(Math.abs(ground(x,z)-y)>.25)return false;
   }return true;
  }
@@ -1171,7 +1185,7 @@ function dozerWork(d,travel,automatic=false){
  let moved=0;
  const sx=Math.sin(d.yaw),sz=Math.cos(d.yaw),point=n=>({x:d.x+sx*n,z:d.z+sz*n});
  const allowed=(x,z)=>{
-  if(x<-28||x>(automatic?28:27.5)||z<-12.5||z>14.5||(x<-12&&z>7.5))return false;
+  if(x<-28||x>(automatic?28:27.5)||z<(state.northClaim?-18:-12.5)||z>(state.southClaim?18:14.5)||(x<-12&&z>7.5))return false;
    if(automatic&&(x<3||Math.abs(z)>11.5))return false;
   if([state.ex,state.truck,...parkedEquipment(state).filter(o=>o!==d),...(dockTarget?[dockTarget]:[])].some(o=>dist({x,z},o)<4))return false;
   return true;
@@ -1357,7 +1371,7 @@ function loaderAI(dt){
 }
 
  function tick(dt){
- routingDeadline=performance.now()+20;
+ routingDeadline=performance.now()+8;
  try{
 let turn=0,speed=0;if(selected!=="watch"&&!$("dealerPanel").open&&!$("optionsPanel").open){const o=state[selected];turn=axis("d","a");speed=axis("w","s");if(touchMode.matches){const m=selected==="ex"?trackMix(-touch.trackL.y,-touch.trackR.y):{speed:-touch.left.y,turn:touch.left.x};turn=clamp(turn+m.turn,-1,1);speed=clamp(speed+m.speed,-1,1)}if(selected==="ex"&&state.exAuto&&(Math.abs(turn)+Math.abs(speed)+Math.abs(axis("e","q"))+Math.abs(axis("r","f"))+Math.abs(axis("x","z"))+Math.abs(axis("j","k"))+(touchMode.matches?Math.abs(touch.left.x)+Math.abs(touch.left.y)+Math.abs(touch.right.x)+Math.abs(touch.right.y):0)>.01)){state.exAuto=false;exPhase="plan";exJob=null;dirty=true;say("Manual excavator control — operator paused.")}if(selected==="truck"){const bedCommand=clamp(axis("u","i")+(touchMode.matches?-touch.right.y:0),-1,1);if(bedCommand)tipTruck(dt*state.sensitivity/100,bedCommand);if((o.tip||0)>.12){if(Math.abs(turn)+Math.abs(speed)>.01)say("Lower the dump bed before driving.");turn=0;speed=0}}const manualGain=state.sensitivity/100;turn*=manualGain;speed*=manualGain;o.yaw+=turn*dt*1.45;if(turn)dirty=true;if(selected==="dozer"){const blade=clamp(axis("r","f")+(touchMode.matches?-touch.right.y:0),-1,1),rip=clamp(axis("j","k")+(touchMode.matches?-touch.right.x:0),-1,1);o.blade=clamp(o.blade+blade*dt*.7*manualGain,-.45,.95);o.ripper=clamp(o.ripper+rip*dt*.65*manualGain,0,.8);if(blade||rip)dirty=true;if(speed){const travel=speed*dt*((o.blade<.15||o.ripper>.03)?1.6:2.8);if(advance(o,Math.sin(o.yaw)*travel,Math.cos(o.yaw)*travel)&&travel>0)dozerWork(o,travel)}}else if(selected==="loader"){if(speed)advance(o,Math.sin(o.yaw)*speed*dt*3.4,Math.cos(o.yaw)*speed*dt*3.4);operateLoader(o,dt,speed)}else if(speed)advance(o,Math.sin(o.yaw)*speed*dt*(selected==="ex"?2.6:6),Math.cos(o.yaw)*speed*dt*(selected==="ex"?2.6:6));
 if(selected==="ex"&&!state.exAuto){const e=state.ex,sw=clamp(axis("e","q")+(touchMode.matches?touch.left.x:0),-1,1),li=clamp(axis("r","f")+(touchMode.matches?-touch.right.y:0),-1,1),re=clamp(axis("x","z")+(touchMode.matches?-touch.left.y:0),-1,1),curl=clamp(axis("j","k")+(touchMode.matches?-touch.right.x:0),-1,1);const rates=exRates();e.slew=(e.slew+sw*dt*rates.swing+Math.PI*4)%(Math.PI*2);e.lift=clamp(e.lift+li*dt*rates.boom,-3,3.5);e.reach=clamp(e.reach+re*dt*rates.reach,2.7,7);if(curl)operateBucket(dt,curl);if(sw||li||re||curl)dirty=true}

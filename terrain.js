@@ -1,5 +1,6 @@
 // Half-metre samples. Each old 3 m block contained 5 tonnes per metre.
 const Terrain=(()=>{
+ const {elevation,road,tint}=Landscape;
  const width=161, unit=5/36;
  const id=(x,z)=>Math.round(2*z+48)*width+Math.round(2*x+80);
  function init(s){
@@ -12,7 +13,7 @@ const Terrain=(()=>{
  const height=c=>c?c.base+(c.dirt+c.ore)/unit:0;
  function sample(s,x,z,hard=false){
   const a=Math.floor(x*2),b=Math.floor(z*2),k=id(a/2,b/2),u=x*2-a,v=z*2-b;
-  const h=i=>hard?(s.surface[i]?.base??0):height(s.surface[i]);
+  const h=i=>(elevation[i]||0)+(hard?(s.surface[i]?.base??0):height(s.surface[i]));
   return (1-v)*((1-u)*h(k)+u*h(k+1))+v*((1-u)*h(k+width)+u*h(k+width+1));
  }
  function brush(p,r,visit){
@@ -41,7 +42,7 @@ const Terrain=(()=>{
    let c=s.surface[k];if(!c)return;
    if(s.preview&&!Object.hasOwn(s.surface,k))c=s.surface[k]={...c};
    const loose=c.dirt+c.ore;
-   const n=Math.min(limit-taken,(height(c)-p.y+.12-d*d*.75)*unit,loose+(c.iron===undefined?0:(c.base+3)*unit));
+   const n=Math.min(limit-taken,(elevation[k]+height(c)-p.y+.12-d*d*.75)*unit,loose+(c.iron===undefined?0:(c.base+3)*unit));
    if(n<=1e-10)return;
    const recycled=Math.min(loose,n),native=n-recycled;
    const dirt=(loose?recycled*c.dirt/loose:0)+(c.iron?Math.min(native,Math.max(0,c.base+.4)*unit):native);
@@ -99,7 +100,7 @@ const Terrain=(()=>{
   let dirt=0,ore=0,room=slots.reduce((a,q)=>a+q.room,0);
   for(const {k,w} of targets){
    const c=s.surface[k],loose=c.dirt+c.ore;
-   const n=Math.min((height(c)-level)*unit,loose,3.2*travel*w/weight,room);
+   const n=Math.min((elevation[k]+height(c)-level)*unit,loose,3.2*travel*w/weight,room);
    if(n<=1e-9)continue;
    const fraction=n/loose;
    dirt+=c.dirt*fraction;ore+=c.ore*fraction;
@@ -123,6 +124,7 @@ const Terrain=(()=>{
   const mesh=B.MeshBuilder.CreateGround("terrain",{width:80,height:48,subdivisionsX:160,subdivisionsY:96,updatable:true},scene);
   mesh.material=new B.StandardMaterial("strata",scene);
   mesh.material.specularColor=B.Color3.Black();
+  Landscape.horizon(B,scene,mesh.material);
   const pos=mesh.getVerticesData("position"),norm=mesh.getVerticesData("normal"),indices=mesh.getIndices();
   const colors=new Float32Array(pos.length/3*4);
   mesh.setVerticesData("color",colors,true);
@@ -131,10 +133,10 @@ const Terrain=(()=>{
    if(last===revision)return;
    last=revision;
    for(let i=0;i<pos.length;i+=3){
-    const c=s.surface[id(pos[i],pos[i+2])];
-    pos[i+1]=height(c);
+    const k=id(pos[i],pos[i+2]),c=s.surface[k];
+    pos[i+1]=elevation[k]+height(c);
     const loose=c&&c.dirt+c.ore>0;
-    colors.set(!c?[.43,.37,.28,1]:(loose?c.ore>c.dirt:c.iron&&c.base<=-.4)?[.74,.29,.13,1]:loose?[.75,.56,.34,1]:c.base<=-.4?[.44,.43,.4,1]:[.63,.44,.26,1],i/3*4);
+    colors.set(!c||(!loose&&c.base===0)?tint[k]:(loose?c.ore>c.dirt:c.iron&&c.base<=-.4)?[.74,.29,.13,1]:loose?[.75,.56,.34,1]:c.base<=-.4?[.44,.43,.4,1]:[.63,.44,.26,1],i/3*4);
    }
    B.VertexData.ComputeNormals(pos,indices,norm);
    mesh.updateVerticesData("position",pos,true);
@@ -183,5 +185,5 @@ const Terrain=(()=>{
   if(cargo.dirt+cargo.ore>0)revision++;
   return cargo;
  }
- return {init,sample,deposit,cut,rip,grade,render,intake,scoopLoose};
+ return {onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,scoopLoose};
 })();
