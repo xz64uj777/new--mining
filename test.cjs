@@ -90,3 +90,29 @@ routingDeadline=performance.now()-1;
 assert.equal(routeBetween(state.ex,{x:7,z:16},state.truck),null);
 console.log('Six vehicles drove level ground. Three haulers turned around on both edges. Claims, tools and routing guards passed.');
 `)(assert);
+
+// Resume saved stockpile jobs in both corners with no material to collect.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function withinTravelBounds','const PRODUCTIVE_SCOOP')+
+ section('function firmTruckPad',' function recoverHauler')+
+ section('function loaderHaulerPhase',' function dispatchParkedFull')+
+ section('function backgroundDrive',' function driveAI')+`
+const document={getElementById:()=>({})};
+const fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11};
+state.cash=40000;buyLoader(state);purchaseHauler(state);
+state.loader.auto=state.loader.hired=true;
+const v=state.parkedHaulers[0];v.hired=true;
+for(const z of [-15,15]){
+ Object.assign(v.truck,{x:33,z});v.job={phase:"loaderWait",loaderService:true,bay:{x:33,z}};
+ for(let i=0;i<900;i++){scheduleLoaderHauler();backgroundDrive(.05)}
+ assert(!v.job&&v.truck.x<0);
+}
+state.loader.cargo.dirt=1;scheduleLoaderHauler();
+assert.equal(v.job.phase,"loaderTravel");
+for(let i=0;i<900;i++)backgroundDrive(.05);
+assert.equal(v.job.phase,"loaderWait");
+v.load.ore=4;state.loader.cargo.dirt=0;
+for(let i=0;i<1500;i++){scheduleLoaderHauler();backgroundDrive(.05)}
+assert(!v.job&&v.truck.x<0&&Math.abs(state.sold-4)<1e-7);
+console.log("Both idle corners cleared and loader dispatch resumed.");
+`)(assert);
