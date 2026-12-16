@@ -83,9 +83,16 @@ const Terrain=(()=>{
   if(travel<=0)return 0;
   const targets=cells(p,1.45,allowed).filter(({k})=>!!s.surface[k]);
   const sourceKeys=new Set(targets.map(q=>q.k));
-  const destinations=cells(dest,spread?2.75:1.15,allowed).filter(q=>Math.hypot(q.x-p.x,q.z-p.z)>1.05&&(!spread||!sourceKeys.has(q.k)));
+  const forwardX=dest.x-p.x,forwardZ=dest.z-p.z,forwardLength=Math.hypot(forwardX,forwardZ)||1;
+  const destinations=cells(dest,spread?2.75:1.15,allowed).filter(q=>{
+   if(Math.hypot(q.x-p.x,q.z-p.z)<=1.05)return false;
+   if(!spread)return true;
+   // Automated blade passes carry spoil forward, not sideways into cleared strips.
+   const dx=q.x-p.x,dz=q.z-p.z;
+   return !sourceKeys.has(q.k)&&(dx*forwardX+dz*forwardZ)/forwardLength>1.1&&Math.abs(dx*forwardZ-dz*forwardX)/forwardLength<=1.25;
+  });
   const weight=targets.reduce((a,c)=>a+c.w,0);
-  const capacity=q=>spread?Math.max(0,.55*unit-((s.surface[q.k]?.dirt||0)+(s.surface[q.k]?.ore||0))):Infinity;
+  const capacity=q=>spread?Math.max(0,(q.x>=24?1.2:.55)*unit-((s.surface[q.k]?.dirt||0)+(s.surface[q.k]?.ore||0))):Infinity;
   const slots=destinations.map(q=>({...q,room:capacity(q)})).filter(q=>q.room>1e-9);
   const outWeight=slots.reduce((a,c)=>a+c.w,0);
   if(!weight||!outWeight)return 0;
@@ -102,7 +109,7 @@ const Terrain=(()=>{
   if(total<=1e-9)return 0;
   let remaining=total;
   // Fill broad, shallow receiving cells first; never discard material.
-  if(spread)slots.sort((a,b)=>b.room-a.room||b.w-a.w);
+  if(spread)slots.sort((a,b)=>Number(b.x>=24)-Number(a.x>=24)||b.room-a.room||b.w-a.w);
   for(const q of slots){
    const n=spread?Math.min(q.room,remaining):total*q.w/outWeight;
    if(n<=0)continue;
