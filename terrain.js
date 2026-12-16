@@ -130,11 +130,11 @@ const Terrain=(()=>{
   if(!(dt>0))return 0;
   // Full speed at the grizzly; slow feed from the receiving apron.
   const throat=[],apron=[];
-  for(let i=-50;i<=-33;i++)for(let j=16;j<=28;j++){
+  for(let i=-53;i<=-28;i++)for(let j=12;j<=32;j++){
    const c=s.surface[id(i/2,j/2)];if(!c||c.dirt+c.ore<=0)continue;
    const x=i/2,z=j/2;
    if(Math.abs(x+23.25)<=1.65&&Math.abs(z-11)<=2.15)throat.push(c);
-   else if(x>=-24.75&&Math.abs(z-11)<=3)apron.push(c);
+   else apron.push(c);
   }
   function feed(cells,rate){
    const total=cells.reduce((sum,c)=>sum+c.dirt+c.ore,0);
@@ -142,7 +142,7 @@ const Terrain=(()=>{
    const amount=Math.min(total,dt*rate),f=amount/total;let dirt=0,ore=0;
    for(const c of cells){
     const d=c.dirt*f,o=c.ore*f;dirt+=d;ore+=o;
-    c.dirt=Math.max(0,c.dirt-d);c.ore=Math.max(0,c.ore-o);
+    c.dirt=amount===total?0:Math.max(0,c.dirt-d);c.ore=amount===total?0:Math.max(0,c.ore-o);
    }
    s.sold+=dirt+ore;s.cash+=dirt*12+ore*85;return dirt+ore;
   }
