@@ -79,29 +79,38 @@ const Terrain=(()=>{
   if(total>0)revision++;
   return total;
  }
- function grade(s,p,dest,level,travel,allowed=()=>true){
+ function grade(s,p,dest,level,travel,allowed=()=>true,spread=false){
   if(travel<=0)return 0;
   const targets=cells(p,1.45,allowed).filter(({k})=>!!s.surface[k]);
-  const destinations=cells(dest,1.15,allowed).filter(q=>Math.hypot(q.x-p.x,q.z-p.z)>1.05);
-  const weight=targets.reduce((a,c)=>a+c.w,0),outWeight=destinations.reduce((a,c)=>a+c.w,0);
+  const sourceKeys=new Set(targets.map(q=>q.k));
+  const destinations=cells(dest,spread?2.75:1.15,allowed).filter(q=>Math.hypot(q.x-p.x,q.z-p.z)>1.05&&(!spread||!sourceKeys.has(q.k)));
+  const weight=targets.reduce((a,c)=>a+c.w,0);
+  const capacity=q=>spread?Math.max(0,.55*unit-((s.surface[q.k]?.dirt||0)+(s.surface[q.k]?.ore||0))):Infinity;
+  const slots=destinations.map(q=>({...q,room:capacity(q)})).filter(q=>q.room>1e-9);
+  const outWeight=slots.reduce((a,c)=>a+c.w,0);
   if(!weight||!outWeight)return 0;
-  let dirt=0,ore=0;
+  let dirt=0,ore=0,room=slots.reduce((a,q)=>a+q.room,0);
   for(const {k,w} of targets){
    const c=s.surface[k],loose=c.dirt+c.ore;
-   // The ripper loosens native ground. A lowered blade rides on the
-   // remaining hard layer, even as the tracks descend into a ripped strip.
-   const n=Math.min((height(c)-level)*unit,loose,3.2*travel*w/weight);
+   const n=Math.min((height(c)-level)*unit,loose,3.2*travel*w/weight,room);
    if(n<=1e-9)continue;
    const fraction=n/loose;
    dirt+=c.dirt*fraction;ore+=c.ore*fraction;
-   c.dirt*=1-fraction;c.ore*=1-fraction;
+   c.dirt*=1-fraction;c.ore*=1-fraction;room-=n;
   }
-  if(dirt+ore<=1e-9)return 0;
-  for(const {k,w} of destinations){
-   const c=s.surface[k]??={base:0,dirt:0,ore:0};c.dirt+=dirt*w/outWeight;c.ore+=ore*w/outWeight;
+  const total=dirt+ore;
+  if(total<=1e-9)return 0;
+  let remaining=total;
+  // Fill broad, shallow receiving cells first; never discard material.
+  if(spread)slots.sort((a,b)=>b.room-a.room||b.w-a.w);
+  for(const q of slots){
+   const n=spread?Math.min(q.room,remaining):total*q.w/outWeight;
+   if(n<=0)continue;
+   const c=s.surface[q.k]??={base:0,dirt:0,ore:0};
+   c.dirt+=dirt*n/total;c.ore+=ore*n/total;remaining-=n;
   }
   revision++;
-  return dirt+ore;
+  return total;
  }
  function render(B,scene,s){
   const mesh=B.MeshBuilder.CreateGround("terrain",{width:80,height:48,subdivisionsX:160,subdivisionsY:96,updatable:true},scene);
