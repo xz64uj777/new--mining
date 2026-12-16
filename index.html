@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Living Mine | Build 32</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Living Mine | Build 33</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#19232b;color:#eaf0f2;font:14px system-ui,sans-serif;overflow:hidden}canvas{width:100%;height:100%;display:block;touch-action:none;outline:none}#hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:12px;gap:8px}header,footer,.panel{background:#142029ed;border:1px solid #52616b;border-radius:10px;padding:10px;box-shadow:0 4px 18px #0005}header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{font-weight:900;letter-spacing:2px;color:#ffce75}.sub{color:#a8b5bc;font-size:11px;letter-spacing:1px}.stats{display:flex;gap:16px;flex-wrap:wrap}.stat small{display:block;color:#9eacb6;font-size:10px;text-transform:uppercase;letter-spacing:1px}.stat b{font-size:18px}.panel{align-self:flex-start;max-width:320px;font-size:12px;line-height:1.45}#message{color:#ffe1a3;min-height:32px}footer{pointer-events:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:780px;align-self:center;width:100%}.wide{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.controls{display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:center}button{pointer-events:auto;touch-action:none;min-height:38px;border-radius:7px;border:1px solid #586973;background:#293a45;color:#eaf0f2;font:700 12px system-ui;padding:8px 11px;cursor:pointer}button:active,button.active{background:#d99a43;color:#101c24;border-color:#ffd083}button.action{background:#d99a43;color:#172028;border-color:#ffd083}button:disabled{opacity:.45;cursor:not-allowed}.help{color:#b6c4cc;font-size:11px;text-align:center}.sectionlabel{font-size:10px;letter-spacing:1px;color:#a5b6c0}#error{position:absolute;inset:30% 10%;display:none;background:#1c272f;padding:24px;border-radius:8px;z-index:5}.legend{display:flex;gap:8px;flex-wrap:wrap}.legend span{color:#b7c5cb} @media(max-width:640px){#hud{padding:6px}header{padding:7px;gap:5px}.stats{gap:10px}.stat b{font-size:14px}.brand{font-size:12px}.sub{font-size:9px}.panel{max-width:245px;padding:7px;font-size:11px}footer{padding:6px;gap:4px}button{font-size:11px;min-height:35px;padding:6px 8px}.help{display:none}.controls{gap:4px}}
 
@@ -100,7 +100,7 @@ dialog{width:min(470px,92vw);max-height:85dvh;overflow:auto;background:#192832;c
  @media(pointer:coarse) and (hover:none){#dozerTools{display:none!important}}
  @media(pointer:coarse) and (hover:none){#loaderTools{display:none!important}}
 </style></head><body><canvas id="world" tabindex="0" aria-label="Mining simulation"></canvas>
-<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub" id="buildVersion">BUILD 32 · LOADER & DOZER</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Bucket</small><b id="bucket"></b></div><div class="stat"><small>Truck</small><b id="cargo"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div></div></header>
+<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub" id="buildVersion">BUILD 33 · DOZER RECOVERY</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Bucket</small><b id="bucket"></b></div><div class="stat"><small>Truck</small><b id="cargo"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div></div></header>
 <div class="panel"><div class="sectionlabel">WORK ORDER · 01</div><b id="objective">Deliver your first load</b><div id="message" role="status">Lower the open bucket to the ground, then curl left to scoop. Raise, swing over the hauler and uncurl right to dump.</div><div class="legend"><span>■ Brown: topsoil</span><span>■ Rust: iron</span><span><b style="color:#289cff">■</b> Blue: hopper approach</span></div><div id="detail"></div></div>
 <footer><div class="wide mainbar"><div class="control-group"><button id="exSelect">Excavator 01</button><button id="truckSelect">Hauler 01</button><button id="truckSelectAlt1" hidden></button><button id="truckSelectAlt2" hidden></button><button id="dozerSelect" hidden>Dozer 01</button><button id="loaderSelect">Buy loader</button><button id="watchSelect">Watch all</button></div><div class="control-group operators"><button id="auto">Hire truck driver $500</button><button id="autoEx">Hire excavator $750</button><button id="autoDozer" hidden>Hire dozer operator $750</button></div><div class="control-group management"><button id="dealer">Dealership</button><button id="options">⚙ Options</button></div><button id="quickRecover" class="action" hidden>Recover hauler</button></div>
 <div class="controls"><span class="sectionlabel">DRIVE</span><button data-hold="w">▲</button><button data-hold="s">▼</button><button data-hold="a">↶</button><button data-hold="d">↷</button></div><div class="controls" id="arm"><span class="sectionlabel">ARM</span><button data-hold="q">Swing L</button><button data-hold="e">Swing R</button><button data-hold="r">Raise</button><button data-hold="f">Lower</button><button data-hold="z">Retract</button><button data-hold="x">Extend</button><button data-hold="j">Curl</button><button data-hold="k">Dump</button></div>
@@ -110,7 +110,7 @@ dialog{width:min(470px,92vw);max-height:85dvh;overflow:auto;background:#192832;c
 <div class="stick-unit" id="rightUnit"><div class="stick-title" id="rightTitle">Right joystick</div><div id="rightStick" class="joystick" role="group" aria-label="Right joystick: boom and bucket curl"><span class="knob"></span></div><div class="stick-help" id="rightHelp">Boom · left curl / right dump</div></div>
 </div>
 <div class="wide"><button class="action" id="tipUp" data-hold="u" hidden>▲ RAISE BED</button><button id="tipDown" data-hold="i" hidden>▼ LOWER BED</button><button id="sendTruck" hidden>Send partial load</button></div><div class="wide help">WASD drive · Q/E slew · R/F lift · Z/X reach · J/K curl/dump · U/I raise/lower truck bed · 1/2 switch · 3 watch · C camera · drag to orbit · scroll to zoom</div></footer></div><dialog id="optionsPanel" aria-labelledby="optionsTitle"><div class="dealer-head"><div><div class="sectionlabel">LIVING MINE / SETTINGS</div><h2 id="optionsTitle">Options</h2></div><button id="optionsClose">Done</button></div><div class="option-section"><h3>Controls &amp; camera</h3><div class="option-row"><div><b>Manual sensitivity</b><small>Does not affect AI operators</small></div><button id="sensitivity">Controls: Normal</button></div><div class="option-row"><div><b>Camera mode</b><small>Cycle available views</small></div><button id="camera">Camera: orbit</button></div></div><div class="option-section"><h3>Fleet assistance</h3><div class="option-row"><div><b>Restart automation</b><small>Resume hired operators</small></div><button id="resumeFleet" hidden>Resume operators</button></div><div class="option-row"><div><b>Vehicle recovery</b><small>Move assigned hauler to safe ground; keep cargo</small></div><button id="recoverTruck">Recover hauler</button></div><div class="option-row"><div><b>Recover entire crew</b><small>Reposition both machines together without losing material</small></div><button id="recoverCrew" class="action">Recover crew</button></div><details><summary>Fleet diagnostics</summary><pre id="fleetDiagnostics" style="white-space:pre-wrap;font-size:11px;color:#b6c4cc"></pre></details></div><div class="option-section"><h3>Quarry progress</h3><div class="option-row"><div><b>Save progress</b><small>Stored on this device</small></div><button id="save">Save</button></div><div class="option-row"><div><b>Start over</b><small>Erases this quarry after confirmation</small></div><button id="reset" class="danger">Reset quarry</button></div></div><p id="optionsMessage" role="status"></p></dialog><dialog id="dealerPanel" aria-labelledby="dealerTitle"><div class="dealer-head"><div><div class="sectionlabel">FLEET MANAGEMENT</div><h2 id="dealerTitle">Equipment dealership</h2></div><button id="dealerClose">Close</button></div><p id="dealerCash"></p><div class="dealer-offer"><b>16-ton haul truck</b><span>Hydraulic tipping bed · manual or hired driver</span><button class="action" id="buyHauler">Buy hauler · $4,500</button></div><div class="dealer-offer"><b>Tracked bulldozer</b><span>Working grading blade · rear ripper · manual or hired operator</span><button class="action" id="buyDozer">Buy dozer · $6,500</button></div><div id="dozerHireRow" class="option-row" hidden><div><b>Dozer operator</b><small id="dozerOperatorStatus">Not hired</small></div><button id="hireDozer">Hire operator · $750</button></div><div class="dealer-offer"><b>Wheel loader</b><span>3-ton bucket · loose material recovery · manual controls</span><button class="action" id="buyLoader">Buy loader · $8,000</button></div><h3>Your haul fleet</h3><div id="fleetList"></div><p class="dealer-note">Purchasing does not interrupt production. Hire a separate driver for each truck. Hired haulers rotate through the loading bay automatically. One truck uses the receiving hopper at a time. Choose any owned hauler from the main controls or here. Taking manual control pauses that driver; a raised bed must be lowered before switching.</p><div id="dealerMessage" role="status"></div></dialog><div id="error" role="alert"></div>
-<script src="https://cdn.babylonjs.com/babylon.js"></script><script src="terrain.js?v=loader31"></script><script>
+<script src="https://cdn.babylonjs.com/babylon.js"></script><script src="terrain.js?v=dozer33"></script><script>
 
 "use strict";
 function createModel(){
@@ -187,6 +187,7 @@ Terrain.init(state);
   s.loader={...bay,yaw:Math.PI/2,lift:-.48,curl:.1,cargo:{dirt:0,ore:0}};s.cash-=LOADER_PRICE;return null;
  }
  let dozerJob=null,dozerRetry=0,dozerStatus="Waiting";
+ const dozerBlockedUntil=new Map();let dozerClock=0;
  function parkedEquipment(s){return [...(s.parkedHaulers||[]).map(v=>v.truck),...(s.dozer?[s.dozer]:[]),...(s.loader?[s.loader]:[])]}
  function buyDozer(s,accept=()=>true){
   if(s.dozer)return "Dozer already owned.";
@@ -990,7 +991,8 @@ function excavatorAI(dt,truckMoving){
  dirty=true;
 }
 function dozerWork(d,travel,automatic=false){
- if(travel<=0)return;
+ if(travel<=0)return 0;
+ let moved=0;
  const sx=Math.sin(d.yaw),sz=Math.cos(d.yaw),point=n=>({x:d.x+sx*n,z:d.z+sz*n});
  const allowed=(x,z)=>{
   if(x<-28||x>24||z<-12.5||z>14.5||(x<-12&&z>7.5))return false;
@@ -999,33 +1001,43 @@ function dozerWork(d,travel,automatic=false){
   return true;
  };
  if(d.blade<.35){
-  const n=Terrain.grade(state,point(2.55),point(4.05),ground(d.x,d.z)+d.blade,travel,allowed);
+  const n=Terrain.grade(state,point(2.55),point(4.05),Terrain.sample(state,d.x,d.z,true)+d.blade,travel,allowed,automatic);
+  moved+=n;
   if(n>0){d.pushed=(d.pushed||0)+n;dirty=true;}
  }
  if(d.ripper>.03){
   const n=Terrain.rip(state,point(-2.35),d.ripper,travel,allowed);
   if(n>0){d.ripped=(d.ripped||0)+n;dirty=true;}
+  moved+=n;
  }
+ return moved;
 }
 // Work in bounded quarry strips; travel with raised implements, rip first, then push.
  function dozerClear(p,d){return [state.ex,state.truck,...parkedEquipment(state).filter(o=>o!==d),...(dockTarget?[dockTarget]:[])].every(o=>dist(p,o)>5.2)}
+ function dozerStripSafe(start,end,d){
+  let prev=Terrain.sample(state,start.x,start.z,true);
+  for(let x=start.x;x<=end.x+.001;x+=.25){const p={x,z:start.z},h=Terrain.sample(state,x,start.z,true);if(!dozerClear(p,d)||h<=-3||Math.abs(h-prev)>=.4||Math.abs(Terrain.sample(state,x+1,start.z,true)-h)>=.9)return false;prev=h;}
+  return true;
+ }
  function dozerAI(dt){
   const d=state.dozer;if(!d?.auto||selected==="dozer")return;
-  dozerRetry=Math.max(0,dozerRetry-dt);
+  dozerClock+=dt;dozerRetry=Math.max(0,dozerRetry-dt);
   const raise=()=>{d.blade=Math.min(.7,d.blade+dt*.7);d.ripper=Math.max(0,d.ripper-dt*.65);dirty=true;return d.blade>=.699&&d.ripper<=.001};
-  const stop=(msg,delay=4)=>{dozerStatus=msg;dozerJob=null;dozerRetry=delay;raise()};
+  const stop=(msg,delay=4,blocked=true)=>{if(blocked&&dozerJob)dozerBlockedUntil.set(dozerJob.z,dozerClock+25);dozerStatus=msg;dozerJob=null;dozerRetry=delay;raise()};
   if(!dozerJob){
    if(!raise()||dozerRetry>0)return;
    d.completed=Array.isArray(d.completed)?d.completed:[];
-   const lanes=[-10,-8,-6,-4,-2,0,2,4,6,8,10].filter(z=>!d.completed.includes(z)).sort((a,b)=>Math.abs(d.z-a)-Math.abs(d.z-b));
+   const hasPile=z=>{for(let x=8;x<=22;x+=.5)for(let dz=-.5;dz<=.5;dz+=.5){const c=state.surface[Math.round(2*(z+dz)+48)*161+Math.round(2*x+80)];if(c&&(c.dirt+c.ore)>.8*5/36)return true;}return false;};
+   const lanes=[-10,-8,-6,-4,-2,0,2,4,6,8,10].filter(z=>(!d.completed.includes(z)||hasPile(z))&&(dozerBlockedUntil.get(z)||0)<=dozerClock).sort((a,b)=>Math.abs(d.z-a)-Math.abs(d.z-b));
    for(const z of lanes){
     const start={x:7,z},end={x:19,z};
     if(![start,{x:11,z},{x:15,z},end].every(p=>dozerClear(p,d)))continue;
-    if(!safeSegment(start,end,state.ex,d,[state.truck]))continue;
+    if(!dozerStripSafe(start,end,d))continue;
     let available=false;for(let x=7;x<=19&&!available;x+=.5){const k=Math.round(2*z+48)*161+Math.round(2*x+80),cell=state.surface[k];if(cell&&cell.iron!==undefined&&cell.base>-.8)available=true;}
-    if(!available)continue;
+    const cleanup=hasPile(z);
+    if(!available&&!cleanup)continue;
     const route=routeBetween(d,start,state.ex,d,[state.truck]);if(!route)continue;
-     dozerJob={z,start,end,phase:"approach",route};break;
+     dozerJob={z,start,end,phase:"approach",route,cleanup};break;
    }
    if(!dozerJob){dozerStatus=lanes.length?"Waiting for a safe fresh work strip":"All assigned strips prepared";dozerRetry=5;return}
   }
@@ -1035,7 +1047,7 @@ function dozerWork(d,travel,automatic=false){
    dozerStatus=j.phase==="approach"?"Travelling to rip strip":"Returning for blade pass";
    const result=followRoute(d,j.route,dt,2.3,1.4);
    if(result==="blocked"){stop("Waiting: travel path blocked");return}
-   if(result==="arrived")j.phase=j.phase==="approach"?"rip":"push";
+   if(result==="arrived")j.phase=j.phase==="approach"&&!j.cleanup?"rip":"push";
    return;
   }
   if(!dozerClear(d,d)){stop("Waiting: equipment nearby");return}
@@ -1049,9 +1061,14 @@ function dozerWork(d,travel,automatic=false){
   const remaining=j.end.x-d.x,n=Math.min(1.05*dt,remaining);
   if(remaining<=.01){
    if(ripping){const route=routeBetween(d,j.start,state.ex,d,[state.truck]);if(!route){stop("Waiting: return path blocked");return}j.phase="return";j.route=route;return}
-   d.completed.push(j.z);stop("Work strip prepared",2);return;
+   if(!d.completed.includes(j.z))d.completed.push(j.z);stop("Work strip prepared",2,false);return;
   }
-  if(!dozerClear({x:d.x+n,z:d.z},d)||!advance(d,n,0)){stop("Waiting: unsafe ground or equipment");return}
+  if(!dozerClear({x:d.x+n,z:d.z},d)){stop("Waiting: equipment in work strip");return}
+  if(!advance(d,n,0)){
+   if(ripping){j.phase="push";j.cleanup=true;return;}
+   if(dozerWork(d,Math.max(n,dt*1.05),true)>1e-8){dozerStatus="Grading loose pile before advancing";return;}
+   stop("Waiting: unsafe ground or no room to spread pile");return;
+  }
   dozerWork(d,n,true);
  }
  function tick(dt){
