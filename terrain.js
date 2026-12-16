@@ -174,8 +174,9 @@ const Terrain=(()=>{
   brush(p,r,(k,d)=>{const c=s.surface[k];if(c&&c.dirt+c.ore>0&&allowed(k))targets.push({c,d})});
   targets.sort((a,b)=>a.d-b.d);
   for(const {c} of targets){
-   const loose=c.dirt+c.ore,n=Math.min(loose,limit-cargo.dirt-cargo.ore);
-   if(n<=1e-10)break;
+   const room=limit-cargo.dirt-cargo.ore;if(room<=1e-10)break;
+   const loose=c.dirt+c.ore,n=Math.min(loose,room);
+   if(n<=1e-10)continue;
    const dirt=n*c.dirt/loose;cargo.dirt+=dirt;cargo.ore+=n-dirt;
    c.dirt=Math.max(0,c.dirt-dirt);c.ore=Math.max(0,c.ore-(n-dirt));
   }
