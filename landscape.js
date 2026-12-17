@@ -1,17 +1,19 @@
 // Static survey in world metres. Saved base values remain relative to this surface.
 const Landscape=(()=>{
  // Keep the original 161 × 97 sample IDs intact so saved quarries need no migration.
- const legacyCount=161*97, halfX=48,halfZ=32, width=halfX*4+1,depth=halfZ*4+1;
- const elevation=new Float32Array(legacyCount+width*depth),road=new Uint8Array(elevation.length);
+ const legacyCount=161*97, oldX=48,oldZ=32,oldWidth=oldX*4+1,oldCount=legacyCount+oldWidth*(oldZ*4+1), halfX=60,halfZ=37, width=halfX*4+1,depth=halfZ*4+1;
+ const elevation=new Float32Array(oldCount+width*depth),road=new Uint8Array(elevation.length);
  function id(x,z){
   const i=Math.round(x*2),j=Math.round(z*2);
   if(Math.abs(i)<=80&&Math.abs(j)<=48)return (j+48)*161+i+80;
+  if(Math.abs(i)<=oldX*2&&Math.abs(j)<=oldZ*2)return legacyCount+(j+oldZ*2)*oldWidth+i+oldX*2;
   if(Math.abs(i)>halfX*2||Math.abs(j)>halfZ*2)return -1;
-  return legacyCount+(j+halfZ*2)*width+i+halfX*2;
+  return oldCount+(j+halfZ*2)*width+i+halfX*2;
  }
  function coords(k){
   if(k<legacyCount)return {x:(k%161-80)/2,z:(Math.floor(k/161)-48)/2};
-  const n=k-legacyCount;return {x:(n%width-halfX*2)/2,z:(Math.floor(n/width)-halfZ*2)/2};
+  if(k<oldCount){const n=k-legacyCount;return {x:(n%oldWidth-oldX*2)/2,z:(Math.floor(n/oldWidth)-oldZ*2)/2};}
+  const n=k-oldCount;return {x:(n%width-halfX*2)/2,z:(Math.floor(n/width)-halfZ*2)/2};
  }
  const tint=[];
  const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
@@ -25,10 +27,10 @@ const Landscape=(()=>{
   const rolling=.55*mound(11,-14,7,5)+.42*mound(18,14,6,4)+.32*mound(-20,-16,7,3);
   const h=rolling+foothills+outside*ridge*(1+.07*Math.sin(.6*x+.4*z)+.05*Math.cos(.91*z));
   const haul=(x>=-30&&x<=7&&Math.abs(z-11)<=2.25)||(x>=5&&x<=22&&Math.abs(z)<=2)||
-   (x>=-36&&x<=43&&Math.abs(Math.abs(z)-24)<=3)||
-   (x>=34&&x<=43&&Math.abs(z)<=27);
+   (x>=-39&&x<=57&&Math.abs(z)>=21&&Math.abs(z)<=34)||
+   (x>=40&&x<=57&&Math.abs(z)<=34)||(x>=34&&x<40&&Math.abs(z)<=27);
   // Broad compacted dirt shoulders and staging aprons beside, not inside, claims.
-  const yard=smooth(Math.min((x+43)/3,(46-x)/3,(29-Math.abs(z))/3));
+  const yard=smooth(Math.min((x+43)/3,(59-x)/3,(36-Math.abs(z))/3));
   const staging=x<0&&z<-17||x>30||Math.abs(z)>21;
   const grain=.022*Math.sin(x*13.57+z*9.31)*Math.cos(z*3.14-x*1.71);
   const blend=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
