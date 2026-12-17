@@ -635,11 +635,11 @@ for(let i=0;i<5000;i++){
  routingDeadline=performance.now()+8;driveAI(.05);excavatorAI(.05,false);unloadTruck(.05);Terrain.intake(state,.05);
  if(state.pitRamp?.complete&&state.ex.x>=11&&Math.abs(state.ex.z)<=4){reached=true;break;}
 }
-assert(state.pitRamp?.complete,"Operator must actually grade the ramp");
+assert(state.pitRamp?.complete&&state.pitRamp.exit,"Operator must actually grade both ramps");
 assert(reached,"Operator must relocate inside the pit rather than circle the perimeter");
 const after=Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(state.bucket)+mass(state.load)+state.sold);
 assert(Math.abs(before-after)<1e-7);
-console.log("Hired excavator graded the ramp and relocated into the quarry interior.");
+console.log("Hired excavator graded both ramps and relocated into the quarry interior.");
 `)(assert);
 
 // The ramp's surplus is in the hired loader's recoverable stock area.
@@ -657,4 +657,43 @@ Object.assign(state.loader,{x:-7,z:29,yaw:Math.PI,lift:-.48,curl:.1});
 for(let i=0;i<2500;i++){routingDeadline=performance.now()+8;loaderAI(.05);if(mass(state.loader.cargo)>.25)break;}
 assert(mass(state.loader.cargo)>.25,"Hired loader should take ramp spoil from upper yard");
 console.log("Hired loader recovered ramp spoil from upper yard.");
+`)(assert);
+
+// One-way truck circulation: west ingress, east egress, no lost or invented material.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function withinTravelBounds','function firmTruckPad')+`
+const s=state,inventory=()=>Object.values(s.surface).reduce((n,c)=>n+c.base*5/36+mass(c),0);
+const before=inventory();
+s.pitRamp={steps:10,complete:true,exitSteps:10,exit:true};
+assert(Terrain.gradeAccessRamp(s));
+assert(Terrain.gradeAccessRamp(s,1,true));
+assert(Math.abs(inventory()-before)<1e-7);
+for(let x=21.5;x<=29;x+=.5)for(let z=-3;z<=3;z+=.5)assert(Math.abs(ground(x,z)-Terrain.rampLevel(x))<1e-6);
+Object.assign(s.ex,{x:15,z:-2});Object.assign(s.truck,{x:-3,z:2,yaw:Math.PI/2});
+const bay={x:15,z:2},arrival=routeBetween(s.truck,bay,s.ex);
+assert(arrival&&arrival.every(p=>p.x<22),"Inbound hauler uses west ramp");
+for(let i=0;i<2000&&arrival.length;i++)followRoute(s.truck,arrival,.05,4,2.5);
+assert(!arrival.length&&dist(s.truck,bay)<.06);
+const receiver={x:-17,z:11},departure=routeBetween(s.truck,receiver,s.ex);
+assert(departure&&departure.some(p=>p.x>=29),"Outbound hauler uses east ramp for one-way circulation");
+const onExit=departure.find(p=>p.x>=29);
+assert(onExit);
+for(let i=0;i<3000&&departure.length;i++)followRoute(s.truck,departure,.05,4,2.5);
+assert(!departure.length&&dist(s.truck,receiver)<.06);
+assert.equal(Terrain.sample(JSON.parse(JSON.stringify(s)),25,0),ground(25,0));
+// Two trucks can traverse opposite sides simultaneously.
+s.cash=50000;assert.equal(purchaseHauler(s),null);
+const incoming=s.truck,outgoing=s.parkedHaulers[0].truck;
+Object.assign(s.ex,{x:16,z:-2});
+Object.assign(incoming,{x:-3,z:2,yaw:Math.PI/2});Object.assign(outgoing,{x:20,z:2,yaw:Math.PI/2});
+const incomingPath=routeBetween(incoming,{x:12,z:2},s.ex);
+const outgoingPath=routeBetween(outgoing,{x:-17,z:11},s.ex);
+assert(incomingPath&&outgoingPath&&outgoingPath.some(p=>p.x>=29));
+for(let i=0;i<3000&&(incomingPath.length||outgoingPath.length);i++){
+ if(incomingPath.length)followRoute(incoming,incomingPath,.05,4,2.5);
+ if(outgoingPath.length)followRoute(outgoing,outgoingPath,.05,4,2.5);
+ assert(dist(incoming,outgoing)>=3.6-1e-6);
+}
+assert(!incomingPath.length&&!outgoingPath.length);
+console.log("Two haulers circulated simultaneously — west entry and east exit, with safe separation.");
 `)(assert);

@@ -116,7 +116,7 @@ dialog [hidden]{display:none!important}.dealer-offer .dealer-offer{margin:2px 0;
 @media(max-width:360px){.options-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}#optionsPanel .slider-option{flex-wrap:wrap;gap:4px}#optionsPanel .slider-option .range-setting{flex:1 1 100%}}
 @media(max-height:340px){#optionsPanel[open]{padding:8px;gap:5px}.options-tabs button{min-height:30px}.options-paused{font-size:10px}#optionsPanel .option-row{padding:5px 0}}
 </style></head><body><canvas id="world" tabindex="0" aria-label="Mining simulation"></canvas>
-<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub" id="buildVersion">BUILD 65 · PIT ACCESS RAMP</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Excavator</small><b id="bucket"></b></div><div class="stat" id="loaderLoadStat" hidden><small>Loader</small><b id="loaderLoad"></b></div><div class="stat"><small id="cargoLabel">Hauler 01</small><b id="cargo"></b></div><div class="stat" id="extraLoadStat1" hidden><small id="extraLoadLabel1"></small><b id="extraLoad1"></b></div><div class="stat" id="extraLoadStat2" hidden><small id="extraLoadLabel2"></small><b id="extraLoad2"></b></div><div class="stat" id="extraLoadStat3" hidden><small id="extraLoadLabel3"></small><b id="extraLoad3"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div><div class="stat" id="goldStat" hidden><small>Gold recovered</small><b id="goldRecovered"></b></div></div></header>
+<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub" id="buildVersion">BUILD 66 · ONE-WAY PIT CIRCULATION</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Excavator</small><b id="bucket"></b></div><div class="stat" id="loaderLoadStat" hidden><small>Loader</small><b id="loaderLoad"></b></div><div class="stat"><small id="cargoLabel">Hauler 01</small><b id="cargo"></b></div><div class="stat" id="extraLoadStat1" hidden><small id="extraLoadLabel1"></small><b id="extraLoad1"></b></div><div class="stat" id="extraLoadStat2" hidden><small id="extraLoadLabel2"></small><b id="extraLoad2"></b></div><div class="stat" id="extraLoadStat3" hidden><small id="extraLoadLabel3"></small><b id="extraLoad3"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div><div class="stat" id="goldStat" hidden><small>Gold recovered</small><b id="goldRecovered"></b></div></div></header>
 <div class="panel"><div class="sectionlabel">WORK ORDER · 01</div><b id="objective">Deliver your first load</b><div id="message" role="status">Lower the open bucket to the ground, then curl left to scoop. Raise, swing over the hauler and uncurl right to dump.</div><div class="legend"><span>■ Brown: topsoil</span><span>■ Rust: iron</span><span id="goldLegend" hidden><b style="color:#d9ac4d">■</b> Gold gravel (east)</span><span><b style="color:#289cff">■</b> Blue: hopper approach</span></div><div id="detail"></div></div>
 <footer><div class="wide mainbar"><div class="control-group"><button id="exSelect">Excavator 01</button><button id="truckSelect">Hauler 01</button><button id="truckSelectAlt1" hidden></button><button id="truckSelectAlt2" hidden></button><button id="truckSelectAlt3" hidden></button><button id="dozerSelect" hidden>Dozer 01</button><button id="loaderSelect">Buy loader</button><button id="watchSelect">Watch all</button></div><div class="control-group operators"><button id="auto">Hire truck driver $500</button><button id="autoEx">Hire excavator $750</button><button id="autoDozer" hidden>Hire dozer operator $750</button><button id="autoLoader" hidden>Hire loader operator $750</button></div><div class="control-group management"><button id="dealer">Dealership</button><button id="market">Market</button><button id="options">⚙ Options</button></div><button id="quickRecover" class="action" hidden>Recover hauler</button></div>
 <div class="controls"><span class="sectionlabel">DRIVE</span><button data-hold="w">▲</button><button data-hold="s">▼</button><button data-hold="a">↶</button><button data-hold="d">↷</button></div><div class="controls" id="arm"><span class="sectionlabel">ARM</span><button data-hold="q">Swing L</button><button data-hold="e">Swing R</button><button data-hold="r">Raise</button><button data-hold="f">Lower</button><button data-hold="z">Retract</button><button data-hold="x">Extend</button><button data-hold="j">Curl</button><button data-hold="k">Dump</button></div>
@@ -154,7 +154,7 @@ dialog [hidden]{display:none!important}.dealer-offer .dealer-offer{margin:2px 0;
 <div class="dealer-offer"><b>Topsoil / dirt</b><strong id="dirtRate" class="market-rate"></strong><span>Paid per tonne delivered</span></div>
 <div class="dealer-offer"><b>Iron ore</b><strong id="oreRate" class="market-rate"></strong><span id="oreRateInfo"></span></div>
 <div class="dealer-offer"><b>Gold-bearing gravel</b><strong id="gravelRate" class="market-rate"></strong><span id="goldRateInfo"></span><span id="goldFeedInfo"></span></div><h3>Estimated value of current loads</h3><div id="marketLoads"></div><p class="dealer-note">Gross sales at the current in-game rates. Mixed loads are valued by their actual material content; dirt and iron pay on delivery, gold pays as it is recovered. Gold has a fictional fixed grade and price in this game.</p></dialog><div id="error" role="alert"></div>
-<script src="https://cdn.babylonjs.com/babylon.js"></script><script src="landscape.js?v=64"></script><script src="terrain.js?v=65"></script><script>
+<script src="https://cdn.babylonjs.com/babylon.js"></script><script src="landscape.js?v=64"></script><script src="terrain.js?v=66"></script><script>
 
 "use strict";
 function createModel(){
@@ -505,6 +505,14 @@ const rampSignMat=new B.StandardMaterial("pit access label",scene);rampSignMat.d
 const rampSign=B.MeshBuilder.CreatePlane("Pit Access",{width:3.5,height:.875,sideOrientation:B.Mesh.DOUBLESIDE},scene);
 rampSign.parent=rampMarker;rampSign.position=V(2.5,2.1,-4.8);rampSign.billboardMode=B.Mesh.BILLBOARDMODE_ALL;rampSign.material=rampSignMat;rampSign.isPickable=false;
 rampMarker.setEnabled(!!state.pitRamp?.complete);
+const exitMarker=new B.TransformNode("Pit exit survey",scene);
+for(const z of [-4.6,4.6]){box("exit boundary post",.2,1.4,.2,29.5,.7,z,gold,exitMarker);box("exit reflective cap",.26,.2,.26,29.5,1.4,z,white,exitMarker);}
+const exitTex=new B.DynamicTexture("pit exit sign",{width:512,height:128},scene,false);
+exitTex.drawText("PIT EXIT",null,88,"bold 68px Arial","#ffdb84","#26343c",true);
+const exitSignMat=new B.StandardMaterial("pit exit label",scene);exitSignMat.diffuseTexture=exitTex;exitSignMat.emissiveColor=new B.Color3(.5,.5,.5);
+const exitSign=B.MeshBuilder.CreatePlane("Pit Exit",{width:3.5,height:.875,sideOrientation:B.Mesh.DOUBLESIDE},scene);
+exitSign.parent=exitMarker;exitSign.position=V(29.5,2.1,-4.8);exitSign.billboardMode=B.Mesh.BILLBOARDMODE_ALL;exitSign.material=exitSignMat;exitSign.isPickable=false;
+exitMarker.setEnabled(!!state.pitRamp?.exit);
 const conveyorUpgradeRoot=new B.TransformNode("High capacity conveyor",scene);
 for(const z of [-.66,.66])box("reinforced conveyor rail",5.3,.24,.12,-27,1.12,11+z,steel,conveyorUpgradeRoot).rotation.z=-.35;
 box("conveyor motor",.95,.65,.75,-25.2,.65,12.1,gold,conveyorUpgradeRoot);
@@ -654,7 +662,7 @@ function tileAt(x,z){return {h:ground(x,z)}}
 function tip(){const e=state.ex,a=e.yaw+e.slew;return {x:e.x+Math.sin(a)*e.reach,z:e.z+Math.cos(a)*e.reach,y:ground(e.x,e.z)+e.lift}}
 function beam(m,a,b){const d=b.subtract(a);m.position=a.add(b).scale(.5);m.scaling.y=Math.max(.01,d.length());m.rotationQuaternion=m.rotationQuaternion||new B.Quaternion();B.Quaternion.FromUnitVectorsToRef(B.Axis.Y,d.normalize(),m.rotationQuaternion)}
 function updateModels(){
- for(const marker of claimMarkers)marker.root.setEnabled(!!state[marker.key]);rampMarker.setEnabled(!!state.pitRamp?.complete);
+ for(const marker of claimMarkers)marker.root.setEnabled(!!state[marker.key]);rampMarker.setEnabled(!!state.pitRamp?.complete);exitMarker.setEnabled(!!state.pitRamp?.exit);
  conveyorUpgradeRoot.setEnabled(!!state.conveyorUpgrade);washRoot.setEnabled(!!state.washPlant);goldPlantRoot.setEnabled(!!state.goldPlant);goldSluiceRoot.setEnabled(!!state.goldSluice);
 refreshTerrain();
 const e=state.ex,t=state.truck,p=tip(),a=e.yaw+e.slew,y=ground(e.x,e.z);
@@ -970,6 +978,19 @@ function routeBetween(start,end,other,mover=start,extra=[]){
  };
  if(!withinTravelBounds(end.x,end.z)||ground(end.x,end.z)<=-3||
     obstacles.some(o=>dist(end,o)<Math.min(3.6,dist(start,o))-1e-6))return null;
+ if(state.pitRamp?.exit&&mover!==state.ex){
+  const inPit=p=>p.x>=11&&p.x<=21&&Math.abs(p.z)<=4;
+  const outbound=inPit(start)&&end.x<3, inbound=start.x<3&&inPit(end);
+  if(outbound||inbound){
+   for(const z of [-2,2,0].sort((a,b)=>Math.abs((outbound?start.z:end.z)-a)-Math.abs((outbound?start.z:end.z)-b))){
+    if(performance.now()>=deadline)break;
+    for(const rim of (outbound?[28,-28]:[0])){
+     const path=outbound?[{x:21,z},{x:31,z},{x:32,z:rim},{x:end.x,z:rim},{...end}]:[{x:1,z},{x:11,z},{...end}];
+     if(path.every((p,i)=>clear(i?path[i-1]:start,p)))return path;
+    }
+   }
+  }
+ }
  if(clear(start,end))return [{x:end.x,z:end.z}];
  if(state.pitRamp?.complete&&(start.x>=3&&start.x<=21||end.x>=3&&end.x<=21)){
   for(const z of [-2,2,0]){
@@ -1135,7 +1156,7 @@ function firmTruckPad(p){
   else $("optionsMessage").textContent="No clear recovery pad. Move other equipment clear first.";
  }
  $("requestRamp").onclick=()=>{
- if(state.pitRamp?.complete){$("optionsMessage").textContent="Main quarry ramp already built. Look for PIT ACCESS on the west side.";return;}
+ if(state.pitRamp?.exit){$("optionsMessage").textContent="Both ramps ready: PIT ACCESS west, PIT EXIT east.";return;}
  if(!state.exHired){$("optionsMessage").textContent="Hire an excavator operator first.";return;}
  state.rampRequested=true;state.exAuto=true;state.goldFocus=false;exPhase="plan";exJob=null;exDelay=0;rampRetry=0;dirty=true;
  $("optionsMessage").textContent="Ramp queued. Clear equipment from the central entrance (west to middle), then close Options.";save(false);
@@ -1384,7 +1405,7 @@ $("recoverCrew").onclick=requestCrewRecovery;
  dockCheck=Math.max(0,dockCheck-dt);recoveryCooldown=Math.max(0,recoveryCooldown-dt);routeRetry=Math.max(0,routeRetry-dt);
  if(recoveryNeeded&&recoveryCooldown<=0&&!firmTruckPad(t)){if(recoverHauler(true))return}
  // Outbound delivery may continue during relocation; inbound docking waits for the new stand.
- const relocating=state.exAuto&&(exPhase==="relocate"||exPhase==="freshSearch"||exPhase==="gradeRamp");
+ const relocating=state.exAuto&&(exPhase==="relocate"||exPhase==="freshSearch"||exPhase==="gradeRamp"||exPhase==="gradeExit");
  if(relocating&&(autoPhase==="return"||autoPhase==="dockAlign")){
   if(sendRequested&&cargo>.01){autoPhase="wait";dockTarget=null;truckRoute=null}
   else{truckRoute=null;return}
@@ -1432,6 +1453,9 @@ let rampWorkClock=0,rampRetry=0;
 function rampSiteClear(){
  return [state.ex,state.truck,...parkedEquipment(state)].every(o=>!(o.x>2.2&&o.x<=22.2&&Math.abs(o.z)<=5.2));
 }
+function exitSiteClear(){
+ return [state.ex,state.truck,...parkedEquipment(state)].every(o=>!(o.x>=21&&o.x<=30.2&&Math.abs(o.z)<=5.2));
+}
 function excavatorAI(dt,truckMoving){
  const e=state.ex,baseY=ground(e.x,e.z),truckY=ground(state.truck.x,state.truck.z);
  const status=m=>{exStatus=m};
@@ -1444,6 +1468,9 @@ function excavatorAI(dt,truckMoving){
  rampRetry=Math.max(0,rampRetry-dt);
  if(exDelay>0){exDelay-=dt;return}
  if(exPhase==="plan"){
+  if(empty&&rampRetry<=0&&!state.goldFocus&&state.pitRamp?.complete&&!state.pitRamp.exit&&exitSiteClear()){
+   state.pitRamp.exitSteps??=0;exPhase="gradeExit";rampWorkClock=0;dirty=true;status("Preparing separate east exit ramp");return;
+  }
   if(empty&&rampRetry<=0&&!state.goldFocus&&!state.pitRamp?.complete&&rampSiteClear()&&(state.rampRequested||state.pitRamp||Terrain.needsAccessRamp(state))){
    state.pitRamp??={steps:0,complete:false};exPhase="gradeRamp";rampWorkClock=0;dirty=true;status("Preparing graded pit access");return;
   }
@@ -1460,6 +1487,18 @@ function excavatorAI(dt,truckMoving){
  }
  if((exPhase==="aimDump"||exPhase==="dump")&&!truckAvailable){exPhase="raiseLoaded";exJob=null;status("Waiting for stationary hauler")}
  switch(exPhase){
+  case "gradeExit":{
+   if(!exitSiteClear()){exPhase="plan";exDelay=3;status("Waiting for equipment to clear exit site");break;}
+   rampWorkClock+=dt;status("Grading east exit ramp — "+state.pitRamp.exitSteps+"/10");
+   if(rampWorkClock<1.5)break;
+   rampWorkClock=0;
+   if(!Terrain.gradeAccessRamp(state,1/(10-state.pitRamp.exitSteps),true)){
+    rampRetry=60;exPhase="plan";exDelay=2;status("East exit needs more fill — west access stays open");break;
+   }
+   state.pitRamp.exitSteps++;dirty=true;
+   if(state.pitRamp.exitSteps>=10){state.pitRamp.exit=true;exPhase="plan";exDelay=.2;status("East exit open — one-way circulation ready");}
+   break;
+  }
   case "gradeRamp":{
    if(!rampSiteClear()){exPhase="plan";exDelay=3;status("Waiting for equipment to clear ramp site");break;}
    rampWorkClock+=dt;status("Grading pit access ramp — "+state.pitRamp.steps+"/10");
@@ -1469,7 +1508,7 @@ function excavatorAI(dt,truckMoving){
     delete state.pitRamp;state.rampRequested=false;rampRetry=60;exPhase="plan";exDelay=2;status("Access ramp needs more fill — continuing safe excavation");break;
    }
    state.pitRamp.steps++;dirty=true;
-   if(state.pitRamp.steps>=10){state.pitRamp.complete=true;state.rampRequested=false;exJob=null;exWeakScoops=0;startFreshFace(0);exPhase="freshSearch";status("Ramp ready — seeking an interior loading bench");}
+   if(state.pitRamp.steps>=10){state.pitRamp.complete=true;state.rampRequested=false;exJob=null;exWeakScoops=0;if(exitSiteClear()){state.pitRamp.exitSteps=0;exPhase="gradeExit";rampWorkClock=0;status("West entrance ready — grading east exit");}else{startFreshFace(0);exPhase="freshSearch";status("Ramp ready — seeking an interior loading bench");}}
    break;
   }
   case "freshSearch":{
@@ -1530,7 +1569,7 @@ function dozerWork(d,travel,automatic=false){
  let moved=0;
  const sx=Math.sin(d.yaw),sz=Math.cos(d.yaw),point=n=>({x:d.x+sx*n,z:d.z+sz*n});
  const allowed=(x,z)=>{
-  if(automatic&&state.pitRamp&&Terrain.rampFootprint(x,z))return false;
+  if(automatic&&state.pitRamp&&(Terrain.rampFootprint(x,z)||((state.pitRamp.exit||state.pitRamp.exitSteps>0)&&Terrain.exitFootprint(x,z))))return false;
   const reserve=(!automatic&&state.goldClaim&&goldArea(x,z))||!automatic&&x>=24&&x<=30&&Math.abs(z)>=12&&Math.abs(z)<=21&&(z<0?state.neReserve:state.seReserve);
   if(!reserve&&(x<-28||x>(automatic?28:27.5)||z<(state.northClaim?-18:-12.5)||z>(state.southClaim?18:14.5)||(x<-12&&z>7.5)))return false;
    if(automatic&&(x<3||z<(state.northClaim?-17.5:-11.5)||z>(state.southClaim?17.5:11.5)))return false;
@@ -1653,7 +1692,7 @@ function dozerWork(d,travel,automatic=false){
  }
 
 // Loader retrieves loose spoil from the dozer's eastern staging edge, including material left just inside the claim.
-function stockCell(k){const {x,z}=Landscape.coords(k);return (!!state.pitRamp&&Terrain.rampStock(x,z))||x>=21.5&&x<=29.5&&z>=(state.northClaim?-17.5:-12)&&z<=(state.southClaim?17.5:12);}
+function stockCell(k){const {x,z}=Landscape.coords(k);return (!!state.pitRamp&&Terrain.rampStock(x,z))||!(state.pitRamp&&(state.pitRamp.exit||state.pitRamp.exitSteps>0)&&Terrain.exitFootprint(x,z))&&x>=21.5&&x<=29.5&&z>=(state.northClaim?-17.5:-12)&&z<=(state.southClaim?17.5:12);}
 function stockNear(p){
  let total=0;
  for(let i=Math.ceil(2*(p.x-1.15));i<=2*(p.x+1.15);i++)for(let j=Math.ceil(2*(p.z-1.15));j<=2*(p.z+1.15);j++){

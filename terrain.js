@@ -51,7 +51,7 @@ const Terrain=(()=>{
   let taken=0;
   brush(p,1.25,(k,d)=>{
    let c=s.surface[k];if(!c)return;
-   if(s.exAuto&&!s.manualCut&&s.pitRamp&&rampFootprint(coords(k).x,coords(k).z))return;
+   if(s.exAuto&&!s.manualCut&&s.pitRamp&&(rampFootprint(coords(k).x,coords(k).z)||((s.pitRamp.exit||s.pitRamp.exitSteps>0)&&exitFootprint(coords(k).x,coords(k).z))))return;
    if(s.preview&&!Object.hasOwn(s.surface,k))c=s.surface[k]={...c};
    const loose=mass(c);
    const n=Math.min(limit-taken,(elevation[k]+height(c)-p.y+.12-d*d*.75)*unit,loose+(c.iron===undefined?0:(c.base+3)*unit));
@@ -67,29 +67,31 @@ const Terrain=(()=>{
 
  // Main quarry west access: shallow 20% grade and a broad lower loading bench.
  const rampFootprint=(x,z)=>x>=3&&x<=21&&Math.abs(z)<=4;
+ const exitFootprint=(x,z)=>x>21&&x<=29&&Math.abs(z)<=4;
  const rampStock=(x,z)=>x>=-12&&x<=-3&&z>=18&&z<=25;
- const rampLevel=x=>-Math.min(1.6,Math.max(0,(x-3)*.2));
+ const rampLevel=x=>x>21?Math.min(0,-1.6+(x-21)*.2):-Math.min(1.6,Math.max(0,(x-3)*.2));
  function needsAccessRamp(s){
   // A steep lip across the central entrance while native material remains inside.
   const blocked=[-1.5,0,1.5].filter(z=>[4,4.5,5,5.5,6,6.5].some(x=>sample(s,x,z,true)<-.8)).length>=2;
   const remaining=[12,15,18,21].some(x=>[-7,-5,5,7].some(z=>{const c=s.surface[id(x,z)];return c&&c.iron!==undefined&&c.base>-2.6;}));
   return blocked&&remaining;
  }
- function gradeAccessRamp(s,fraction=1){
+ function gradeAccessRamp(s,fraction=1,exitOnly=false){
   // A cut/fill plan. Displaced native and loose materials are real cargo; never invent fill.
   const cuts=[],fills=[];let supply=0,demand=0;
-  for(let x=3;x<=21;x+=.5)for(let z=-4;z<=4;z+=.5){
+  for(let x=exitOnly?21.5:3;x<=(exitOnly?29:21);x+=.5)for(let z=-4;z<=4;z+=.5){
    const k=id(x,z),c=s.surface[k],target=rampLevel(x),delta=(elevation[k]+height(c)-target)*unit;
    if(delta>1e-9){
-    const n=Math.min(delta,mass(c)+(c?.iron===undefined?0:Math.max(0,c.base+3)*unit));
+    const n=Math.min(delta,mass(c)+(c?.iron===undefined&&!exitOnly?0:Math.max(0,(c?.base||0)+3)*unit));
     if(n>1e-9){cuts.push({k,c,n});supply+=n;}
    }else if(delta< -1e-9){fills.push({k,n:-delta});demand-=delta;}
   }
   if(supply+1e-7<demand)return false;
   const cargo={dirt:0,ore:0,gravel:0};
   for(const q of cuts){
-   const n=q.n*fraction,loose=Math.min(n,mass(q.c)),native=n-loose;
-   add(cargo,take(q.c,loose));add(cargo,nativeCargo(q.c,native));q.c.base-=native/unit;s.dug+=native;
+   const c=q.c??(s.surface[q.k]={base:0,dirt:0,ore:0});
+   const n=q.n*fraction,loose=Math.min(n,mass(c)),native=n-loose;
+   add(cargo,take(c,loose));add(cargo,nativeCargo(c,native));c.base-=native/unit;s.dug+=native;
   }
   for(const q of fills){
    const c=s.surface[q.k]??={base:0,dirt:0,ore:0};
@@ -237,5 +239,5 @@ const Terrain=(()=>{
   if(mass(cargo)>0)revision++;
   return cargo;
  }
- return {rampFootprint,rampStock,rampLevel,needsAccessRamp,gradeAccessRamp,onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
+ return {rampFootprint,exitFootprint,rampStock,rampLevel,needsAccessRamp,gradeAccessRamp,onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
 })();
