@@ -489,3 +489,39 @@ assert(state.goldRecovered>25,"Automatic fleet should deliver and recover gold")
 assert(Math.abs(inventory()-before)<1e-6);assert(Math.abs(state.goldRecovered+state.goldTailings-state.goldProcessed*6)<1e-6);
 console.log("Automatic gold mining delivered",state.sold.toFixed(1),"tonnes and recovered",state.goldRecovered.toFixed(1),"grams.");
 `)(assert);
+
+ 
+// Live dealership affordability: income earned with the dialog open must unlock
+// purchases without rebuilding the fleet list or clearing transaction feedback.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('let dealerOfferCash',' function dealerStatus(message')+`
+const nodes=new Map(),hire={disabled:true};
+const document={getElementById(id){if(!nodes.has(id))nodes.set(id,{textContent:"",disabled:false,hidden:false,open:false,querySelectorAll:()=>id==="fleetList"?[hire]:[]});return nodes.get(id);}};
+state.cash=12999.95;
+assert.equal(buyNorthClaim(state),null);
+assert.equal(state.northClaim,true);assert(!state.southClaim);
+$("dealerPanel").open=true;
+$("dealerMessage").textContent="North claim opened.";
+refreshDealerOffers();
+assert.equal($("buySouthClaim").disabled,true);
+assert.equal($("dealerCash").textContent,"Available: $6,499");
+assert.equal($("buySE").disabled,true);
+assert.equal($("buySE").textContent,"South claim required");
+state.cash=6500;
+refreshDealerIfOpen();
+assert.equal($("buySouthClaim").disabled,false);
+assert.equal($("buyNorthClaim").disabled,true);
+assert.equal($("dealerMessage").textContent,"North claim opened.");
+assert.equal(buyNorthClaim(state,true),null);
+refreshDealerOffers();
+assert(state.southClaim&&state.northClaim);
+assert.equal(state.cash,0);assert.equal(state.tiles.length,84);
+assert(validClaim(JSON.parse(JSON.stringify(state)),56));
+assert.equal($("buySouthClaim").textContent,"South claim owned");
+assert.equal($("buySE").disabled,true);assert(hire.disabled);
+state.cash=500;refreshDealerIfOpen();assert(!hire.disabled);
+state.cash=9000;refreshDealerIfOpen();assert.equal($("buySE").disabled,false);
+assert.equal(buyReserve(state,true),null);refreshDealerOffers();assert(state.seReserve);
+assert($("buySE").disabled);assert(validClaim(JSON.parse(JSON.stringify(state)),56));
+console.log("Live dealership: north then south claim, exact cash threshold, income refresh, driver hiring and south-east reserve passed.");
+`)(assert);
