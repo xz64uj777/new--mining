@@ -581,3 +581,80 @@ otherMenu=true;
 renderFrame();assert.equal(ticks,3);
 console.log("Options suspends tick and render, closes without catch-up, and dealership/market continue simulation.");
 `)(assert);
+
+// A trench around the quarry must not isolate the interior from excavator and truck.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function withinTravelBounds','function firmTruckPad')+
+ section('function firmTruckPad',' function recoveryPad')+
+ section('function dockCandidates',' // Retain active-hauler')+`
+const s=state,loading={x:-3,z:4},approachPad={x:-17,z:11};
+for(let x=3;x<=7;x+=.5)for(let z=-10;z<=10;z+=.5)s.surface[Landscape.id(x,z)].base=-2.1;
+assert(Terrain.needsAccessRamp(s));
+const inventory=()=>Object.values(s.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(s.bucket));
+const before=inventory();
+s.pitRamp={steps:0,complete:false};
+for(let i=0;i<10;i++){assert(Terrain.gradeAccessRamp(s,1/(10-i)));s.pitRamp.steps++;}
+s.pitRamp.complete=true;
+assert(Math.abs(inventory()-before)<1e-7);
+for(let x=3;x<=21;x+=.5)for(let z=-3;z<=3;z+=.5)assert(Math.abs(ground(x,z)-Terrain.rampLevel(x))<1e-6);
+const left={x:0,z:-2,yaw:Math.PI/2},inside={x:16,z:-2};
+Object.assign(s.ex,left);Object.assign(s.truck,{x:0,z:7,yaw:Math.PI/2});
+const route=routeBetween(s.ex,inside,s.truck);
+assert(route,"Excavator must reach center through the ramp");
+for(let i=0;i<1000&&route.length;i++)followRoute(s.ex,route,.05,2.6,2.5);
+assert(!route.length&&dist(s.ex,inside)<.06);
+const bay={x:16,z:2,yaw:Math.PI/2};
+assert(firmTruckPad(bay));assert(planDump({...s,truck:bay},ground(s.ex.x,s.ex.z),ground(bay.x,bay.z)));
+const tr=routeBetween(s.truck,bay,s.ex);
+assert(tr,"Hauler must reach the interior loading bench");
+for(let i=0;i<1000&&tr.length;i++)followRoute(s.truck,tr,.05,3,2.5);
+assert(!tr.length&&dist(s.truck,bay)<.06);
+s.exAuto=true;
+const cutBefore=ground(15,0);Terrain.cut(s,{x:15,z:0,y:-3},4);
+assert.equal(ground(15,0),cutBefore,"Automatic digging must preserve the access floor");
+assert(Terrain.cut(s,{x:16,z:-6,y:-3},4)>0,"Remaining interior material can still be mined");
+assert(Math.abs(inventory()-before)<1e-7);
+assert.equal(Terrain.sample(JSON.parse(JSON.stringify(s)),15,0),cutBefore);
+console.log("Pit access: graded cut/fill, conserved spoil, excavator and hauler drove into the pit, floor protected, save restored.");
+`)(assert);
+
+// Exercise actual hired-excavator ramp construction and interior relocation.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function operateBucket','function watchView')+
+ section('function withinTravelBounds','function requestRecovery')+
+ section('function dockCandidates','function requestCrewRecovery')+
+ section('function loaderHaulerPhase','function tick(dt)')+
+ section('function loaderPose','function updateLoader')+`
+const document={getElementById:()=>({})},fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11},loading={x:-3,z:4};
+let flowTime=0,flowActive=false;const hud=()=>{};
+for(let x=3;x<=7;x+=.5)for(let z=-10;z<=10;z+=.5)state.surface[Landscape.id(x,z)].base=-2.1;
+state.exHired=state.exAuto=state.hired=state.auto=true;selected="watch";
+let reached=false;
+const before=Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),0);
+for(let i=0;i<5000;i++){
+ routingDeadline=performance.now()+8;driveAI(.05);excavatorAI(.05,false);unloadTruck(.05);Terrain.intake(state,.05);
+ if(state.pitRamp?.complete&&state.ex.x>=11&&Math.abs(state.ex.z)<=4){reached=true;break;}
+}
+assert(state.pitRamp?.complete,"Operator must actually grade the ramp");
+assert(reached,"Operator must relocate inside the pit rather than circle the perimeter");
+const after=Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(state.bucket)+mass(state.load)+state.sold);
+assert(Math.abs(before-after)<1e-7);
+console.log("Hired excavator graded the ramp and relocated into the quarry interior.");
+`)(assert);
+
+// The ramp's surplus is in the hired loader's recoverable stock area.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function withinTravelBounds','function requestRecovery')+
+ section('function loaderHaulerPhase','function tick(dt)')+
+ section('function loaderPose','function updateLoader')+`
+const document={getElementById:()=>({})},fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11};
+state.cash=30000;buyLoader(state);
+state.loader.hired=state.loader.auto=true;selected="watch";
+state.pitRamp={steps:10,complete:true};assert(Terrain.gradeAccessRamp(state));
+const stock=Object.entries(state.surface).filter(([k])=>stockCell(+k)).reduce((n,[,c])=>n+mass(c),0);
+assert(stock>10,"Ramp cuts should leave a recoverable spoil stockpile");
+Object.assign(state.loader,{x:-7,z:29,yaw:Math.PI,lift:-.48,curl:.1});
+for(let i=0;i<2500;i++){routingDeadline=performance.now()+8;loaderAI(.05);if(mass(state.loader.cargo)>.25)break;}
+assert(mass(state.loader.cargo)>.25,"Hired loader should take ramp spoil from upper yard");
+console.log("Hired loader recovered ramp spoil from upper yard.");
+`)(assert);

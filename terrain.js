@@ -21,7 +21,7 @@ const Terrain=(()=>{
  const height=c=>c?c.base+mass(c)/unit:0;
  function sample(s,x,z,hard=false){
   const a=Math.floor(x*2),b=Math.floor(z*2),k=id(a/2,b/2),u=x*2-a,v=z*2-b;
-  const h=i=>(elevation[i]||0)+(hard?(s.surface[i]?.base??0):height(s.surface[i]));
+  const h=i=>(elevation[i]||0)+(hard&&!s.surface[i]?.compacted?(s.surface[i]?.base??0):height(s.surface[i]));
   // Legacy interior is contiguous; extended samples use coordinate lookup across seams.
   if(a>=-80&&a<80&&b>=-48&&b<48)return (1-v)*((1-u)*h(k)+u*h(k+1))+v*((1-u)*h(k+161)+u*h(k+162));
   return (1-v)*((1-u)*h(k)+u*h(id((a+1)/2,b/2)))+v*((1-u)*h(id(a/2,(b+1)/2))+u*h(id((a+1)/2,(b+1)/2)));
@@ -51,6 +51,7 @@ const Terrain=(()=>{
   let taken=0;
   brush(p,1.25,(k,d)=>{
    let c=s.surface[k];if(!c)return;
+   if(s.exAuto&&!s.manualCut&&s.pitRamp&&rampFootprint(coords(k).x,coords(k).z))return;
    if(s.preview&&!Object.hasOwn(s.surface,k))c=s.surface[k]={...c};
    const loose=mass(c);
    const n=Math.min(limit-taken,(elevation[k]+height(c)-p.y+.12-d*d*.75)*unit,loose+(c.iron===undefined?0:(c.base+3)*unit));
@@ -64,6 +65,44 @@ const Terrain=(()=>{
   return taken;
  }
 
+ // Main quarry west access: shallow 20% grade and a broad lower loading bench.
+ const rampFootprint=(x,z)=>x>=3&&x<=21&&Math.abs(z)<=4;
+ const rampStock=(x,z)=>x>=-12&&x<=-3&&z>=18&&z<=25;
+ const rampLevel=x=>-Math.min(1.6,Math.max(0,(x-3)*.2));
+ function needsAccessRamp(s){
+  // A steep lip across the central entrance while native material remains inside.
+  const blocked=[-1.5,0,1.5].filter(z=>[4,4.5,5,5.5,6,6.5].some(x=>sample(s,x,z,true)<-.8)).length>=2;
+  const remaining=[12,15,18,21].some(x=>[-7,-5,5,7].some(z=>{const c=s.surface[id(x,z)];return c&&c.iron!==undefined&&c.base>-2.6;}));
+  return blocked&&remaining;
+ }
+ function gradeAccessRamp(s,fraction=1){
+  // A cut/fill plan. Displaced native and loose materials are real cargo; never invent fill.
+  const cuts=[],fills=[];let supply=0,demand=0;
+  for(let x=3;x<=21;x+=.5)for(let z=-4;z<=4;z+=.5){
+   const k=id(x,z),c=s.surface[k],target=rampLevel(x),delta=(elevation[k]+height(c)-target)*unit;
+   if(delta>1e-9){
+    const n=Math.min(delta,mass(c)+(c?.iron===undefined?0:Math.max(0,c.base+3)*unit));
+    if(n>1e-9){cuts.push({k,c,n});supply+=n;}
+   }else if(delta< -1e-9){fills.push({k,n:-delta});demand-=delta;}
+  }
+  if(supply+1e-7<demand)return false;
+  const cargo={dirt:0,ore:0,gravel:0};
+  for(const q of cuts){
+   const n=q.n*fraction,loose=Math.min(n,mass(q.c)),native=n-loose;
+   add(cargo,take(q.c,loose));add(cargo,nativeCargo(q.c,native));q.c.base-=native/unit;s.dug+=native;
+  }
+  for(const q of fills){
+   const c=s.surface[q.k]??={base:0,dirt:0,ore:0};
+   add(c,take(cargo,q.n*fraction));c.compacted=true;
+  }
+  // Spread surplus at a separate, loader-accessible stockpile above the pit.
+  if(mass(cargo)>1e-8){
+   const slots=[];
+   for(let x=-12;x<=-3;x+=.5)for(let z=18;z<=25;z+=.5)slots.push(id(x,z));
+   for(const k of slots)add(s.surface[k]??={base:0,dirt:0,ore:0},cargo,1/slots.length);
+  }
+  revision++;return true;
+ }
  // Dozer tools use the same half-metre material grid as the excavator.
  function cells(p,r,allowed){
   const out=[];
@@ -198,5 +237,5 @@ const Terrain=(()=>{
   if(mass(cargo)>0)revision++;
   return cargo;
  }
- return {onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
+ return {rampFootprint,rampStock,rampLevel,needsAccessRamp,gradeAccessRamp,onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
 })();
