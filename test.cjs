@@ -125,6 +125,11 @@ new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('te
 buyDozer(state);const stranded=state.dozer;
 Object.assign(stranded,{x:13,z:0,auto:true});selected="watch";
 assert(!enclosedDozer(stranded));
+state.exAuto=true;
+assert.equal(scoopArc(state,0,0,2.2).tons,0);
+state.exAuto=false;
+const manual=JSON.parse(JSON.stringify(state));
+assert(scoopArc(manual,0,0,2.2).tons>0);
 for(let x=8;x<=18;x+=.5)for(let z=-5;z<=5;z+=.5){
  const r=Math.hypot(x-13,z);
  if(r>2.5&&r<5)state.surface[(z*2+48)*161+x*2+80].base=-2;
