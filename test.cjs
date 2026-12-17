@@ -151,3 +151,64 @@ for(let i=0;i<12000;i++){routingDeadline=performance.now()+8;dozerAI(.05)}
 console.log("10 minute dozer test",state.dozer.completed.length,state.dozer.ripped,state.dozer.pushed,dozerStatus);
 assert(state.dozer.completed.length>=2&&state.dozer.pushed>0);
 `)(assert);
+
+// Career investments: default saves, one-time purchases, material conservation and upgraded dispatch.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function withinTravelBounds','const PRODUCTIVE_SCOOP')+
+ section('function firmTruckPad',' function recoverHauler')+
+ section('function loaderHaulerPhase',' function dispatchParkedFull')+
+ section('function backgroundDrive',' function driveAI')+`
+const s=state;
+assert.equal(excavatorCapacity(s),4);assert.equal(haulerCapacity(s),16);assert.equal(loaderCapacity(s),3);
+s.cash=0;assert(buyExBucket(s));assert(buyHaulFleet(s));assert(buyHeavyLoader(s));assert.equal(s.cash,0);
+s.cash=100000;assert.equal(buyLoader(s),null);assert(buyHeavyLoader(s));
+assert.equal(buyLoaderBucket(s),null);assert.equal(buyHeavyLoader(s),null);assert.equal(loaderCapacity(s),6);
+assert.equal(buyExBucket(s),null);assert.equal(buyHaulFleet(s),null);
+const cash=s.cash;
+for(const purchase of [buyExBucket,buyHaulFleet,buyHeavyLoader])assert(purchase(s));
+assert.equal(s.cash,cash);
+const restored=JSON.parse(JSON.stringify(s));assert.equal(excavatorCapacity(restored),6);assert.equal(haulerCapacity(restored),24);assert.equal(loaderCapacity(restored),6);
+assert(validClaim(restored,56));
+const inventory=()=>Object.values(s.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(s.bucket)+mass(s.load)+s.sold+mass(s.loader.cargo));
+const before=inventory(),job=planDig(s,0);assert(job.tons>4);assert(job.tons<=6+1e-8);
+Object.assign(s.ex,job);assert(scoopArc(s,0,0,2.2).tons>4);assert(mass(s.bucket)<=6+1e-8);
+assert(Math.abs(before-inventory())<1e-8);
+const dock=planDump(s,0,0);assert(dock);Object.assign(s.ex,dock);
+s.load={dirt:21,ore:0};const total=mass(s.bucket)+mass(s.load);
+assert(dumpArc(s,0,0,2.2,0,true).tons>2.99);assert(Math.abs(mass(s.load)-24)<1e-7);
+assert(Math.abs(mass(s.bucket)+mass(s.load)-total)<1e-7);
+assert(!dispatchDecision(16,"plan",true,false,haulerCapacity(s)));
+assert(dispatchDecision(24,"plan",true,false,haulerCapacity(s)));
+assert(!dispatchDecision(24,"dump",true,false,haulerCapacity(s)));
+assert(dispatchDecision(1,"plan",true,true,haulerCapacity(s)));
+const doc={getElementById:()=>({})},document=doc;
+const fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11};
+purchaseHauler(s);const v=s.parkedHaulers[0];v.hired=true;s.loader.auto=s.loader.hired=true;
+v.load.ore=16;s.loader.cargo.dirt=1;scheduleLoaderHauler();
+assert.equal(v.job.phase,"loaderTravel");
+v.load.ore=24;v.job={loaderService:true,phase:"loaderWait",bay:{x:v.truck.x,z:v.truck.z}};
+backgroundDrive(.05);assert.equal(v.job.phase,"loaderReady");
+v.job={phase:"toSale",loaderService:true};
+const soldBefore=s.sold,paidBefore=s.cash;
+for(let i=0;i<1800;i++)backgroundDrive(.05);
+assert(mass(v.load)<1e-7);assert(Math.abs(s.sold-soldBefore-24)<1e-7);assert(Math.abs(s.cash-paidBefore-24*170)<1e-6);
+console.log("Career upgrades, upgraded excavation, material conservation, save compatibility and 24-tonne delivery passed.");
+`)(assert);
+
+// The heavy-duty bucket is actually used by the manual loader, not just the HUD.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function loaderPose','function updateLoader')+
+ section('function operateLoader','function createHaulerModel')+`
+const axis=()=>0,touchMode={matches:false};
+state.cash=50000;buyLoader(state);buyLoaderBucket(state);buyHeavyLoader(state);
+const loader=state.loader,point=loaderPose(loader);
+Terrain.deposit(state,point,18,0);
+for(let i=0;i<300;i++)operateLoader(loader,.05,1);
+assert(Math.abs(mass(loader.cargo)-6)<1e-7);
+const before=Object.values(state.surface).reduce((n,c)=>n+mass(c),0)+mass(loader.cargo);
+loader.curl=-.6;
+for(let i=0;i<80;i++)operateLoader(loader,.05,0);
+assert(mass(loader.cargo)<1e-7);
+assert(Math.abs(Object.values(state.surface).reduce((n,c)=>n+mass(c),0)-before)<1e-7);
+console.log("Heavy loader bucket scoops and dumps six tonnes without material loss.");
+`)(assert);
