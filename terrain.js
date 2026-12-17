@@ -144,7 +144,7 @@ const Terrain=(()=>{
    mesh.updateVerticesData("color",colors);
   };
  }
- function materialValue(s,dirt,ore){return dirt*24+ore*(s.oreSorter===true?204:170);}
+ function materialValue(s,dirt,ore){return dirt*24+ore*(s.washPlant===true?260:s.oreSorter===true?204:170);}
  function intake(s,dt){
   if(!(dt>0))return 0;
   // Full speed at the grizzly; slow feed from the receiving apron.
@@ -165,7 +165,7 @@ const Terrain=(()=>{
    }
    s.sold+=dirt+ore;s.cash+=materialValue(s,dirt,ore);return dirt+ore;
   }
-  const n=feed(throat,7)+feed(apron,1.2);
+  const n=feed(throat,s.conveyorUpgrade===true?10.5:7)+feed(apron,s.conveyorUpgrade===true?3.6:1.2);
   if(n>0)revision++;
   return n;
  }
