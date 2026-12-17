@@ -525,3 +525,53 @@ assert.equal(buyReserve(state,true),null);refreshDealerOffers();assert(state.seR
 assert($("buySE").disabled);assert(validClaim(JSON.parse(JSON.stringify(state)),56));
 console.log("Live dealership: north then south claim, exact cash threshold, income refresh, driver hiring and south-east reserve passed.");
 `)(assert);
+
+
+// Independent mobile settings pages keep the game off the UI thread while open.
+{
+ const html=fs.readFileSync("index.html","utf8");
+ const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
+ for(const id of ["sensitivity","cameraSensitivity","camera","resumeFleet","recoverTruck","recoverCrew","fleetDiagnostics","save","reset","optionsClose"])assert.equal(panel.split('id="'+id+'"').length-1,1,id);
+ for(const tab of ["Controls","Fleet","Diagnostics","Career"]){
+  assert(panel.includes('aria-controls="option'+tab+'"'));
+  assert(panel.includes('id="option'+tab+'"'));
+ }
+ assert.match(html,/#optionsPanel\[open\]\{[^}]*overflow:hidden/);
+ assert.match(html,/\.options-content\{[^}]*overflow-y:auto/);
+}
+
+new Function('assert',`
+const nodes=new Map();
+const $=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,scrollTop:100,textContent:"",attrs:{},setAttribute(k,v){this.attrs[k]=v}});return nodes.get(id);};
+let diagnosticRefreshes=0;const refreshFleetDiagnostics=()=>diagnosticRefreshes++;
+`+section('const OPTION_TABS=','$("options").onclick')+`
+for(const choice of OPTION_TABS){
+ $("optionsContent").scrollTop=100;
+ $("optionsMessage").textContent="old message";
+ $("optionsTab"+choice).onclick();
+ for(const name of OPTION_TABS){assert.equal($("option"+name).hidden,name!==choice);assert.equal($("optionsTab"+name).attrs["aria-pressed"],String(name===choice))}
+ assert.equal($("optionsContent").scrollTop,0);
+ assert.equal($("optionsMessage").textContent,"");
+}
+assert.equal(diagnosticRefreshes,1);
+console.log("Four independent settings pages switch and refresh diagnostics correctly.");
+`)(assert);
+new Function('assert',`
+const panel={open:false},$=()=>panel;
+let ticks=0,modelUpdates=0,renders=0,otherMenu=false;
+const tick=dt=>{assert(dt<=.05);ticks++};
+const engine={getDeltaTime:()=>16},scene={render:()=>renders++},updateModels=()=>modelUpdates++;
+const menuOpen=()=>panel.open||otherMenu;
+`+section('let lastSceneRender=0;','engine.runRenderLoop(renderFrame)')+`
+renderFrame();
+assert.equal(ticks,1);assert.equal(renders,1);assert.equal(modelUpdates,1);
+panel.open=true;
+for(let i=0;i<120;i++)renderFrame();
+assert.equal(ticks,1);assert.equal(renders,1);assert.equal(modelUpdates,1);
+panel.open=false;
+renderFrame();
+assert.equal(ticks,2);assert.equal(renders,2);assert.equal(modelUpdates,2);
+otherMenu=true;
+renderFrame();assert.equal(ticks,3);
+console.log("Options suspends tick and render, closes without catch-up, and dealership/market continue simulation.");
+`)(assert);
