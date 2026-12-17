@@ -212,3 +212,82 @@ assert(mass(loader.cargo)<1e-7);
 assert(Math.abs(Object.values(state.surface).reduce((n,c)=>n+mass(c),0)-before)<1e-7);
 console.log("Heavy loader bucket scoops and dumps six tonnes without material loss.");
 `)(assert);
+
+// Rich reserves add native material without altering an existing quarry or obstructing the bypass.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function withinTravelBounds','function firmTruckPad')+
+ section('function firmTruckPad',' function recoveryPad')+
+ section('function dockCandidates',' // Retain active-hauler')+
+ section('function dozerWork','// Work in bounded')+`
+const s=state,loading={x:-3,z:4},approachPad={x:-17,z:11};
+s.cash=100000;
+assert(buyReserve(s));assert(buyReserve(s,true));
+assert.equal(buyNorthClaim(s),null);assert.equal(buyNorthClaim(s,true),null);
+const old=s.tiles.length;
+Terrain.deposit(s,{x:27,z:-15},2,3);
+const originalCell={...s.surface[48*161+100]};
+assert.equal(buyReserve(s),null);assert.equal(buyReserve(s,true),null);
+assert.equal(s.tiles.length,old+12);assert(validClaim(JSON.parse(JSON.stringify(s)),56));
+assert.deepEqual(s.surface[48*161+100],originalCell);
+assert(buyReserve(s));assert(buyReserve(s,true));
+const totalLoose=Object.values(s.surface).reduce((n,c)=>n+c.dirt+c.ore,0);assert(Math.abs(totalLoose-5)<1e-8);
+const positions=[];addReserveStands(positions);assert(positions.some(p=>p.x===30.5&&p.z===19));assert(positions.some(p=>p.x===30.5&&p.z===-19));
+for(const sign of [-1,1]){
+ const pad={x:27,z:22*sign},target={x:33,z:22*sign};
+ assert(safeSegment(pad,target,s.truck,s.ex));
+ assert(safeSegment(target,{x:33,z:0},s.truck,s.ex));
+ // Exercise the full dig/dock pair, not just the new claim flags.
+ const preview={...s,ex:{...s.ex,x:27,z:22*sign},bucket:{dirt:0,ore:0}};
+ const job=planDig(preview,ground(preview.ex.x,preview.ex.z));assert(job&&job.tons>2);
+ const dock=findDock(preview.ex,true);assert(dock);assert(planDump({...preview,truck:dock},ground(preview.ex.x,preview.ex.z),ground(dock.x,dock.z)));
+ const before=mass(s.bucket);assert(Terrain.cut(s,{x:27,z:16.5*sign,y:-1},4)>0);assert(mass(s.bucket)>before);
+}
+console.log("Both rich reserve claims purchased, restored, dug, docked and perimeter routes preserved.");
+`)(assert);
+
+// Processing upgrades work at the actual receiving apron and across truck sale paths.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function withinTravelBounds','const PRODUCTIVE_SCOOP')+
+ section('function firmTruckPad',' function recoverHauler')+
+ section('function loaderHaulerPhase',' function dispatchParkedFull')+
+ section('function backgroundDrive',' function driveAI')+`
+const s=state;const fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11};
+s.cash=80000;assert(buyWash(s));assert.equal(buyOreSorter(s),null);assert.equal(buyWash(s),null);assert.equal(buyConveyor(s),null);
+const cash=s.cash;assert(buyWash(s));assert(buyConveyor(s));assert.equal(s.cash,cash);
+assert.equal(Terrain.materialValue(s,2,3),828);
+const apron=(22+48)*161+42; // x=-19, z=11
+s.surface[apron]={base:0,dirt:0,ore:10};
+const before=s.cash;assert(Math.abs(Terrain.intake(s,1)-3.6)<1e-8);assert(Math.abs(s.cash-before-3.6*260)<1e-7);
+Object.assign(s.truck,{x:-21,z:11,yaw:Math.PI/2,tip:1});s.load={dirt:1,ore:2};
+let paid=s.cash;assert.equal(discharge(s,3,true),3);assert.equal(s.cash-paid,544);
+purchaseHauler(s);const v=s.parkedHaulers[0];v.hired=true;
+Object.assign(v.truck,{x:-21,z:11,yaw:Math.PI/2,tip:1});
+v.load={dirt:0,ore:4};v.job={phase:"tip"};
+paid=s.cash;
+for(let i=0;i<60;i++)backgroundDrive(.05);
+assert(mass(v.load)<1e-7);assert(Math.abs(s.cash-paid-1040)<1e-6);
+const restored=JSON.parse(JSON.stringify(s));assert(restored.washPlant&&restored.conveyorUpgrade);
+console.log("Conveyor intake, ore sale prices, active/background payouts and facility save restoration passed.");
+`)(assert);
+
+// When the original ore is exhausted, the fresh-face planner sees the purchased reserve.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function withinTravelBounds','function firmTruckPad')+
+ section('function firmTruckPad',' function recoveryPad')+
+ section('function dockCandidates',' // Retain active-hauler')+`
+const loading={x:-3,z:4},approachPad={x:-17,z:11};
+state.cash=50000;buyNorthClaim(state);buyNorthClaim(state,true);
+for(const c of Object.values(state.surface))if(c.iron!==undefined)c.base=-3;
+buyReserve(state);buyReserve(state,true);
+for(const sign of [-1,1]){
+ Object.assign(state.ex,{x:33,z:22*sign,yaw:Math.PI});Object.assign(state.truck,{x:19,z:22*sign,yaw:Math.PI/2});state.auto=true;
+ startFreshFace(0);
+ let result;
+ for(let i=0;i<2400;i++){result=stepFreshFace();if(result.done)break;}
+ assert(result?.done&&result.route,"Expected a productive, connected reserve stand");
+ const end=result.route.at(-1),next={...state.ex,...end};
+ assert(end.x>=24&&Math.abs(end.z)>=11);
+ assert(planDig({...state,ex:next,bucket:{dirt:0,ore:0}},ground(end.x,end.z)).tons>=2);
+}
+console.log("Automatic fresh-face planner finds both new reserve zones after the original quarry is exhausted.");
+`)(assert);
