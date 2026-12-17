@@ -1,38 +1,55 @@
 // Static survey in world metres. Saved base values remain relative to this surface.
 const Landscape=(()=>{
- const elevation=new Float32Array(161*97),road=new Uint8Array(elevation.length);
+ // Keep the original 161 × 97 sample IDs intact so saved quarries need no migration.
+ const legacyCount=161*97, halfX=48,halfZ=32, width=halfX*4+1,depth=halfZ*4+1;
+ const elevation=new Float32Array(legacyCount+width*depth),road=new Uint8Array(elevation.length);
+ function id(x,z){
+  const i=Math.round(x*2),j=Math.round(z*2);
+  if(Math.abs(i)<=80&&Math.abs(j)<=48)return (j+48)*161+i+80;
+  if(Math.abs(i)>halfX*2||Math.abs(j)>halfZ*2)return -1;
+  return legacyCount+(j+halfZ*2)*width+i+halfX*2;
+ }
+ function coords(k){
+  if(k<legacyCount)return {x:(k%161-80)/2,z:(Math.floor(k/161)-48)/2};
+  const n=k-legacyCount;return {x:(n%width-halfX*2)/2,z:(Math.floor(n/width)-halfZ*2)/2};
+ }
  const tint=[];
  const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
  // Low grassy shoulders taper to level haul lanes. Peaks stay outside the grid.
  function survey(x,z){
-  const outside=smooth(Math.max((Math.abs(x)-40)/10,(Math.abs(z)-24)/10));
+  const outside=smooth(Math.max((Math.abs(x)-halfX)/10,(Math.abs(z)-halfZ)/10));
   const peak=(cx,cz,r)=>Math.max(0,1-Math.hypot(x-cx,z-cz)/r);
   const ridge=Math.max(17*peak(55,-34,24),12*peak(24,-47,19));
   const foothills=outside*(1.3+.7*Math.sin(.12*x+.17*z)+.45*Math.cos(.24*x-.08*z));
   const mound=(cx,cz,rx,rz)=>smooth(1-Math.hypot((x-cx)/rx,(z-cz)/rz));
   const rolling=.55*mound(11,-14,7,5)+.42*mound(18,14,6,4)+.32*mound(-20,-16,7,3);
   const h=rolling+foothills+outside*ridge*(1+.07*Math.sin(.6*x+.4*z)+.05*Math.cos(.91*z));
-  const haul=(x>=-30&&x<=7&&Math.abs(z-11)<=2.25)||(x>=5&&x<=22&&Math.abs(z)<=2);
+  const haul=(x>=-30&&x<=7&&Math.abs(z-11)<=2.25)||(x>=5&&x<=22&&Math.abs(z)<=2)||
+   (x>=-36&&x<=43&&Math.abs(Math.abs(z)-24)<=3)||
+   (x>=34&&x<=43&&Math.abs(z)<=27);
+  // Broad compacted dirt shoulders and staging aprons beside, not inside, claims.
+  const yard=smooth(Math.min((x+43)/3,(46-x)/3,(29-Math.abs(z))/3));
+  const staging=x<0&&z<-17||x>30||Math.abs(z)>21;
   const grain=.022*Math.sin(x*13.57+z*9.31)*Math.cos(z*3.14-x*1.71);
   const blend=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
   const edge=Math.min(x-3,24-x,18-Math.abs(z))+.8*Math.sin(z*.6+x*.35);
   const soil=blend([.47,.4,.31],[.55,.42,.31],smooth((edge+3)/5));
   const grass=smooth((Math.max(Math.abs(z)-17,Math.abs(x)-29)+Math.sin(.34*x+.53*z))/5);
   const field=blend(blend(soil,[.51,.46,.29],smooth(rolling/.38)),[.38,.45,.29],grass);
-  const color=h>12?[.86,.89,.9]:h>4?[.39,.39,.38]:haul?[.71,.64,.52]:field;
+  const color=h>12?[.86,.89,.9]:h>4?[.39,.39,.38]:haul?[.66,.53,.37]:staging?blend(field,[.60,.46,.32],yard):field;
   return {h,haul,color:[...color.map(v=>v+grain),1]};
  }
- for(let k=0;k<elevation.length;k++){
-  const q=survey((k%161-80)/2,(Math.floor(k/161)-48)/2);
+ for(let z=-halfZ;z<=halfZ;z+=.5)for(let x=-halfX;x<=halfX;x+=.5){
+  const k=id(x,z),q=survey(x,z);
   elevation[k]=q.h;road[k]=+q.haul;tint[k]=q.color;
  }
  // Match every boundary vertex, then use coarse rings out to the fog.
  function horizon(B,scene,material){
   const edge=[];
-  for(let x=-40;x<40;x+=.5)edge.push([x,-24]);
-  for(let z=-24;z<24;z+=.5)edge.push([40,z]);
-  for(let x=40;x>-40;x-=.5)edge.push([x,24]);
-  for(let z=24;z>-24;z-=.5)edge.push([-40,z]);
+  for(let x=-halfX;x<halfX;x+=.5)edge.push([x,-halfZ]);
+  for(let z=-halfZ;z<halfZ;z+=.5)edge.push([halfX,z]);
+  for(let x=halfX;x>-halfX;x-=.5)edge.push([x,halfZ]);
+  for(let z=halfZ;z>-halfZ;z-=.5)edge.push([-halfX,z]);
   const data=new B.VertexData(),positions=[],indices=[],colors=[],normals=[];
   const n=edge.length;
   for(const scale of [1,1.06,1.15,1.3,1.55,1.9,2.5,3.4,5]){
@@ -57,5 +74,5 @@ const Landscape=(()=>{
   data.applyToMesh(mesh);
   mesh.material=material;mesh.isPickable=false;mesh.freezeWorldMatrix();
  }
- return {elevation,road,tint,horizon};
+ return {elevation,road,tint,horizon,id,coords,halfX,halfZ};
 })();

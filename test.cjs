@@ -404,3 +404,35 @@ assert(loaded>1,"Loader should find the inner-edge material and load the truck a
 assert(Math.abs(total()-before)<1e-7);
 console.log("Saved corner hauler moved to a clear bay, loader recovered inner-edge spoil, and cargo was preserved.");
 `)(assert);
+
+// Wide haul yard preserves every old save key and adds independent extension cells.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function withinTravelBounds','const PRODUCTIVE_SCOOP')+`
+const s=state;
+const seen=new Set();
+for(let z=-32;z<=32;z+=.5)for(let x=-48;x<=48;x+=.5){
+ const k=Landscape.id(x,z);assert(!seen.has(k));seen.add(k);
+ assert.deepEqual(Landscape.coords(k),{x,z});
+ if(Math.abs(x)<=40&&Math.abs(z)<=24)assert.equal(k,Math.round(2*z+48)*161+Math.round(2*x+80));
+}
+const cell=s.surface[Landscape.id(10,0)];assert(cell);cell.base=-1;
+assert.equal(Terrain.sample(s,10,0),-1);
+Terrain.deposit(s,{x:42,z:25},3,2);
+assert(Math.abs(Object.values(s.surface).reduce((n,c)=>n+mass(c),0)-5)<1e-8);
+const restored=JSON.parse(JSON.stringify(s));assert.equal(Terrain.sample(restored,10,0),-1);
+assert.equal(Terrain.sample(restored,42,25),Terrain.sample(s,42,25));
+assert.equal(Terrain.sample(s,41,-25),0);
+assert(withinTravelBounds(42,-26)&&withinTravelBounds(42,26)&&withinTravelBounds(-36,-24));
+assert(!withinTravelBounds(-34,11)&&!withinTravelBounds(44,0));
+assert(Terrain.onRoad(42,-25)&&Terrain.onRoad(20,25));
+state.cash=50000;purchaseHauler(state);purchaseHauler(state);
+const t=s.truck,block=s.parkedHaulers[0].truck;
+Object.assign(t,{x:38,z:-10,yaw:0});Object.assign(block,{x:38,z:0});
+const path=routeBetween(t,{x:38,z:10},s.ex);assert(path&&path.length>1,"Passing path around parked truck");
+for(let i=0;i<800&&path.length;i++)followRoute(t,path,.05,4,2.5);
+assert(!path.length&&Math.abs(t.z-10)<.06);
+Object.assign(t,{x:32,z:25,yaw:Math.PI/2});
+for(let i=0;i<50;i++)assert(advance(t,.2,0));
+assert(Math.abs(t.x-42)<1e-8);
+console.log("Expanded yard: legacy save keys unchanged, new deposits conserved, perimeter passes and obstacle bypass verified.");
+`)(assert);

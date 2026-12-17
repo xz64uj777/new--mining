@@ -1,8 +1,7 @@
 // Half-metre samples. Each old 3 m block contained 5 tonnes per metre.
 const Terrain=(()=>{
- const {elevation,road,tint}=Landscape;
- const width=161, unit=5/36;
- const id=(x,z)=>Math.round(2*z+48)*width+Math.round(2*x+80);
+ const {elevation,road,tint,id,coords,halfX,halfZ}=Landscape;
+ const unit=5/36;
  function init(s){
   if(s.surface)return;
   s.surface={};
@@ -14,17 +13,20 @@ const Terrain=(()=>{
  function sample(s,x,z,hard=false){
   const a=Math.floor(x*2),b=Math.floor(z*2),k=id(a/2,b/2),u=x*2-a,v=z*2-b;
   const h=i=>(elevation[i]||0)+(hard?(s.surface[i]?.base??0):height(s.surface[i]));
-  return (1-v)*((1-u)*h(k)+u*h(k+1))+v*((1-u)*h(k+width)+u*h(k+width+1));
+  // Legacy interior is contiguous; extended samples use coordinate lookup across seams.
+  if(a>=-80&&a<80&&b>=-48&&b<48)return (1-v)*((1-u)*h(k)+u*h(k+1))+v*((1-u)*h(k+161)+u*h(k+162));
+  return (1-v)*((1-u)*h(k)+u*h(id((a+1)/2,b/2)))+v*((1-u)*h(id(a/2,(b+1)/2))+u*h(id((a+1)/2,(b+1)/2)));
  }
  function brush(p,r,visit){
   for(let i=Math.ceil(2*(p.x-r));i<=2*(p.x+r);i++)
    for(let j=Math.ceil(2*(p.z-r));j<=2*(p.z+r);j++){
     const d=Math.hypot(i/2-p.x,j/2-p.z);
-    if(d<r)visit(id(i/2,j/2),d/r);
+    const k=id(i/2,j/2);if(k>=0&&d<r)visit(k,d/r);
    }
  }
  function deposit(s,p,dirt,ore){
   const weights=[];let sum=0;
+  p={...p,x:Math.max(-halfX,Math.min(halfX,p.x)),z:Math.max(-halfZ,Math.min(halfZ,p.z))};
   brush(p,2.4,(k,d)=>{
    const w=(1-d)/(1+Math.max(0,height(s.surface[k]))**2);
    weights.push([k,w]);sum+=w;
@@ -58,7 +60,7 @@ const Terrain=(()=>{
  function cells(p,r,allowed){
   const out=[];
   brush(p,r,(k,d)=>{
-   const x=(k%width-80)/2,z=(Math.floor(k/width)-48)/2;
+   const {x,z}=coords(k);
    if(allowed(x,z))out.push({k,x,z,w:1-d});
   });
   return out;
@@ -121,7 +123,7 @@ const Terrain=(()=>{
   return total;
  }
  function render(B,scene,s){
-  const mesh=B.MeshBuilder.CreateGround("terrain",{width:80,height:48,subdivisionsX:160,subdivisionsY:96,updatable:true},scene);
+  const mesh=B.MeshBuilder.CreateGround("terrain",{width:halfX*2,height:halfZ*2,subdivisionsX:halfX*4,subdivisionsY:halfZ*4,updatable:true},scene);
   mesh.material=new B.StandardMaterial("strata",scene);
   mesh.material.specularColor=B.Color3.Black();
   Landscape.horizon(B,scene,mesh.material);
