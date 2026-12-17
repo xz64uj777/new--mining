@@ -291,3 +291,83 @@ for(const sign of [-1,1]){
 }
 console.log("Automatic fresh-face planner finds both new reserve zones after the original quarry is exhausted.");
 `)(assert);
+
+// Mixed fleet: three standard trucks plus a distinct 32-tonne rig; all truck capacities are local to the truck.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function withinTravelBounds','const PRODUCTIVE_SCOOP')+
+ section('function firmTruckPad',' function recoverHauler')+
+ section('function dockCandidates',' // Retain active-hauler')+
+ section('function loaderHaulerPhase',' function backgroundDrive')+
+ section('function backgroundDrive',' function driveAI')+
+ section('function loaderPose','function updateLoader')+`
+const s=state,document={getElementById:()=>({})},fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11},loading={x:-3,z:4};
+s.cash=150000;assert(purchaseMineTruck(s));assert.equal(buyHaulFleet(s),null);
+assert.equal(purchaseHauler(s),null);assert.equal(purchaseHauler(s),null);assert(purchaseHauler(s));
+assert.equal(purchaseMineTruck(s),null);assert(purchaseMineTruck(s));assert.equal(allHaulers(s).length,4);
+const v=s.parkedHaulers.find(v=>v.truck.miningTruck),id=v.id;
+assert.equal(haulerCapacity(s),24);assert.equal(haulerCapacity(s,v.truck),32);
+assert(haulerDriveSpeed(s,v.truck,{dirt:32,ore:0},true)<haulerDriveSpeed(s,v.truck,{dirt:0,ore:0},true));
+assert.equal(assignHauler(s,id),null);assert.equal(s.haulerId,id);assert.equal(haulerCapacity(s),32);
+Object.assign(s.truck,{x:-3,z:4,yaw:0,tip:0});
+const job=planDump(s,0,0);assert(job);Object.assign(s.ex,job);
+s.bucket={dirt:4,ore:2};s.load={dirt:22,ore:8};
+const inventory=mass(s.bucket)+mass(s.load);dumpArc(s,0,0,2.2,0,true);
+assert(Math.abs(mass(s.load)-32)<1e-8);assert(Math.abs(mass(s.load)+mass(s.bucket)-inventory)<1e-8);
+assert(!dispatchDecision(24,"plan",true,false,haulerCapacity(s)));assert(dispatchDecision(32,"plan",true,false,haulerCapacity(s)));
+const restored=JSON.parse(JSON.stringify(s));assert.equal(haulerCapacity(restored),32);assert.equal(allHaulers(restored).length,4);
+assert.equal(assignHauler(s,1),null);assert.equal(haulerCapacity(s),24);
+const heavy=s.parkedHaulers.find(v=>v.id===id);heavy.hired=true;s.auto=true;
+// Loader's tipping pose clears the actual raised rim of the mining model.
+Object.assign(heavy.truck,{x:33,z:15,yaw:Math.PI/2});const loaderStand=loaderTruckStand(heavy.truck);
+assert(aboveBed(loaderPose(loaderStand),heavy.truck,ground(heavy.truck.x,heavy.truck.z)));
+heavy.load={dirt:0,ore:24};assert(!dispatchParkedFull());heavy.load.ore=32;assert(dispatchParkedFull());
+const cash=s.cash,sold=s.sold;
+for(let i=0;i<4000;i++){routingDeadline=performance.now()+8;backgroundDrive(.05);if(!heavy.job)break;}
+assert(!heavy.job,"Mining truck must unload and return to parking");
+assert(Math.abs(s.sold-sold-32)<1e-6);assert(Math.abs(s.cash-cash-32*170)<1e-6);
+console.log("Mixed four-truck fleet: purchase, switch, heavier bed, 32-tonne dispatch, parking and save passed.");
+`)(assert);
+
+// Dozer autonomously works purchased extensions and preserves stockpile material.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function withinTravelBounds','const PRODUCTIVE_SCOOP')+
+ section('function firmTruckPad',' function recoveryPad')+
+ section('function dozerWork','function stockNear')+`
+state.cash=100000;buyNorthClaim(state);buyNorthClaim(state,true);
+buyDozer(state);state.dozer.auto=true;selected="watch";
+const inventory=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),0);
+const before=inventory();
+for(let i=0;i<24000;i++){routingDeadline=performance.now()+8;dozerAI(.05);}
+assert(state.dozer.completed.some(z=>z<=-14));assert(state.dozer.completed.some(z=>z>=14));
+assert(Math.abs(inventory()-before)<1e-7);
+const id=(x,z)=>Math.round(2*z+48)*161+Math.round(2*x+80);
+assert(stockCell(id(26,-16))&&stockCell(id(26,16)));assert(!stockCell(id(33,16)));
+console.log("Expanded dozer lanes completed",state.dozer.completed,"material conserved");
+`)(assert);
+
+// End-to-end simulation of a fully staffed, mixed-capacity career after expansion.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function operateBucket','function watchView')+
+ section('function withinTravelBounds','function requestRecovery')+
+ section('function dockCandidates','function requestCrewRecovery')+
+ section('function loaderHaulerPhase','function tick(dt)')+
+ section('function loaderPose','function updateLoader')+`
+const document={getElementById:()=>({})},fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11},loading={x:-3,z:4};
+let flowTime=0,flowActive=false;const hud=()=>{};
+state.cash=200000;
+for(const buy of [buyLoader,buyDozer,purchaseHauler,purchaseHauler,buyHaulFleet,purchaseMineTruck,buyExBucket,buyLoaderBucket,buyHeavyLoader,buyNorthClaim,s=>buyNorthClaim(s,true),buyReserve,s=>buyReserve(s,true)])assert.equal(buy(state),null);
+state.hired=state.auto=state.exHired=state.exAuto=true;
+state.loader.hired=state.loader.auto=state.dozer.hired=state.dozer.auto=true;
+for(const v of state.parkedHaulers)v.hired=true;
+selected="watch";
+const inventory=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(state.bucket)+mass(state.loader.cargo)+state.sold+allHaulers(state).reduce((n,v)=>n+mass(v.load),0));
+const before=inventory();
+for(let i=0;i<12000;i++){
+ routingDeadline=performance.now()+8;
+ driveAI(.05);excavatorAI(.05,false);scheduleLoaderHauler();unloadTruck(.05);dispatchParkedFull();backgroundDrive(.05);dozerAI(.05);loaderAI(.05);Terrain.intake(state,.05);crewWatchdog(.05);
+ if(i%1200===0)for(const v of allHaulers(state))assert(mass(v.load)<=haulerCapacity(state,v.truck)+1e-7);
+}
+assert(state.sold>60,"Expanded fleet must sustain production");
+assert(Math.abs(inventory()-before)<1e-6);
+console.log("Ten-minute combined fleet:",state.sold.toFixed(1),"tonnes delivered;",state.dozer.completed.length,"dozer strips;",allHaulers(state).length,"trucks. Material conserved.");
+`)(assert);
