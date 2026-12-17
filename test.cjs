@@ -231,16 +231,16 @@ assert.equal(s.tiles.length,old+12);assert(validClaim(JSON.parse(JSON.stringify(
 assert.deepEqual(s.surface[48*161+100],originalCell);
 assert(buyReserve(s));assert(buyReserve(s,true));
 const totalLoose=Object.values(s.surface).reduce((n,c)=>n+c.dirt+c.ore,0);assert(Math.abs(totalLoose-5)<1e-8);
-const positions=[];addReserveStands(positions);assert(positions.some(p=>p.x===30.5&&p.z===19));assert(positions.some(p=>p.x===30.5&&p.z===-19));
+const positions=[];addReserveStands(positions);assert(positions.some(p=>p.x===32&&p.z===28));assert(positions.some(p=>p.x===32&&p.z===-29));
 for(const sign of [-1,1]){
  const pad={x:27,z:22*sign},target={x:33,z:22*sign};
  assert(safeSegment(pad,target,s.truck,s.ex));
  assert(safeSegment(target,{x:33,z:0},s.truck,s.ex));
  // Exercise the full dig/dock pair, not just the new claim flags.
- const preview={...s,ex:{...s.ex,x:27,z:22*sign},bucket:{dirt:0,ore:0}};
+ const preview={...s,workClaim:sign<0?"neReserve":"seReserve",ex:{...s.ex,x:27,z:22*sign},bucket:{dirt:0,ore:0}};
  const job=planDig(preview,ground(preview.ex.x,preview.ex.z));assert(job&&job.tons>2);
  const dock=findDock(preview.ex,true);assert(dock);assert(planDump({...preview,truck:dock},ground(preview.ex.x,preview.ex.z),ground(dock.x,dock.z)));
- const before=mass(s.bucket);assert(Terrain.cut(s,{x:27,z:16.5*sign,y:-1},4)>0);assert(mass(s.bucket)>before);
+ const before=mass(s.bucket);assert(Terrain.cut(s,{x:27,z:28.5*sign,y:-1},4)>0);assert(mass(s.bucket)>before);
 }
 console.log("Both rich reserve claims purchased, restored, dug, docked and perimeter routes preserved.");
 `)(assert);
@@ -280,7 +280,7 @@ state.cash=50000;buyNorthClaim(state);buyNorthClaim(state,true);
 for(const c of Object.values(state.surface))if(c.iron!==undefined)c.base=-3;
 buyReserve(state);buyReserve(state,true);
 for(const sign of [-1,1]){
- Object.assign(state.ex,{x:33,z:22*sign,yaw:Math.PI});Object.assign(state.truck,{x:19,z:22*sign,yaw:Math.PI/2});state.auto=true;
+ assignClaim(state,sign<0?"neReserve":"seReserve");Object.assign(state.ex,{x:33,z:22*sign,yaw:Math.PI});Object.assign(state.truck,{x:19,z:22*sign,yaw:Math.PI/2});state.auto=true;
  startFreshFace(0);
  let result;
  for(let i=0;i<2400;i++){result=stepFreshFace();if(result.done)break;}
@@ -338,10 +338,10 @@ buyDozer(state);state.dozer.auto=true;selected="watch";
 const inventory=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),0);
 const before=inventory();
 for(let i=0;i<24000;i++){routingDeadline=performance.now()+8;dozerAI(.05);}
-assert(state.dozer.completed.some(z=>z<=-14));assert(state.dozer.completed.some(z=>z>=14));
+assert(state.dozer.completed.some(z=>z<=-26));assert(state.dozer.completed.some(z=>z>=26));
 assert(Math.abs(inventory()-before)<1e-7);
-const id=(x,z)=>Math.round(2*z+48)*161+Math.round(2*x+80);
-assert(stockCell(id(26,-16))&&stockCell(id(26,16)));assert(!stockCell(id(33,16)));
+const id=Landscape.id;
+assert(stockCell(id(26,-26))&&stockCell(id(26,26)));assert(!stockCell(id(26,16)));
 console.log("Expanded dozer lanes completed",state.dozer.completed,"material conserved");
 `)(assert);
 
@@ -425,7 +425,7 @@ assert.equal(Terrain.sample(restored,42,25),Terrain.sample(s,42,25));
 assert.equal(Terrain.sample(s,41,-25),0);
 assert(withinTravelBounds(42,-26)&&withinTravelBounds(42,26)&&withinTravelBounds(-36,-24));
 assert(!withinTravelBounds(-34,11)&&!withinTravelBounds(57,0)&&withinTravelBounds(55,30));
-assert(Terrain.onRoad(42,-25)&&Terrain.onRoad(20,25)&&Terrain.onRoad(54,0)&&Terrain.onRoad(53,32));
+assert(Terrain.onRoad(42,-25)&&Terrain.onRoad(20,21)&&Terrain.onRoad(54,0)&&Terrain.onRoad(53,32));
 state.cash=50000;purchaseHauler(state);purchaseHauler(state);
 const t=s.truck,block=s.parkedHaulers[0].truck;
 Object.assign(t,{x:38,z:-10,yaw:0});Object.assign(block,{x:38,z:0});
@@ -656,6 +656,7 @@ assert(stock>10,"Ramp cuts should leave a recoverable spoil stockpile");
 Object.assign(state.loader,{x:-7,z:29,yaw:Math.PI,lift:-.48,curl:.1});
 for(let i=0;i<2500;i++){routingDeadline=performance.now()+8;loaderAI(.05);if(mass(state.loader.cargo)>.25)break;}
 assert(mass(state.loader.cargo)>.25,"Hired loader should take ramp spoil from upper yard");
+assert.equal(stockAreas().length,1,"Ramp stock must not mutate the shared claim stockpile ranges");
 console.log("Hired loader recovered ramp spoil from upper yard.");
 `)(assert);
 
@@ -733,4 +734,45 @@ for(let i=0;i<30;i++){materialFx.emit("truck",{dirt:30,ore:30,gravel:30},{x:1,y:
 assert.equal(meshes.length,132);for(let i=0;i<100;i++)materialFx.update(.05);
 assert(meshes.every(m=>!m.isVisible));
 console.log("Fixed 132-instance mixed-material pool and gravity-based particle expiry passed.");
+`)(assert);
+
+// Distinct claim surveys, saved legacy locations, and strict excavation assignment.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+const s=state;s.cash=100000;
+assert.equal(buyNorthClaim(s),null);assert.equal(buyNorthClaim(s,true),null);
+const north=claimBounds(s,"northClaim"),south=claimBounds(s,"southClaim");
+assert(north.z1<=-24&&south.z0>=24);assert(!s.surface[Landscape.id(10,18)]?.iron);
+assert.equal(activeClaim(s),"original");assert(!assignClaim(s,"goldClaim"));
+assert(Terrain.cut(s,{x:10,z:26,y:-1},4,(x,z)=>claimContains(s,activeClaim(s),x,z))===0);
+assert(assignClaim(s,"southClaim"));
+assert(Terrain.cut(s,{x:10,z:26,y:-1},4,(x,z)=>claimContains(s,activeClaim(s),x,z))>0);
+const restored=JSON.parse(JSON.stringify(s));assert.equal(activeClaim(restored),"southClaim");assert.deepEqual(claimBounds(restored,"northClaim"),north);
+const legacy=createModel();Terrain.init(legacy);legacy.northClaim=true;
+installClaimTiles(legacy,claimTiles(legacy,"northClaim"));assert(validClaim(legacy,56));const k=Landscape.id(10,-15);legacy.surface[k].base=-1.25;
+const old=JSON.parse(JSON.stringify(legacy));assert.equal(claimBounds(old,"northClaim").z0,-18);assert.equal(old.surface[k].base,-1.25);assert(assignClaim(old,"northClaim"));
+old.cash=100000;assert.equal(buyReserve(old),null);assert.equal(claimBounds(old,"neReserve").z0,-21);assert.equal(old.surface[k].base,-1.25);
+console.log("Distinct north/south sites, isolated work assignment and legacy claim terrain preserved.");
+`)(assert);
+
+// Remote work claims have reachable excavation stands, safe loading docks and a path to the shared plant.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function withinTravelBounds','function firmTruckPad')+
+ section('function firmTruckPad',' function recoveryPad')+
+ section('function dockCandidates',' // Retain active-hauler')+`
+const loading={x:-3,z:4},approachPad={x:-17,z:11};
+state.cash=100000;buyNorthClaim(state);buyNorthClaim(state,true);state.auto=true;
+for(const key of ["northClaim","southClaim"]){
+ assignClaim(state,key);state.ex.x=1;state.ex.z=0;state.truck.x=-3;state.truck.z=4;
+ const b=claimBounds(state,key);
+ startFreshFace(0);let result;
+ for(let i=0;i<4000;i++){result=stepFreshFace();if(result.done)break;}
+ assert(result?.route,"No connected work face for "+key);
+ const stand=result.route.at(-1),next={...state.ex,...stand};
+ assert(stand.z>=b.z0-7&&stand.z<=b.z1+7);
+ const dock=findDock(next);assert(dock,"No loading bay for "+key);
+ assert(routeBetween(dock,approachPad,next),"No haul path to shared processing plant");
+ const preview={...state,ex:next,truck:dock,bucket:{dirt:0,ore:0}};
+ assert(planDig(preview,ground(stand.x,stand.z)).tons>=2);
+}
+console.log("Both physically separate claims have connected work faces, loading docks and haul routes.");
 `)(assert);

@@ -47,10 +47,11 @@ const Terrain=(()=>{
   revision++;
  }
  let revision=0;
- function cut(s,p,limit){
+ function cut(s,p,limit,allowed){
   let taken=0;
   brush(p,1.25,(k,d)=>{
    let c=s.surface[k];if(!c)return;
+   if(allowed){const q=coords(k);if(!allowed(q.x,q.z))return;}
    if(s.exAuto&&!s.manualCut&&s.pitRamp&&(rampFootprint(coords(k).x,coords(k).z)||((s.pitRamp.exit||s.pitRamp.exitSteps>0)&&exitFootprint(coords(k).x,coords(k).z))))return;
    if(s.preview&&!Object.hasOwn(s.surface,k))c=s.surface[k]={...c};
    const loose=mass(c);

@@ -27,7 +27,7 @@ const Landscape=(()=>{
   const rolling=.55*mound(11,-14,7,5)+.42*mound(18,14,6,4)+.32*mound(-20,-16,7,3);
   const h=rolling+foothills+outside*ridge*(1+.07*Math.sin(.6*x+.4*z)+.05*Math.cos(.91*z));
   const haul=(x>=-30&&x<=7&&Math.abs(z-11)<=2.25)||(x>=5&&x<=22&&Math.abs(z)<=2)||
-   (x>=-39&&x<=57&&Math.abs(z)>=21&&Math.abs(z)<=34)||
+   (x>=-39&&x<=57&&Math.abs(z)>=20&&Math.abs(z)<=23)||(x>=-39&&x<=57&&Math.abs(z)>=30&&Math.abs(z)<=34&&(x<3||x>30))||(x>=-39&&x<3&&Math.abs(z)>=21&&Math.abs(z)<=34)||
    (x>=40&&x<=57&&Math.abs(z)<=34)||(x>=34&&x<40&&Math.abs(z)<=27);
   // Broad compacted dirt shoulders and staging aprons beside, not inside, claims.
   const yard=smooth(Math.min((x+43)/3,(59-x)/3,(36-Math.abs(z))/3));
