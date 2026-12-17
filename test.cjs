@@ -266,6 +266,7 @@ v.load={dirt:0,ore:4};v.job={phase:"tip"};
 paid=s.cash;
 for(let i=0;i<60;i++)backgroundDrive(.05);
 assert(mass(v.load)<1e-7);assert(Math.abs(s.cash-paid-1040)<1e-6);
+assert.deepEqual(haulStats(s,1),{tons:3,cash:544});assert(Math.abs(haulStats(s,v.id).tons-4)<1e-6);assert(Math.abs(haulStats(s,v.id).cash-1040)<1e-6);
 const restored=JSON.parse(JSON.stringify(s));assert(restored.washPlant&&restored.conveyorUpgrade);
 console.log("Conveyor intake, ore sale prices, active/background payouts and facility save restoration passed.");
 `)(assert);
@@ -775,4 +776,64 @@ for(const key of ["northClaim","southClaim"]){
  assert(planDig(preview,ground(stand.x,stand.z)).tons>=2);
 }
 console.log("Both physically separate claims have connected work faces, loading docks and haul routes.");
+`)(assert);
+
+// Crew survey reads actual saved ground rather than inventing delivery history.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+const s=state;s.cash=100000;
+const before=claimSurvey(s,"original");
+assert(Math.abs(before.available-840)<1e-6);assert.equal(before.removed,0);
+assert.equal(buyNorthClaim(s),null);
+const north=claimSurvey(s,"northClaim");assert(Math.abs(north.available-210)<1e-6);
+const native=Landscape.id(10,-26);
+s.surface[native].base=-1.5;s.surface[native].dirt=1; // loose stock does not undo native extraction
+const after=claimSurvey(s,"northClaim");
+assert(Math.abs(after.removed-1.5*5/36)<1e-7);
+assert(Math.abs(after.removed+after.available-north.available)<1e-6);
+assert.deepEqual(claimSurvey(s,"original"),before);
+assert.deepEqual(claimSurvey(JSON.parse(JSON.stringify(s)),"northClaim"),after);
+assert.deepEqual(haulStats(s,1),{tons:0,cash:0});
+const oldCash=s.cash;Object.assign(s.truck,{x:-21,z:11,yaw:Math.PI/2,tip:1});s.load={dirt:4,ore:2,gravel:1};
+while(mass(s.load)>1e-8)discharge(s,.05,true);
+assert(Math.abs(haulStats(s,1).tons-7)<1e-7);
+assert(Math.abs(haulStats(s,1).cash-(s.cash-oldCash))<1e-7);
+assert(Math.abs(s.goldFeed-1)<1e-8);
+s.truck.tip=0;assert.equal(purchaseHauler(s),null);assert.equal(assignHauler(s,2),null);
+s.load={dirt:1,ore:0};s.truck.tip=1;
+Object.assign(s.truck,{x:0,z:16,yaw:0});discharge(s,.1,false);
+assert.deepEqual(haulStats(s,2),{tons:0,cash:0});
+recordHaulDelivery(s,2,2,100);
+assert.deepEqual(haulStats(JSON.parse(JSON.stringify(s)),2),{tons:2,cash:100});
+assert(Math.abs(haulStats(s,1).tons-7)<1e-7);
+console.log("Claim survey reads saved native depth; truck ledger tracks actual direct hopper deliveries by stable vehicle ID.");
+`)(assert);
+
+// Crew management hooks: shared assignment path, live roster, and cargo-preserving claim changes.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ `
+const nodes=new Map();
+function node(){return {children:[],style:{},attrs:{},open:false,disabled:false,textContent:"",
+ append(...v){this.children.push(...v)},replaceChildren(...v){this.children=v},setAttribute(k,v){this.attrs[k]=v},
+ showModal(){this.open=true},close(){this.open=false},click(){this.onclick?.()}}}
+const document={createElement:node,getElementById(id){if(!nodes.has(id))nodes.set(id,node());return nodes.get(id)}};
+let exFaceSearch=null,exWeakScoops=0,exFreshRetry=0,stored;
+const localStorage={setItem:(k,v)=>{stored=JSON.parse(v)}},keys=new Set(),held=new Map();
+const resetTouch=()=>{},choose=s=>{selected=s},dealerStatus=()=>{},hud=()=>refreshCrews();
+`+section('function changeWorkClaim(', ' $("goldFocus").onclick')+`
+state.cash=100000;assert.equal(buyNorthClaim(state),null);assert.equal(buyNorthClaim(state,true),null);
+assert.equal(buyLoader(state),null);assert.equal(buyDozer(state),null);assert.equal(purchaseHauler(state),null);
+state.hired=state.auto=state.exHired=state.exAuto=state.loader.hired=state.loader.auto=true;
+const v=state.parkedHaulers[0];v.hired=true;v.job={phase:"toSale"};state.load={dirt:2,ore:0};
+recordHaulDelivery(state,v.id,10,240);
+$("crews").click();assert($("crewPanel").open);assert.equal($("crewHired").textContent,"4");
+assert.equal($("crewClaims").children.length,3);assert.equal($("crewMachines").children.length,3);assert.equal($("crewHaulers").children.length,2);
+const cards=$("crewClaims").children,original=cards[0],north=cards[1],btn=north.children[0].children[1];
+assert(original.children[0].children[1].disabled);assert(!btn.disabled);btn.click();
+assert.equal(activeClaim(state),"northClaim");assert.equal(stored.workClaim,"northClaim");assert.equal(mass(state.load),2);assert(sendRequested);
+const current=$("crewClaims").children[1];assert(current.children[0].children[1].disabled);
+state.surface[Landscape.id(10,-26)].base=-3;refreshCrews(true);
+assert.equal($("crewClaims").children[1],current);assert(current.children[2].textContent.includes("0.4 t removed"));
+assert($("crewHaulers").children[1].children[1].textContent.includes("10 t delivered"));
+$("crewWatch").click();assert(!$("crewPanel").open);assert.equal(selected,"watch");
+console.log("Crew panel: owned claim assignment, persistent selection, live survey, hired roster, delivery stats, and preserved cargo passed.");
 `)(assert);
