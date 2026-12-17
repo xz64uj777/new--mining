@@ -2,14 +2,23 @@
 const Terrain=(()=>{
  const {elevation,road,tint,id,coords,halfX,halfZ}=Landscape;
  const unit=5/36;
+ const materials=["dirt","ore","gravel"];
+ const mass=c=>(c?.dirt||0)+(c?.ore||0)+(c?.gravel||0);
+ function add(target,source,f=1){for(const k of materials)if(source[k])target[k]=(target[k]||0)+source[k]*f;return target}
+ function take(c,n){const total=mass(c),part={dirt:0,ore:0};if(total<=0||n<=0)return part;
+  const f=Math.min(1,n/total);for(const k of materials)if(c[k]){part[k]=c[k]*f;c[k]=Math.max(0,c[k]-part[k]);}return part;
+ }
+ function nativeCargo(c,n){const dirt=(c.iron||c.goldBearing)?Math.min(n,Math.max(0,c.base+.4)*unit):n;
+  return {dirt,ore:c.goldBearing?0:n-dirt,gravel:c.goldBearing?n-dirt:0};
+ }
  function init(s){
   if(s.surface)return;
   s.surface={};
   for(const t of s.tiles)
    for(let i=-3;i<3;i++)for(let j=-3;j<3;j++)
-    s.surface[id(t.x+i/2,t.z+j/2)]={base:t.h,iron:t.ore,dirt:0,ore:0};
+    s.surface[id(t.x+i/2,t.z+j/2)]={base:t.h,iron:t.ore,dirt:0,ore:0,...(t.gold?{goldBearing:true}:{})};
  }
- const height=c=>c?c.base+(c.dirt+c.ore)/unit:0;
+ const height=c=>c?c.base+mass(c)/unit:0;
  function sample(s,x,z,hard=false){
   const a=Math.floor(x*2),b=Math.floor(z*2),k=id(a/2,b/2),u=x*2-a,v=z*2-b;
   const h=i=>(elevation[i]||0)+(hard?(s.surface[i]?.base??0):height(s.surface[i]));
@@ -24,7 +33,7 @@ const Terrain=(()=>{
     const k=id(i/2,j/2);if(k>=0&&d<r)visit(k,d/r);
    }
  }
- function deposit(s,p,dirt,ore){
+ function deposit(s,p,dirt,ore,gravel=0){
   const weights=[];let sum=0;
   p={...p,x:Math.max(-halfX,Math.min(halfX,p.x)),z:Math.max(-halfZ,Math.min(halfZ,p.z))};
   brush(p,2.4,(k,d)=>{
@@ -33,7 +42,7 @@ const Terrain=(()=>{
   });
   for(const [k,w] of weights){
    const c=s.surface[k]??={base:0,dirt:0,ore:0};
-   c.dirt+=dirt*w/sum;c.ore+=ore*w/sum;
+   add(c,{dirt,ore,gravel},w/sum);
   }
   revision++;
  }
@@ -43,13 +52,12 @@ const Terrain=(()=>{
   brush(p,1.25,(k,d)=>{
    let c=s.surface[k];if(!c)return;
    if(s.preview&&!Object.hasOwn(s.surface,k))c=s.surface[k]={...c};
-   const loose=c.dirt+c.ore;
+   const loose=mass(c);
    const n=Math.min(limit-taken,(elevation[k]+height(c)-p.y+.12-d*d*.75)*unit,loose+(c.iron===undefined?0:(c.base+3)*unit));
    if(n<=1e-10)return;
    const recycled=Math.min(loose,n),native=n-recycled;
-   const dirt=(loose?recycled*c.dirt/loose:0)+(c.iron?Math.min(native,Math.max(0,c.base+.4)*unit):native);
-   if(loose){const f=1-recycled/loose;c.dirt*=f;c.ore*=f}
-   c.base-=native/unit;s.bucket.dirt+=dirt;s.bucket.ore+=n-dirt;
+   const part=take(c,recycled);
+   add(part,nativeCargo(c,native));c.base-=native/unit;add(s.bucket,part);
    taken+=n;s.dug+=n;
   });
   if(taken&&!s.preview)revision++;
@@ -73,11 +81,10 @@ const Terrain=(()=>{
   const weight=targets.reduce((a,c)=>a+c.w,0);
   let total=0;
   for(const {k,w} of targets){
-   const c=s.surface[k],loose=c.dirt+c.ore;
+   const c=s.surface[k],loose=mass(c);
    const n=Math.max(0,Math.min((c.base+3)*unit,depth*unit-loose,2.8*travel*w/weight));
    if(n<=1e-9)continue;
-   const dirt=c.iron?Math.min(n,Math.max(0,c.base+.4)*unit):n;
-   c.base-=n/unit;c.dirt+=dirt;c.ore+=n-dirt;total+=n;
+   add(c,nativeCargo(c,n));c.base-=n/unit;total+=n;
   }
   if(total>0)revision++;
   return total;
@@ -95,20 +102,18 @@ const Terrain=(()=>{
    return !sourceKeys.has(q.k)&&(dx*forwardX+dz*forwardZ)/forwardLength>1.1&&Math.abs(dx*forwardZ-dz*forwardX)/forwardLength<=1.25;
   });
   const weight=targets.reduce((a,c)=>a+c.w,0);
-  const capacity=q=>spread?Math.max(0,(q.x>=24?1.2:.55)*unit-((s.surface[q.k]?.dirt||0)+(s.surface[q.k]?.ore||0))):Infinity;
+  const capacity=q=>spread?Math.max(0,(q.x>=24?1.2:.55)*unit-mass(s.surface[q.k])):Infinity;
   const slots=destinations.map(q=>({...q,room:capacity(q)})).filter(q=>q.room>1e-9);
   const outWeight=slots.reduce((a,c)=>a+c.w,0);
   if(!weight||!outWeight)return 0;
-  let dirt=0,ore=0,room=slots.reduce((a,q)=>a+q.room,0);
+  const cargo={dirt:0,ore:0};let room=slots.reduce((a,q)=>a+q.room,0);
   for(const {k,w} of targets){
-   const c=s.surface[k],loose=c.dirt+c.ore;
+   const c=s.surface[k],loose=mass(c);
    const n=Math.min((elevation[k]+height(c)-level)*unit,loose,3.2*travel*w/weight,room);
    if(n<=1e-9)continue;
-   const fraction=n/loose;
-   dirt+=c.dirt*fraction;ore+=c.ore*fraction;
-   c.dirt*=1-fraction;c.ore*=1-fraction;room-=n;
+   add(cargo,take(c,n));room-=n;
   }
-  const total=dirt+ore;
+  const total=mass(cargo);
   if(total<=1e-9)return 0;
   let remaining=total;
   // Fill broad, shallow receiving cells first; never discard material.
@@ -117,7 +122,7 @@ const Terrain=(()=>{
    const n=spread?Math.min(q.room,remaining):total*q.w/outWeight;
    if(n<=0)continue;
    const c=s.surface[q.k]??={base:0,dirt:0,ore:0};
-   c.dirt+=dirt*n/total;c.ore+=ore*n/total;remaining-=n;
+   add(c,cargo,n/total);remaining-=n;
   }
   revision++;
   return total;
@@ -137,8 +142,8 @@ const Terrain=(()=>{
    for(let i=0;i<pos.length;i+=3){
     const k=id(pos[i],pos[i+2]),c=s.surface[k];
     pos[i+1]=elevation[k]+height(c);
-    const loose=c&&c.dirt+c.ore>0;
-    colors.set(!c||(!loose&&c.base===0)?tint[k]:(loose?c.ore>c.dirt:c.iron&&c.base<=-.4)?[.74,.29,.13,1]:loose?[.75,.56,.34,1]:c.base<=-.4?[.44,.43,.4,1]:[.63,.44,.26,1],i/3*4);
+    const loose=c&&mass(c)>0;
+    colors.set(!c||(!loose&&c.base===0)?tint[k]:(loose?(c.gravel||0)>Math.max(c.dirt,c.ore):c.goldBearing&&c.base<=-.4)?[.82,.64,.28,1]:(loose?c.ore>c.dirt:c.iron&&c.base<=-.4)?[.74,.29,.13,1]:loose?[.75,.56,.34,1]:c.base<=-.4?[.44,.43,.4,1]:[.63,.44,.26,1],i/3*4);
    }
    B.VertexData.ComputeNormals(pos,indices,norm);
    mesh.updateVerticesData("position",pos,true);
@@ -146,26 +151,32 @@ const Terrain=(()=>{
    mesh.updateVerticesData("color",colors);
   };
  }
- function materialValue(s,dirt,ore){return dirt*24+ore*(s.washPlant===true?260:s.oreSorter===true?204:170);}
+ const goldGrade=6,goldPrice=125;
+ const goldRecovery=s=>s.goldSluice===true?.9:.65;
+ function materialValue(s,dirt,ore,gravel=0){return dirt*24+ore*(s.washPlant===true?260:s.oreSorter===true?204:170)+gravel*goldGrade*goldPrice*goldRecovery(s);}
+ function receive(s,dirt,ore,gravel=0){s.sold+=dirt+ore+gravel;s.cash+=materialValue(s,dirt,ore);if(gravel)s.goldFeed=(s.goldFeed||0)+gravel;}
+ function processGold(s,dt){
+  if(!s.goldPlant||!(dt>0)||!(s.goldFeed>0))return 0;
+  const n=Math.min(s.goldFeed,dt*(s.goldSluice?3:1.5)),grams=n*goldGrade,got=grams*goldRecovery(s);
+  s.goldFeed-=n;s.goldProcessed=(s.goldProcessed||0)+n;s.goldRecovered=(s.goldRecovered||0)+got;
+  s.goldTailings=(s.goldTailings||0)+grams-got;s.cash+=got*goldPrice;return n;
+ }
  function intake(s,dt){
   if(!(dt>0))return 0;
   // Full speed at the grizzly; slow feed from the receiving apron.
   const throat=[],apron=[];
   for(let i=-49;i<=-33;i++)for(let j=17;j<=27;j++){
-   const c=s.surface[id(i/2,j/2)];if(!c||c.dirt+c.ore<=0)continue;
+   const c=s.surface[id(i/2,j/2)];if(!c||mass(c)<=0)continue;
    const x=i/2,z=j/2;
    if(Math.abs(x+23.25)<=1.65&&Math.abs(z-11)<=2.15)throat.push(c);
    else if(x>=-21.5&&x<=-16.5&&Math.abs(z-11)<=2.5)apron.push(c);
   }
   function feed(cells,rate){
-   const total=cells.reduce((sum,c)=>sum+c.dirt+c.ore,0);
+   const total=cells.reduce((sum,c)=>sum+mass(c),0);
    if(total<=0)return 0;
-   const amount=Math.min(total,dt*rate),f=amount/total;let dirt=0,ore=0;
-   for(const c of cells){
-    const d=c.dirt*f,o=c.ore*f;dirt+=d;ore+=o;
-    c.dirt=amount===total?0:Math.max(0,c.dirt-d);c.ore=amount===total?0:Math.max(0,c.ore-o);
-   }
-   s.sold+=dirt+ore;s.cash+=materialValue(s,dirt,ore);return dirt+ore;
+   const amount=Math.min(total,dt*rate),f=amount/total,cargo={dirt:0,ore:0};
+   for(const c of cells)add(cargo,take(c,mass(c)*f));
+   receive(s,cargo.dirt,cargo.ore,cargo.gravel);return mass(cargo);
   }
   const n=feed(throat,s.conveyorUpgrade===true?10.5:7)+feed(apron,s.conveyorUpgrade===true?3.6:1.2);
   if(n>0)revision++;
@@ -176,17 +187,16 @@ const Terrain=(()=>{
   const cargo={dirt:0,ore:0};
   if(!(limit>0))return cargo;
   const targets=[];
-  brush(p,r,(k,d)=>{const c=s.surface[k];if(c&&c.dirt+c.ore>0&&allowed(k))targets.push({c,d})});
+  brush(p,r,(k,d)=>{const c=s.surface[k];if(c&&mass(c)>0&&allowed(k))targets.push({c,d})});
   targets.sort((a,b)=>a.d-b.d);
   for(const {c} of targets){
-   const room=limit-cargo.dirt-cargo.ore;if(room<=1e-10)break;
-   const loose=c.dirt+c.ore,n=Math.min(loose,room);
+   const room=limit-mass(cargo);if(room<=1e-10)break;
+   const loose=mass(c),n=Math.min(loose,room);
    if(n<=1e-10)continue;
-   const dirt=n*c.dirt/loose;cargo.dirt+=dirt;cargo.ore+=n-dirt;
-   c.dirt=Math.max(0,c.dirt-dirt);c.ore=Math.max(0,c.ore-(n-dirt));
+   add(cargo,take(c,n));
   }
-  if(cargo.dirt+cargo.ore>0)revision++;
+  if(mass(cargo)>0)revision++;
   return cargo;
  }
- return {onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,scoopLoose,materialValue};
+ return {onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
 })();

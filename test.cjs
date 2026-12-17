@@ -436,3 +436,56 @@ for(let i=0;i<50;i++)assert(advance(t,.2,0));
 assert(Math.abs(t.x-42)<1e-8);
 console.log("Expanded yard: legacy save keys unchanged, new deposits conserved, perimeter passes and obstacle bypass verified.");
 `)(assert);
+
+// Gold is a conserved third material; only recovered grams earn gold revenue.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+const s=state,near=(a,b)=>assert(Math.abs(a-b)<1e-7,[a,b].join(" != "));
+s.cash=100000;assert(buyGoldClaim(s));assert(buyGoldSluice(s));
+assert.equal(buyGoldPlant(s),null);assert.equal(buyGoldClaim(s),null);assert.equal(s.cash,64000);
+assert.equal(s.tiles.length,68);assert(validClaim(JSON.parse(JSON.stringify(s)),56));assert(buyGoldClaim(s));
+const p={x:34.5,z:1.5};
+const total=()=>Object.values(s.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(s.bucket)+mass(s.load)+s.sold);
+const before=total();
+Terrain.cut(s,{...p,y:-.2},4);assert(s.bucket.dirt>0&&!s.bucket.gravel);
+Terrain.cut(s,{...p,y:-1.5},4);assert(s.bucket.gravel>0);
+near(total(),before);
+const dug=Terrain.take(s.bucket,mass(s.bucket));Terrain.deposit(s,{x:34.5,z:4.5},dug.dirt,dug.ore,dug.gravel);
+near(total(),before);
+assert(Terrain.rip(s,{x:37.5,z:1.5},1.3,1)>0);
+assert(Terrain.grade(s,{x:37.5,z:1.5},{x:37.5,z:3.5},-.5,1)>0);
+const loose=Terrain.scoopLoose(s,{x:37.5,z:3.5},2.5,8);assert(loose.gravel>0);Terrain.add(s.load,loose);near(total(),before);
+const g=s.load.gravel,cash=s.cash,dirt=s.load.dirt;
+Object.assign(s.truck,{x:-21,z:11,yaw:Math.PI/2,tip:1.02});assert(discharge(s,10,true)>0);
+near(s.goldFeed,g);near(s.cash,cash+dirt*24);near(total(),before);
+near(Terrain.processGold(s,.2),Math.min(g,.3));Terrain.processGold(s,100);
+near(s.goldRecovered,g*6*.65);near(s.goldTailings,g*6*.35);near(s.cash,cash+dirt*24+g*6*.65*125);
+assert.equal(buyGoldSluice(s),null);
+Terrain.deposit(s,{x:-23.25,z:11},0,0,4);
+for(let i=0;i<100;i++){Terrain.intake(s,.1);Terrain.processGold(s,.1);}
+assert(s.goldProcessed>g+2);near(s.goldRecovered+s.goldTailings,6*s.goldProcessed);assert(validClaim(JSON.parse(JSON.stringify(s)),56));
+console.log("Gold purchase, geology, cargo, ripping, grading, intake, recovery balance, upgrade and save passed.");
+`)(assert);
+
+// A hired crew can relocate from an active iron quarry and produce saleable gold.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function operateBucket','function watchView')+
+ section('function withinTravelBounds','function requestRecovery')+
+ section('function dockCandidates','function requestCrewRecovery')+
+ section('function loaderHaulerPhase','function tick(dt)')+
+ section('function loaderPose','function updateLoader')+`
+const document={getElementById:()=>({})},fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11},loading={x:-3,z:4};
+let flowTime=0,flowActive=false;const hud=()=>{};
+state.cash=100000;buyGoldPlant(state);buyGoldClaim(state);purchaseHauler(state);state.parkedHaulers[0].hired=true;
+state.hired=state.auto=state.exHired=state.exAuto=true;selected="watch";
+const inventory=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(state.bucket)+state.sold+allHaulers(state).reduce((n,v)=>n+mass(v.load),0));
+const before=inventory();
+for(let i=0;i<12000;i++){
+ routingDeadline=performance.now()+8;
+ driveAI(.05);excavatorAI(.05,false);scheduleLoaderHauler();unloadTruck(.05);dispatchParkedFull();backgroundDrive(.05);Terrain.intake(state,.05);Terrain.processGold(state,.05);crewWatchdog(.05);
+ if(i%2400===0)console.log("Gold fleet",i/20,state.ex.x.toFixed(1),state.ex.z.toFixed(1),exPhase,state.sold.toFixed(1),state.goldRecovered||0);
+ if((state.goldRecovered||0)>25)break;
+}
+assert(state.goldRecovered>25,"Automatic fleet should deliver and recover gold");
+assert(Math.abs(inventory()-before)<1e-6);assert(Math.abs(state.goldRecovered+state.goldTailings-state.goldProcessed*6)<1e-6);
+console.log("Automatic gold mining delivered",state.sold.toFixed(1),"tonnes and recovered",state.goldRecovered.toFixed(1),"grams.");
+`)(assert);
