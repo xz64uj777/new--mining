@@ -371,3 +371,36 @@ assert(state.sold>60,"Expanded fleet must sustain production");
 assert(Math.abs(inventory()-before)<1e-6);
 console.log("Ten-minute combined fleet:",state.sold.toFixed(1),"tonnes delivered;",state.dozer.completed.length,"dozer strips;",allHaulers(state).length,"trucks. Material conserved.");
 `)(assert);
+
+// A resumed career can have spoil just inside the claim and its truck already assigned to the corner.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function withinTravelBounds','function requestRecovery')+
+ section('function loaderHaulerPhase','function tick(dt)')+
+ section('function loaderPose','function updateLoader')+`
+const document={getElementById:()=>({})},fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11};
+state.cash=40000;buyLoader(state);purchaseHauler(state);buyDozer(state);
+state.loader.auto=state.loader.hired=true;selected="watch";
+Object.assign(state.loader,{x:29,z:0,yaw:-Math.PI/2});
+const truck=state.parkedHaulers[0];truck.hired=true;
+Object.assign(truck.truck,{x:33,z:15,yaw:Math.PI/2});
+truck.job={phase:"loaderWait",loaderService:true,bay:{x:33,z:15},bayIndex:0};
+// A parked machine blocks the original loading stance.
+Object.assign(state.dozer,{x:28.75,z:15});
+for(const z of [-1,-.5,0,.5,1])for(const x of [22,22.5,23]){
+ const k=Math.round(2*z+48)*161+Math.round(2*x+80);
+ const c=state.surface[k]??={base:0,dirt:0,ore:0};c.dirt+=.12;
+}
+const total=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(state.loader.cargo)+mass(truck.load)+state.sold);
+const before=total();
+let loaded=0;
+for(let i=0;i<4000;i++){
+ routingDeadline=performance.now()+8;
+ const loaderFirst=!loaderJob&&loaderRetry<=.05;if(loaderFirst)loaderAI(.05);
+ scheduleLoaderHauler();backgroundDrive(.05);if(!loaderFirst)loaderAI(.05);
+ loaded=Math.max(loaded,mass(truck.load));
+ if(loaded>1)break;
+}
+assert(loaded>1,"Loader should find the inner-edge material and load the truck at a clear bay");
+assert(Math.abs(total()-before)<1e-7);
+console.log("Saved corner hauler moved to a clear bay, loader recovered inner-edge spoil, and cargo was preserved.");
+`)(assert);
