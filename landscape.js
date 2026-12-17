@@ -8,7 +8,8 @@ const Landscape=(()=>{
   const outside=smooth(Math.max((Math.abs(x)-40)/10,(Math.abs(z)-24)/10));
   const peak=(cx,cz,r)=>Math.max(0,1-Math.hypot(x-cx,z-cz)/r);
   const ridge=Math.max(17*peak(55,-34,24),12*peak(24,-47,19));
-  const h=outside*ridge*(1+.07*Math.sin(.6*x+.4*z)+.05*Math.cos(.91*z));
+  const foothills=outside*(1.3+.7*Math.sin(.12*x+.17*z)+.45*Math.cos(.24*x-.08*z));
+  const h=foothills+outside*ridge*(1+.07*Math.sin(.6*x+.4*z)+.05*Math.cos(.91*z));
   const haul=(x>=-30&&x<=7&&Math.abs(z-11)<=2.25)||(x>=5&&x<=22&&Math.abs(z)<=2);
   const grain=.022*Math.sin(x*13.57+z*9.31)*Math.cos(z*3.14-x*1.71);
   const color=h>12?[.86,.89,.9]:h>4?[.39,.39,.38]:haul?[.71,.64,.52]:

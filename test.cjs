@@ -116,3 +116,21 @@ for(let i=0;i<1500;i++){scheduleLoaderHauler();backgroundDrive(.05)}
 assert(!v.job&&v.truck.x<0&&Math.abs(state.sold-4)<1e-7);
 console.log("Both idle corners cleared and loader dispatch resumed.");
 `)(assert);
+
+// A graded claim can support docking and repositioning below the original datum.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function withinTravelBounds','const PRODUCTIVE_SCOOP')+
+ section('function firmTruckPad',' function recoveryPad')+
+ section('function dozerWork','// Loader retrieves')+`
+const pad={x:13,z:0,yaw:0};
+for(const c of Object.values(state.surface))c.base=-.65;
+assert(firmTruckPad(pad));
+const stands=[];addPreparedStands(stands);assert(stands.some(p=>p.x===13&&p.z===0));
+assert(routeBetween({x:7,z:0},pad,state.ex));
+Terrain.deposit(state,pad,8,0);assert(!firmTruckPad(pad));
+state=createModel();Terrain.init(state);state.parkedHaulers=[];
+buyDozer(state);state.dozer.auto=true;selected="watch";
+for(let i=0;i<12000;i++){routingDeadline=performance.now()+8;dozerAI(.05)}
+console.log("10 minute dozer test",state.dozer.completed.length,state.dozer.ripped,state.dozer.pushed,dozerStatus);
+assert(state.dozer.completed.length>=2&&state.dozer.pushed>0);
+`)(assert);
