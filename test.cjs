@@ -53,10 +53,10 @@ for(const machine of [state.ex,state.truck,state.dozer,state.loader,...state.par
  const path=routeBetween(machine,{x:7,z:16},machine===state.ex?state.truck:state.ex);
  assert(path);
  for(let i=0;i<200&&path.length;i++)followRoute(machine,path,.05,2,2);
- assert(!path.length&&ground(machine.x,machine.z)===0);
+ assert(!path.length&&ground(machine.x,machine.z)<.6);
  Object.assign(machine,saved);
 }
-assert(Landscape.elevation.every(h=>h===0));
+assert(Landscape.elevation.every(h=>h>=0&&h<.6));assert(ground(11,-14)>.5&&ground(-19,11)===0);
 const oreTest=createModel();Terrain.init(oreTest);
 const seam=oreTest.tiles.find(t=>t.ore);
 Terrain.cut(oreTest,{...seam,y:-.2},4);
@@ -122,6 +122,18 @@ new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('te
  section('function ground(', '\n')+section('function withinTravelBounds','const PRODUCTIVE_SCOOP')+
  section('function firmTruckPad',' function recoveryPad')+
  section('function dozerWork','// Loader retrieves')+`
+buyDozer(state);const stranded=state.dozer;
+Object.assign(stranded,{x:13,z:0,auto:true});selected="watch";
+assert(!enclosedDozer(stranded));
+for(let x=8;x<=18;x+=.5)for(let z=-5;z<=5;z+=.5){
+ const r=Math.hypot(x-13,z);
+ if(r>2.5&&r<5)state.surface[(z*2+48)*161+x*2+80].base=-2;
+}
+assert(enclosedDozer(stranded));
+const before=JSON.stringify(state.surface);
+for(let i=0;i<260;i++)dozerAI(.05);
+assert(stranded.x<0&&stranded.auto&&JSON.stringify(state.surface)===before);
+console.log("Trapped dozer recovered, excavation preserved");
 const pad={x:13,z:0,yaw:0};
 for(const c of Object.values(state.surface))c.base=-.65;
 assert(firmTruckPad(pad));

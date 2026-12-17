@@ -3,17 +3,23 @@ const Landscape=(()=>{
  const elevation=new Float32Array(161*97),road=new Uint8Array(elevation.length);
  const tint=[];
  const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
- // The entire editable grid is level. Peaks exist only on the scenery mesh.
+ // Low grassy shoulders taper to level haul lanes. Peaks stay outside the grid.
  function survey(x,z){
   const outside=smooth(Math.max((Math.abs(x)-40)/10,(Math.abs(z)-24)/10));
   const peak=(cx,cz,r)=>Math.max(0,1-Math.hypot(x-cx,z-cz)/r);
   const ridge=Math.max(17*peak(55,-34,24),12*peak(24,-47,19));
   const foothills=outside*(1.3+.7*Math.sin(.12*x+.17*z)+.45*Math.cos(.24*x-.08*z));
-  const h=foothills+outside*ridge*(1+.07*Math.sin(.6*x+.4*z)+.05*Math.cos(.91*z));
+  const mound=(cx,cz,rx,rz)=>smooth(1-Math.hypot((x-cx)/rx,(z-cz)/rz));
+  const rolling=.55*mound(11,-14,7,5)+.42*mound(18,14,6,4)+.32*mound(-20,-16,7,3);
+  const h=rolling+foothills+outside*ridge*(1+.07*Math.sin(.6*x+.4*z)+.05*Math.cos(.91*z));
   const haul=(x>=-30&&x<=7&&Math.abs(z-11)<=2.25)||(x>=5&&x<=22&&Math.abs(z)<=2);
   const grain=.022*Math.sin(x*13.57+z*9.31)*Math.cos(z*3.14-x*1.71);
-  const color=h>12?[.86,.89,.9]:h>4?[.39,.39,.38]:haul?[.71,.64,.52]:
-   x>=3&&x<24&&Math.abs(z)<=18?[.55,.42,.31]:outside||Math.abs(z)>18||x>30||x< -30?[.38,.45,.29]:[.47,.4,.31];
+  const blend=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+  const edge=Math.min(x-3,24-x,18-Math.abs(z))+.8*Math.sin(z*.6+x*.35);
+  const soil=blend([.47,.4,.31],[.55,.42,.31],smooth((edge+3)/5));
+  const grass=smooth((Math.max(Math.abs(z)-17,Math.abs(x)-29)+Math.sin(.34*x+.53*z))/5);
+  const field=blend(blend(soil,[.51,.46,.29],smooth(rolling/.38)),[.38,.45,.29],grass);
+  const color=h>12?[.86,.89,.9]:h>4?[.39,.39,.38]:haul?[.71,.64,.52]:field;
   return {h,haul,color:[...color.map(v=>v+grain),1]};
  }
  for(let k=0;k<elevation.length;k++){
