@@ -564,7 +564,7 @@ console.log("Four independent settings pages switch and refresh diagnostics corr
 `)(assert);
 new Function('assert',`
 const panel={open:false},$=()=>panel;
-let ticks=0,modelUpdates=0,renders=0,otherMenu=false;
+let ticks=0,modelUpdates=0,renders=0,otherMenu=false;const materialFx={update:()=>{}};
 const tick=dt=>{assert(dt<=.05);ticks++};
 const engine={getDeltaTime:()=>16},scene={render:()=>renders++},updateModels=()=>modelUpdates++;
 const menuOpen=()=>panel.open||otherMenu;
@@ -696,4 +696,41 @@ for(let i=0;i<3000&&(incomingPath.length||outgoingPath.length);i++){
 }
 assert(!incomingPath.length&&!outgoingPath.length);
 console.log("Two haulers circulated simultaneously — west entry and east exit, with safe separation.");
+`)(assert);
+
+// Events match real material transfers, not planner previews or blocked/empty operations.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function operateBucket','function watchView')+`
+const events=[],document={getElementById:()=>({})};let flowActive=false,flowTime=0;
+materialFx={emit:(kind,cargo,p,yaw,floor)=>events.push({kind,cargo:{...cargo},p,yaw,floor})};
+const start=planDig(state,0);assert(start);assert.equal(events.length,0);
+Object.assign(state.ex,start,{curl:0});
+for(let i=0;i<50;i++)operateBucket(.05,1,false);
+const scooped=mass(state.bucket);assert(scooped>0);
+assert(Math.abs(events.filter(e=>e.kind==="scoop").reduce((n,e)=>n+mass(e.cargo),0)-scooped)<1e-7);
+const dump=planDump(state,0,0);assert(dump);Object.assign(state.ex,dump,{curl:2.2});
+for(let i=0;i<50;i++)operateBucket(.05,-1,true);
+assert(mass(state.load)>0);const dumped=events.filter(e=>e.kind==="dump").reduce((n,e)=>n+mass(e.cargo),0);
+assert(Math.abs(dumped-mass(state.load))<1e-7);
+Object.assign(state.truck,{x:-21,z:11,yaw:Math.PI/2,tip:1});
+const before=mass(state.load);while(mass(state.load)>1e-8)discharge(state,.05,true);
+assert(Math.abs(events.filter(e=>e.kind==="truck").reduce((n,e)=>n+mass(e.cargo),0)-before)<1e-7);
+const count=events.length;discharge(state,.05,true);assert.equal(events.length,count);
+assert(events.every(e=>Number.isFinite(e.p.x)&&Number.isFinite(e.floor)));
+console.log("Scoop, bucket dump and hauler visual events matched actual transferred material.");
+`)(assert);
+
+// Graphics pool stays bounded and particles expire, even under sustained dumping.
+new Function('assert',`
+const meshes=[],vec=()=>({x:0,y:0,z:0,copyFromFloats(x,y,z){Object.assign(this,{x,y,z});}});
+const B={MeshBuilder:{CreateBox:(name,opts,scene)=>({createInstance:()=>{const m={position:vec(),rotation:vec(),scaling:vec(),isVisible:false};meshes.push(m);return m;}})}};
+const scene={},earth={},iron={},goldGravel={};let materialFx;
+`+section('materialFx=(()=>{','blue.emissiveColor=')+`
+assert.equal(meshes.length,132);
+materialFx.emit("dump",{dirt:1,ore:1,gravel:1},{x:1,y:4,z:1},0,0);
+assert(meshes.some(m=>m.isVisible));
+for(let i=0;i<30;i++){materialFx.emit("truck",{dirt:30,ore:30,gravel:30},{x:1,y:4,z:1},0,0);materialFx.update(.05);}
+assert.equal(meshes.length,132);for(let i=0;i<100;i++)materialFx.update(.05);
+assert(meshes.every(m=>!m.isVisible));
+console.log("Fixed 132-instance mixed-material pool and gravity-based particle expiry passed.");
 `)(assert);

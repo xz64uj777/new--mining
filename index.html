@@ -116,7 +116,7 @@ dialog [hidden]{display:none!important}.dealer-offer .dealer-offer{margin:2px 0;
 @media(max-width:360px){.options-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}#optionsPanel .slider-option{flex-wrap:wrap;gap:4px}#optionsPanel .slider-option .range-setting{flex:1 1 100%}}
 @media(max-height:340px){#optionsPanel[open]{padding:8px;gap:5px}.options-tabs button{min-height:30px}.options-paused{font-size:10px}#optionsPanel .option-row{padding:5px 0}}
 </style></head><body><canvas id="world" tabindex="0" aria-label="Mining simulation"></canvas>
-<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub" id="buildVersion">BUILD 66 · ONE-WAY PIT CIRCULATION</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Excavator</small><b id="bucket"></b></div><div class="stat" id="loaderLoadStat" hidden><small>Loader</small><b id="loaderLoad"></b></div><div class="stat"><small id="cargoLabel">Hauler 01</small><b id="cargo"></b></div><div class="stat" id="extraLoadStat1" hidden><small id="extraLoadLabel1"></small><b id="extraLoad1"></b></div><div class="stat" id="extraLoadStat2" hidden><small id="extraLoadLabel2"></small><b id="extraLoad2"></b></div><div class="stat" id="extraLoadStat3" hidden><small id="extraLoadLabel3"></small><b id="extraLoad3"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div><div class="stat" id="goldStat" hidden><small>Gold recovered</small><b id="goldRecovered"></b></div></div></header>
+<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub" id="buildVersion">BUILD 67 · MATERIAL FLOW</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Excavator</small><b id="bucket"></b></div><div class="stat" id="loaderLoadStat" hidden><small>Loader</small><b id="loaderLoad"></b></div><div class="stat"><small id="cargoLabel">Hauler 01</small><b id="cargo"></b></div><div class="stat" id="extraLoadStat1" hidden><small id="extraLoadLabel1"></small><b id="extraLoad1"></b></div><div class="stat" id="extraLoadStat2" hidden><small id="extraLoadLabel2"></small><b id="extraLoad2"></b></div><div class="stat" id="extraLoadStat3" hidden><small id="extraLoadLabel3"></small><b id="extraLoad3"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div><div class="stat" id="goldStat" hidden><small>Gold recovered</small><b id="goldRecovered"></b></div></div></header>
 <div class="panel"><div class="sectionlabel">WORK ORDER · 01</div><b id="objective">Deliver your first load</b><div id="message" role="status">Lower the open bucket to the ground, then curl left to scoop. Raise, swing over the hauler and uncurl right to dump.</div><div class="legend"><span>■ Brown: topsoil</span><span>■ Rust: iron</span><span id="goldLegend" hidden><b style="color:#d9ac4d">■</b> Gold gravel (east)</span><span><b style="color:#289cff">■</b> Blue: hopper approach</span></div><div id="detail"></div></div>
 <footer><div class="wide mainbar"><div class="control-group"><button id="exSelect">Excavator 01</button><button id="truckSelect">Hauler 01</button><button id="truckSelectAlt1" hidden></button><button id="truckSelectAlt2" hidden></button><button id="truckSelectAlt3" hidden></button><button id="dozerSelect" hidden>Dozer 01</button><button id="loaderSelect">Buy loader</button><button id="watchSelect">Watch all</button></div><div class="control-group operators"><button id="auto">Hire truck driver $500</button><button id="autoEx">Hire excavator $750</button><button id="autoDozer" hidden>Hire dozer operator $750</button><button id="autoLoader" hidden>Hire loader operator $750</button></div><div class="control-group management"><button id="dealer">Dealership</button><button id="market">Market</button><button id="options">⚙ Options</button></div><button id="quickRecover" class="action" hidden>Recover hauler</button></div>
 <div class="controls"><span class="sectionlabel">DRIVE</span><button data-hold="w">▲</button><button data-hold="s">▼</button><button data-hold="a">↶</button><button data-hold="d">↷</button></div><div class="controls" id="arm"><span class="sectionlabel">ARM</span><button data-hold="q">Swing L</button><button data-hold="e">Swing R</button><button data-hold="r">Raise</button><button data-hold="f">Lower</button><button data-hold="z">Retract</button><button data-hold="x">Extend</button><button data-hold="j">Curl</button><button data-hold="k">Dump</button></div>
@@ -202,6 +202,13 @@ function buyNorthClaim(s,south=false){
  installClaimTiles(s,northClaimTiles(south));s[field]=true;s.cash-=NORTH_CLAIM_PRICE;return null;
 }
 function mass(c){return Terrain.mass(c)}
+let materialFx=null;
+function emitMaterial(kind,cargo,p,yaw,floor){
+ if(materialFx&&mass(cargo)>1e-8&&Number.isFinite(p?.x)&&Number.isFinite(p?.y)&&Number.isFinite(p?.z))
+  materialFx.emit(kind,cargo,p,yaw||0,Number.isFinite(floor)?floor:p.y-.5);
+}
+function cargoGain(after,before){return {dirt:Math.max(0,(after.dirt||0)-(before.dirt||0)),ore:Math.max(0,(after.ore||0)-(before.ore||0)),gravel:Math.max(0,(after.gravel||0)-(before.gravel||0))};}
+
 function bucketPose(e,baseY,angle=e.curl||0){
  const yaw=e.yaw+e.slew,px=e.x+Math.sin(yaw)*e.reach,pz=e.z+Math.cos(yaw)*e.reach,py=baseY+e.lift+.45;
  const c=Math.cos(angle),s=Math.sin(angle);
@@ -246,12 +253,14 @@ function dumpArc(s,baseY,truckY,from,to,auto=false){
    const cargo=Terrain.take(s.bucket,Math.min(total,step*13));
    if(inHopper(p))Terrain.receive(s,cargo.dirt,cargo.ore,cargo.gravel);
    else Terrain.deposit(s,p,cargo.dirt,cargo.ore,cargo.gravel);
+   if(!s.preview)emitMaterial("dump",cargo,p,s.ex.yaw+s.ex.slew,Terrain.sample(s,p.x,p.z));
    reason=inHopper(p)?"Discharging into receiving hopper":"Dumping onto terrain";continue;
   }
   const total=mass(s.bucket),room=haulerCapacity(s)-mass(s.load),amount=Math.min(total,room,step*13);
   if(total<=1e-8)break;
   if(amount<=1e-8){reason="Hauler is full.";break}
-  Terrain.add(s.load,Terrain.take(s.bucket,amount));
+  const cargo=Terrain.take(s.bucket,amount);Terrain.add(s.load,cargo);
+  if(!s.preview)emitMaterial("dump",cargo,p,s.ex.yaw+s.ex.slew,truckY+1.45);
   tons+=amount;
  }
  return {tons,reason};
@@ -420,6 +429,8 @@ function discharge(s,dt,auto=false){
  const amount=Math.min(total,dt*7*Math.min(1,(s.truck.tip-.48)/.26));
  if(amount<=0)return 0;
  const cargo=Terrain.take(s.load,amount);
+ if(materialFx&&!s.preview){const t=s.truck,surface=s.surface?s:state,base=Terrain.sample(surface,t.x,t.z),p={x:t.x-2.18*Math.sin(t.yaw),y:base+1.42,z:t.z-2.18*Math.cos(t.yaw)};
+  emitMaterial("truck",cargo,p,t.yaw+Math.PI,Terrain.sample(surface,p.x,p.z));}
  if(manualHopper(s.truck))Terrain.receive(s,cargo.dirt,cargo.ore,cargo.gravel)
  else{
   const t=s.truck;
@@ -448,6 +459,47 @@ function box(name,w,h,d,x,y,z,m,parent=null){const a=B.MeshBuilder.CreateBox(nam
 function cyl(name,d,h,x,y,z,m,parent=null){const a=B.MeshBuilder.CreateCylinder(name,{diameter:d,height:h,tessellation:12},scene);a.parent=parent;a.position=V(x,y,z);a.material=m;return a}
 
 
+// Decorative particles never alter cargo, physics or saves. Fixed mobile-friendly instance pool.
+materialFx=(()=>{
+ const kinds=["dirt","ore","gravel"],materials=[earth,iron,goldGravel],pools=[],carry={},capacity=44;
+ let seed=8147;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<3;i++){
+  const source=B.MeshBuilder.CreateBox("material grain "+kinds[i],{size:1},scene);
+  source.material=materials[i];source.isVisible=false;source.isPickable=false;
+  const pool=[];
+  for(let j=0;j<capacity;j++){
+   const mesh=source.createInstance("grain "+i+"-"+j);mesh.isVisible=false;mesh.isPickable=false;
+   pool.push({mesh,life:0,vx:0,vy:0,vz:0,floor:0});
+  }
+  pools.push(pool);
+ }
+ function emit(kind,cargo,p,yaw,floor){
+  const spread=kind==="truck"?.9:kind==="loaderDump"?.72:.38;
+  const speed=kind==="truck"?.85:kind==="scoop"?.8:.28;
+  for(let i=0;i<3;i++){
+   const key=kind+i;carry[key]=(carry[key]||0)+(cargo[kinds[i]]||0)*22;
+   let count=Math.min(20,Math.floor(carry[key]));carry[key]-=count;
+   while(count-->0){
+    const q=pools[i].find(q=>q.life<=0);if(!q)break;
+    const m=q.mesh,side=(rand()-.5)*spread,forward=(rand()-.5)*.22;
+    m.position.copyFromFloats(p.x+Math.cos(yaw)*side+Math.sin(yaw)*forward,p.y+(rand()-.5)*.1,p.z-Math.sin(yaw)*side+Math.cos(yaw)*forward);
+    const size=(kind==="truck"?.075:.055)+rand()*.09;m.scaling.copyFromFloats(size,size*(.65+rand()*.65),size*(.8+rand()*.5));
+    m.rotation.copyFromFloats(rand()*6,rand()*6,rand()*6);m.isVisible=true;
+    q.vx=Math.sin(yaw)*speed+(rand()-.5)*.55;q.vz=Math.cos(yaw)*speed+(rand()-.5)*.55;q.vy=kind==="scoop"?.65+rand()*1.25:-.15-rand()*.55;
+    q.floor=Math.min(floor,p.y-.025);q.life=1.7;
+   }
+  }
+ }
+ function update(dt){
+  for(const pool of pools)for(const q of pool)if(q.life>0){
+   const m=q.mesh;q.life-=dt;q.vy-=9.81*dt;
+   m.position.x+=q.vx*dt;m.position.y+=q.vy*dt;m.position.z+=q.vz*dt;
+   m.rotation.x+=dt*3;m.rotation.z+=dt*2;
+   if(q.life<=0||(q.vy<0&&m.position.y<=q.floor)){q.life=0;m.isVisible=false;}
+  }
+ }
+ return {emit,update};
+})();
 blue.emissiveColor=B.Color3.FromHexString("#1557b8");
 box("hopper approach",5,.09,5,-19,.14,11,blue);
 for(const z of [-2.2,2.2])box("hopper white boundary",4.8,.025,.09,-19,.20,11+z,white);
@@ -585,7 +637,7 @@ const loaderRoot=new B.TransformNode("Wheel loader",scene);
   const p=loaderPose(o),floor=ground(p.x,p.z);
   if(o.lift<.03&&o.curl>-.15&&o.curl<.65&&p.y<=floor+.38&&(speed>.1||curl>.1)){
    const got=Terrain.scoopLoose(state,p,1.15,Math.min(Math.max(0,loaderCapacity(state)-mass(o.cargo)),dt*2.4));
-   Terrain.add(o.cargo,got);if(mass(got)>0)dirty=true;
+   Terrain.add(o.cargo,got);if(mass(got)>0){emitMaterial("scoop",got,{...p,y:Math.max(p.y,floor+.08)},o.yaw+Math.PI,floor);dirty=true;}
   }
   if(o.curl<-.35&&mass(o.cargo)>0){
    const n=Math.min(mass(o.cargo),dt*3.5);
@@ -595,7 +647,7 @@ const loaderRoot=new B.TransformNode("Wheel loader",scene);
     const cargo=Terrain.take(o.cargo,amount);
     if(target)Terrain.add(target.load,cargo);
     else Terrain.deposit(state,p,cargo.dirt,cargo.ore,cargo.gravel);
-    dirty=true;
+    emitMaterial("loaderDump",cargo,p,o.yaw,target?ground(target.truck.x,target.truck.z)+1.45:ground(p.x,p.z));dirty=true;
    }
   }
  }
@@ -628,18 +680,17 @@ box("headboard",bedWidth-.05,sideHeight,.13,0,sideY,2.73,paint,bedRoot);
 const gate=new B.TransformNode("tailgate hinge",scene);gate.parent=bedRoot;gate.position=V(0,.135+sideHeight,.03);box("tailgate",bedWidth-.05,sideHeight,.13,0,-sideHeight/2,0,paint,gate);
 const pile=box("cargo",mining?2.25:1.99,mining?.75:.6,2.5,0,.25,1.38,earth,bedRoot);
 const hoist=box("hydraulic hoist",.22,1,.22,0,0,0,steel,truckRoot);
-const dischargeBits=Array.from({length:12},(_,i)=>{const m=box("falling ore "+i,.12,.12,.12,0,0,0,earth,truckRoot);m.isVisible=false;return m});
 
- return {truckRoot,bedRoot,gate,pile,hoist,dischargeBits};
+ return {truckRoot,bedRoot,gate,pile,hoist};
 }
 function updateHaulerModel(v){
  let model=fleetModels.get(v.id);if(!model){model=createHaulerModel(v.id,v.truck.miningTruck===true);fleetModels.set(v.id,model)}
- const {truckRoot,bedRoot,gate,pile,hoist,dischargeBits}=model,t=v.truck,tipAngle=t.tip||0;
+ const {truckRoot,bedRoot,gate,pile,hoist}=model,t=v.truck,tipAngle=t.tip||0;
  truckRoot.position=V(t.x,ground(t.x,t.z),t.z);truckRoot.rotation.y=t.yaw;
  bedRoot.rotation.x=-tipAngle;gate.rotation.x=Math.max(0,Math.min(1.15,(tipAngle-.3)*2.1));
  pile.isVisible=mass(v.load)>.001;pile.scaling.y=Math.max(.04,mass(v.load)/haulerCapacity(state,v.truck));pile.position.y=.135+.3*pile.scaling.y;pile.position.z=1.38-Math.min(.75,tipAngle*.6);pile.material=cargoMaterial(v.load);
  const pinA=V(0,.83,-.15),pinB=V(0,1.28+Math.sin(tipAngle)*1.65,-2.03+Math.cos(tipAngle)*1.65);beam(hoist,pinA,pinB);
- for(let i=0;i<dischargeBits.length;i++){const m=dischargeBits[i],p=(flowTime*2.6+i/12)%1;m.isVisible=v.active?flowActive:!!v.job&&v.job.phase==="tip"&&mass(v.load)>.001;m.position=V((i%5-2)*.18,1.25-p*1.16,-2.08-p*.85);m.material=cargoMaterial(v.load)}
+
 }
 let flowTime=0,flowActive=false;
  const fleetRoutes=new Map();
@@ -683,7 +734,9 @@ function operateBucket(dt,command,auto=false){
   const e=state.ex,from=e.curl||0,to=clamp(from+command*dt*exRates(auto).curl,0,2.2);
  if(Math.abs(to-from)<1e-9)return;
  const baseY=ground(e.x,e.z);
- if(to>from){const result=scoopArc(state,baseY,from,to);if(result.tons>0)say("Scooping · "+fmtT(mass(state.bucket))+" / "+excavatorCapacity(state)+" t");else if(mass(state.bucket)>=excavatorCapacity(state)-.001)say("Bucket full — raise and swing over the hauler.")}
+ if(to>from){const previous={...state.bucket};const result=scoopArc(state,baseY,from,to);
+ if(result.tons>0){const p=bucketPose(e,baseY,to).tooth;emitMaterial("scoop",cargoGain(state.bucket,previous),{...p,y:Math.max(p.y,ground(p.x,p.z)+.08)},e.yaw+e.slew+Math.PI,ground(p.x,p.z));}
+ if(result.tons>0)say("Scooping · "+fmtT(mass(state.bucket))+" / "+excavatorCapacity(state)+" t");else if(mass(state.bucket)>=excavatorCapacity(state)-.001)say("Bucket full — raise and swing over the hauler.")}
 
  else{const result=dumpArc(state,baseY,ground(state.truck.x,state.truck.z),from,to,state.exAuto);if(result.tons>0)say("Dumping into "+haulerName(state.haulerId)+" · "+fmtT(mass(state.load))+" / "+haulerCapacity(state)+" t");else if(result.reason)say(result.reason)}
 
@@ -1788,7 +1841,7 @@ function loaderAI(dt){
   const p=loaderPose(o);
   const room=Math.max(0,loaderCapacity(state)-mass(o.cargo));
   const got=Terrain.scoopLoose(state,p,1.15,Math.min(room,dt*2.4),stockCell);
-  Terrain.add(o.cargo,got);if(mass(got)>0){dirty=true;j.taken+=mass(got);}
+  Terrain.add(o.cargo,got);if(mass(got)>0){emitMaterial("scoop",got,{...p,y:Math.max(p.y,ground(p.x,p.z)+.08)},o.yaw+Math.PI,ground(p.x,p.z));dirty=true;j.taken+=mass(got);}
   if(room<=.01||mass(got)<1e-8){if(mass(o.cargo)>.03){loaderJob=null;loaderRetry=0;}else retry("No loose material in reach");}
   return;
  }
@@ -1800,7 +1853,7 @@ function loaderAI(dt){
    if((v.truck.tip||0)>.1||!aboveBed(p,v.truck,ground(v.truck.x,v.truck.z))){retry("Realigning with stockpile hauler");return;}
    const total=mass(o.cargo),n=Math.min(total,dt*3.5,Math.max(0,haulerCapacity(state,v.truck)-mass(v.load)));
    if(n>0){
-    Terrain.add(v.load,Terrain.take(o.cargo,n));v.job.blockedPlans=0;dirty=true;
+    const cargo=Terrain.take(o.cargo,n);Terrain.add(v.load,cargo);emitMaterial("loaderDump",cargo,p,o.yaw,ground(v.truck.x,v.truck.z)+1.45);v.job.blockedPlans=0;dirty=true;
    }
    if(mass(o.cargo)<1e-8||mass(v.load)>=haulerCapacity(state,v.truck)-1e-6){loaderJob=null;loaderRetry=0;}
    return;
@@ -1812,7 +1865,7 @@ function loaderAI(dt){
  const total=mass(o.cargo),n=Math.min(total,dt*3.5);
  if(n>0){
   const cargo=Terrain.take(o.cargo,n);
-  Terrain.deposit(state,{x:-19,z:11},cargo.dirt,cargo.ore,cargo.gravel);dirty=true;
+  Terrain.deposit(state,{x:-19,z:11},cargo.dirt,cargo.ore,cargo.gravel);emitMaterial("loaderDump",cargo,p,o.yaw,ground(-19,11));dirty=true;
  }
  if(mass(o.cargo)<1e-8){loaderJob=null;loaderRetry=0;}
 }
@@ -1834,7 +1887,7 @@ function renderFrame(){
  // Settings must remain responsive on mobile even with a busy hired fleet.
  // Do not advance or render the simulation here; leave every operator/job intact.
  if($("optionsPanel").open)return;
- tick(Math.min(.05,engine.getDeltaTime()/1000));
+ const dt=Math.min(.05,engine.getDeltaTime()/1000);tick(dt);materialFx?.update(dt);
  const now=performance.now();if(!menuOpen()||now-lastSceneRender>=1000/15){updateModels();scene.render();lastSceneRender=now;}
 }
 engine.runRenderLoop(renderFrame);window.addEventListener("resize",()=>engine.resize());window.addEventListener("pagehide",()=>{if(dirty)save(false)});
