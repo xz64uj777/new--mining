@@ -74,8 +74,34 @@ const Terrain=(()=>{
  function needsAccessRamp(s){
   // A steep lip across the central entrance while native material remains inside.
   const blocked=[-1.5,0,1.5].filter(z=>[4,4.5,5,5.5,6,6.5].some(x=>sample(s,x,z,true)<-.8)).length>=2;
-  const remaining=[12,15,18,21].some(x=>[-7,-5,5,7].some(z=>{const c=s.surface[id(x,z)];return c&&c.iron!==undefined&&c.base>-2.6;}));
-  return blocked&&remaining;
+  // Survey the whole original pit, not just the west lip. Side-first excavation
+  // is common with an automatic dozer or a relocated excavator.
+  let deep=0,remaining=false;
+  for(let x=4;x<24;x+=2)for(let z=-10;z<=10;z+=2){
+   const c=s.surface[id(x,z)];
+   if(!c||c.iron===undefined)continue;
+   if(c.base<-.8)deep++;
+   if(c.base>-2.6)remaining=true;
+  }
+  return remaining&&(blocked||deep>=8);
+ }
+ function rampGradeReady(s,east=false){
+  // Verify the actual running surface, including any loose/compacted fill.
+  for(let x=east?21.5:3;x<=(east?29:21);x+=.5)for(let z=-3;z<=3;z+=.5){
+   if(Math.abs(sample(s,x,z)-rampLevel(x))>.22)return false;
+   if(Math.abs(sample(s,x,z,true)-sample(s,x,z))>.25)return false;
+  }
+  return true;
+ }
+ function validateRampFlags(s){
+  const r=s.pitRamp;if(!r)return false;
+  if(r.complete&&!rampGradeReady(s)){
+   r.complete=false;r.steps=0;r.exit=false;r.exitSteps=0;s.rampRequested=true;return true;
+  }
+  if(r.exit&&!rampGradeReady(s,true)){
+   r.exit=false;r.exitSteps=0;s.rampRequested=true;return true;
+  }
+  return false;
  }
  function gradeAccessRamp(s,fraction=1,exitOnly=false){
   // A cut/fill plan. Displaced native and loose materials are real cargo; never invent fill.
@@ -117,6 +143,11 @@ const Terrain=(()=>{
    const slots=[];
    for(let x=-12;x<=-3;x+=.5)for(let z=18;z<=25;z+=.5)slots.push(id(x,z));
    for(const k of slots)add(s.surface[k]??={base:0,dirt:0,ore:0},cargo,1/slots.length);
+  }
+  if(fraction>=1-1e-9){
+   for(let x=exitOnly?21.5:3;x<=(exitOnly?29:21);x+=.5)for(let z=-4;z<=4;z+=.5){
+    const c=s.surface[id(x,z)];if(c&&mass(c)>1e-9)c.compacted=true;
+   }
   }
   revision++;return true;
  }
@@ -202,7 +233,8 @@ const Terrain=(()=>{
     const k=vertexKeys[i/3],c=s.surface[k];
     pos[i+1]=elevation[k]+height(c);
     const loose=c&&mass(c)>0;
-    colors.set(!c||(!loose&&c.base===0)?tint[k]:(loose?(c.gravel||0)>Math.max(c.dirt,c.ore):c.goldBearing&&c.base<=-.4)?[.82,.64,.28,1]:(loose?c.ore>c.dirt:c.iron&&c.base<=-.4)?[.74,.29,.13,1]:loose?[.75,.56,.34,1]:c.base<=-.4?[.44,.43,.4,1]:[.63,.44,.26,1],i/3*4);
+    const graded=s.pitRamp&&(rampFootprint(pos[i],pos[i+2])||exitFootprint(pos[i],pos[i+2])&&(s.pitRamp.exit||s.pitRamp.exitSteps>0))&&Math.abs(pos[i+1]-rampLevel(pos[i]))<.16;
+    colors.set(graded?[.64,.57,.44,1]:!c||(!loose&&c.base===0)?tint[k]:(loose?(c.gravel||0)>Math.max(c.dirt,c.ore):c.goldBearing&&c.base<=-.4)?[.82,.64,.28,1]:(loose?c.ore>c.dirt:c.iron&&c.base<=-.4)?[.74,.29,.13,1]:loose?[.75,.56,.34,1]:c.base<=-.4?[.44,.43,.4,1]:[.63,.44,.26,1],i/3*4);
    }
    B.VertexData.ComputeNormals(pos,indices,norm);
    mesh.updateVerticesData("position",pos,true);
@@ -257,6 +289,6 @@ const Terrain=(()=>{
   if(mass(cargo)>0)revision++;
   return cargo;
  }
- return {rampFootprint,exitFootprint,rampStock,rampLevel,needsAccessRamp,gradeAccessRamp,onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
+ return {rampFootprint,exitFootprint,rampStock,rampLevel,needsAccessRamp,rampGradeReady,validateRampFlags,gradeAccessRamp,onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
 })();
 
