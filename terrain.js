@@ -52,7 +52,7 @@ const Terrain=(()=>{
   brush(p,1.25,(k,d)=>{
    let c=s.surface[k];if(!c)return;
    if(allowed){const q=coords(k);if(!allowed(q.x,q.z))return;}
-   if(s.exAuto&&!s.manualCut&&s.pitRamp&&(rampFootprint(coords(k).x,coords(k).z)||((s.pitRamp.exit||s.pitRamp.exitSteps>0)&&exitFootprint(coords(k).x,coords(k).z))))return;
+   if(s.exAuto&&!s.manualCut&&protectedRamp(s,coords(k).x,coords(k).z))return;
    if(s.preview&&!Object.hasOwn(s.surface,k))c=s.surface[k]={...c};
    const loose=mass(c);
    const n=Math.min(limit-taken,(elevation[k]+height(c)-p.y+.12-d*d*.75)*unit,loose+(c.iron===undefined?0:(c.base+3)*unit));
@@ -71,6 +71,37 @@ const Terrain=(()=>{
  const exitFootprint=(x,z)=>x>21&&x<=29&&Math.abs(z)<=4;
  const rampStock=(x,z)=>x>=-12&&x<=-3&&z>=18&&z<=25;
  const rampLevel=x=>x>21?Math.min(0,-1.6+(x-21)*.2):-Math.min(1.6,Math.max(0,(x-3)*.2));
+ // Independent entrances run along the long axis of narrow expansion claims.
+ // Six metres of approach plus a three metre lower bench, leaving the rest mineable.
+ const claimGeometryCache=new Map();
+ function claimRampGeometry(s,key){
+  const b=claimBounds(s,key),cacheKey=key+":"+b.x0+":"+b.z0+":"+b.z1;
+  if(claimGeometryCache.has(cacheKey))return claimGeometryCache.get(cacheKey);
+  const alongX=key==="northClaim"||key==="southClaim";
+  const direction=alongX?1:key==="neReserve"?-1:key==="seReserve"?1:-1;
+  const edge=alongX?b.x0:direction<0?b.z1:b.z0;
+  const center=alongX?(b.z0+b.z1)/2:(b.x0+b.x1)/2,origin=edge-6*direction;
+  const point=(q,side)=>alongX?{x:origin+q*direction,z:center+side}:{x:center+side,z:origin+q*direction};
+  const local=(x,z)=>({q:((alongX?x:z)-origin)*direction,side:(alongX?z:x)-center});
+  const contains=(x,z,margin=0)=>{const {q,side}=local(x,z);return q>=-margin&&q<=9+margin&&Math.abs(side)<3+margin;};
+  const level=(q,side)=>-Math.min(1.2,Math.max(0,q*.2))*Math.min(1,Math.max(0,3-Math.abs(side)));
+  const geometry={point,local,contains,level};claimGeometryCache.set(cacheKey,geometry);return geometry;
+ }
+ function claimRampReady(s,key){
+  const g=claimRampGeometry(s,key);
+  for(let q=0;q<=9;q+=.5)for(let side=-2;side<=2;side+=.5){
+   const {x,z}=g.point(q,side),target=g.level(q,side),h=sample(s,x,z);
+   if(Math.abs(h-target)>.22||Math.abs(sample(s,x,z,true)-h)>.25)return false;
+  }
+  return true;
+ }
+ function protectedRamp(s,x,z){
+  if(s.pitRamp&&(rampFootprint(x,z)||((s.pitRamp.exit||s.pitRamp.exitSteps>0)&&exitFootprint(x,z))))return true;
+  if(s.claimRamps)for(const key of Object.keys(s.claimRamps)){
+   const r=s.claimRamps[key];if((r?.steps>0||r?.complete)&&claimRampGeometry(s,key).contains(x,z))return true;
+  }
+  return false;
+ }
  function needsAccessRamp(s){
   // A steep lip across the central entrance while native material remains inside.
   const blocked=[-1.5,0,1.5].filter(z=>[4,4.5,5,5.5,6,6.5].some(x=>sample(s,x,z,true)<-.8)).length>=2;
@@ -103,13 +134,20 @@ const Terrain=(()=>{
   }
   return false;
  }
- function gradeAccessRamp(s,fraction=1,exitOnly=false,allowBorrow=false){
+ function gradeAccessRamp(s,fraction=1,exitOnly=false,allowBorrow=false,key="original"){
   // A cut/fill plan. Displaced native and loose materials are real cargo; never invent fill.
   const cuts=[],fills=[];let supply=0,demand=0;
-  for(let x=exitOnly?21.5:3;x<=(exitOnly?29:21);x+=.5)for(let z=-4;z<=4;z+=.5){
-   const k=id(x,z),c=s.surface[k],target=rampLevel(x),delta=(elevation[k]+height(c)-target)*unit;
+  const points=[];
+  if(key==="original"){
+   for(let x=exitOnly?21.5:3;x<=(exitOnly?29:21);x+=.5)for(let z=-4;z<=4;z+=.5)points.push({x,z,target:rampLevel(x)});
+  }else{
+   const g=claimRampGeometry(s,key);
+   for(let q=0;q<=9;q+=.5)for(let side=-2.5;side<=2.5;side+=.5)points.push({...g.point(q,side),target:g.level(q,side)});
+  }
+  for(const {x,z,target} of points){
+   const k=id(x,z),c=s.surface[k],delta=(elevation[k]+height(c)-target)*unit;
    if(delta>1e-9){
-    const n=Math.min(delta,mass(c)+(c?.iron===undefined&&!exitOnly?0:Math.max(0,(c?.base||0)+3)*unit));
+    const n=Math.min(delta,mass(c)+(c?.iron===undefined&&!exitOnly&&key==="original"?0:Math.max(0,(c?.base||0)+3)*unit));
     if(n>1e-9){cuts.push({k,c,n});supply+=n;}
    }else if(delta< -1e-9){fills.push({k,n:-delta});demand-=delta;}
   }
@@ -120,7 +158,7 @@ const Terrain=(()=>{
    for(const [key,c] of Object.entries(s.surface)){
     if(mass(c)<=1e-9||c.compacted)continue;
     const k=+key,{x,z}=coords(k);
-    if(!(rampStock(x,z)||(x>=24&&x<=29.5&&Math.abs(z)>4&&Math.abs(z)<=12)))continue;
+    if(protectedRamp(s,x,z)||!(rampStock(x,z)||(x>=24&&x<=29.5&&Math.abs(z)>4&&Math.abs(z)<=12)))continue;
     const n=Math.min(mass(c),demand-supply);
     stock.push({c,n});supply+=n;
     if(supply+1e-7>=demand)break;
@@ -159,11 +197,11 @@ const Terrain=(()=>{
   // Spread surplus at a separate, loader-accessible stockpile above the pit.
   if(mass(cargo)>1e-8){
    const slots=[];
-   for(let x=-12;x<=-3;x+=.5)for(let z=18;z<=25;z+=.5)slots.push(id(x,z));
+   for(let x=-12;x<=-3.5;x+=.5)for(let z=18;z<=25;z+=.5)slots.push(id(x,z));
    for(const k of slots)add(s.surface[k]??={base:0,dirt:0,ore:0},cargo,1/slots.length);
   }
   if(fraction>=1-1e-9){
-   for(let x=exitOnly?21.5:3;x<=(exitOnly?29:21);x+=.5)for(let z=-4;z<=4;z+=.5){
+   for(const {x,z} of points){
     const c=s.surface[id(x,z)];if(c&&mass(c)>1e-9)c.compacted=true;
    }
   }
@@ -247,11 +285,12 @@ const Terrain=(()=>{
    const now=performance.now();
    if(last===revision||now<nextRefresh)return;
    last=revision;nextRefresh=now+125;
+   const claimRoads=Object.entries(s.claimRamps||{}).filter(([key,r])=>r?.steps>0||r?.complete).map(([key])=>claimRampGeometry(s,key));
    for(let i=0;i<pos.length;i+=3){
     const k=vertexKeys[i/3],c=s.surface[k];
     pos[i+1]=elevation[k]+height(c);
     const loose=c&&mass(c)>0;
-    const graded=s.pitRamp&&(rampFootprint(pos[i],pos[i+2])||exitFootprint(pos[i],pos[i+2])&&(s.pitRamp.exit||s.pitRamp.exitSteps>0))&&Math.abs(pos[i+1]-rampLevel(pos[i]))<.16;
+    const graded=(s.pitRamp&&(rampFootprint(pos[i],pos[i+2])||exitFootprint(pos[i],pos[i+2])&&(s.pitRamp.exit||s.pitRamp.exitSteps>0))&&Math.abs(pos[i+1]-rampLevel(pos[i]))<.16)||claimRoads.some(g=>{if(!g.contains(pos[i],pos[i+2]))return false;const {q,side}=g.local(pos[i],pos[i+2]);return Math.abs(pos[i+1]-g.level(q,side))<.16;});
     colors.set(graded?[.64,.57,.44,1]:!c||(!loose&&c.base===0)?tint[k]:(loose?(c.gravel||0)>Math.max(c.dirt,c.ore):c.goldBearing&&c.base<=-.4)?[.82,.64,.28,1]:(loose?c.ore>c.dirt:c.iron&&c.base<=-.4)?[.74,.29,.13,1]:loose?[.75,.56,.34,1]:c.base<=-.4?[.44,.43,.4,1]:[.63,.44,.26,1],i/3*4);
    }
    B.VertexData.ComputeNormals(pos,indices,norm);
@@ -307,6 +346,6 @@ const Terrain=(()=>{
   if(mass(cargo)>0)revision++;
   return cargo;
  }
- return {rampFootprint,exitFootprint,rampStock,rampLevel,needsAccessRamp,rampGradeReady,validateRampFlags,gradeAccessRamp,onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
+ return {claimRampGeometry,claimRampReady,protectedRamp,rampFootprint,exitFootprint,rampStock,rampLevel,needsAccessRamp,rampGradeReady,validateRampFlags,gradeAccessRamp,onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
 })();
 
