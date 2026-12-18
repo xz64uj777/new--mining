@@ -136,7 +136,7 @@ dialog [hidden]{display:none!important}.dealer-offer .dealer-offer{margin:2px 0;
 .crew-note{margin:6px 0 10px}
 .crew-actions{display:flex;gap:8px;flex-wrap:wrap}.crew-actions button{flex:1;min-height:40px}
 </style></head><body><canvas id="world" tabindex="0" aria-label="Mining simulation"></canvas>
-<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub" id="buildVersion">BUILD 71 · VERIFIED PIT ACCESS</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Excavator</small><b id="bucket"></b></div><div class="stat" id="loaderLoadStat" hidden><small>Loader</small><b id="loaderLoad"></b></div><div class="stat"><small id="cargoLabel">Hauler 01</small><b id="cargo"></b></div><div class="stat" id="extraLoadStat1" hidden><small id="extraLoadLabel1"></small><b id="extraLoad1"></b></div><div class="stat" id="extraLoadStat2" hidden><small id="extraLoadLabel2"></small><b id="extraLoad2"></b></div><div class="stat" id="extraLoadStat3" hidden><small id="extraLoadLabel3"></small><b id="extraLoad3"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div><div class="stat" id="goldStat" hidden><small>Gold recovered</small><b id="goldRecovered"></b></div></div></header>
+<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub" id="buildVersion">BUILD 72 · RAMP FILL RECOVERY</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Excavator</small><b id="bucket"></b></div><div class="stat" id="loaderLoadStat" hidden><small>Loader</small><b id="loaderLoad"></b></div><div class="stat"><small id="cargoLabel">Hauler 01</small><b id="cargo"></b></div><div class="stat" id="extraLoadStat1" hidden><small id="extraLoadLabel1"></small><b id="extraLoad1"></b></div><div class="stat" id="extraLoadStat2" hidden><small id="extraLoadLabel2"></small><b id="extraLoad2"></b></div><div class="stat" id="extraLoadStat3" hidden><small id="extraLoadLabel3"></small><b id="extraLoad3"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div><div class="stat" id="goldStat" hidden><small>Gold recovered</small><b id="goldRecovered"></b></div></div></header>
 <div class="panel"><div class="sectionlabel">WORK ORDER · 01</div><b id="objective">Deliver your first load</b><div id="message" role="status">Lower the open bucket to the ground, then curl left to scoop. Raise, swing over the hauler and uncurl right to dump.</div><div class="legend"><span>■ Brown: topsoil</span><span>■ Rust: iron</span><span id="goldLegend" hidden><b style="color:#d9ac4d">■</b> Gold gravel (east)</span><span><b style="color:#289cff">■</b> Blue: hopper approach</span></div><div id="detail"></div></div>
 <footer><div class="wide mainbar"><div class="control-group"><button id="exSelect">Excavator 01</button><button id="truckSelect">Hauler 01</button><button id="truckSelectAlt1" hidden></button><button id="truckSelectAlt2" hidden></button><button id="truckSelectAlt3" hidden></button><button id="dozerSelect" hidden>Dozer 01</button><button id="loaderSelect">Buy loader</button><button id="watchSelect">Watch all</button></div><div class="control-group operators"><button id="auto">Hire truck driver $500</button><button id="autoEx">Hire excavator $750</button><button id="autoDozer" hidden>Hire dozer operator $750</button><button id="autoLoader" hidden>Hire loader operator $750</button></div><div class="control-group management"><button id="dealer">Dealership</button><button id="crews">Crews</button><button id="market">Market</button><button id="options">⚙ Options</button></div><button id="quickRecover" class="action" hidden>Recover hauler</button></div>
 <div class="controls"><span class="sectionlabel">DRIVE</span><button data-hold="w">▲</button><button data-hold="s">▼</button><button data-hold="a">↶</button><button data-hold="d">↷</button></div><div class="controls" id="arm"><span class="sectionlabel">ARM</span><button data-hold="q">Swing L</button><button data-hold="e">Swing R</button><button data-hold="r">Raise</button><button data-hold="f">Lower</button><button data-hold="z">Retract</button><button data-hold="x">Extend</button><button data-hold="j">Curl</button><button data-hold="k">Dump</button></div>
@@ -182,7 +182,7 @@ dialog [hidden]{display:none!important}.dealer-offer .dealer-offer{margin:2px 0;
 <div class="dealer-offer"><b>Topsoil / dirt</b><strong id="dirtRate" class="market-rate"></strong><span>Paid per tonne delivered</span></div>
 <div class="dealer-offer"><b>Iron ore</b><strong id="oreRate" class="market-rate"></strong><span id="oreRateInfo"></span></div>
 <div class="dealer-offer"><b>Gold-bearing gravel</b><strong id="gravelRate" class="market-rate"></strong><span id="goldRateInfo"></span><span id="goldFeedInfo"></span></div><h3>Estimated value of current loads</h3><div id="marketLoads"></div><p class="dealer-note">Gross sales at the current in-game rates. Mixed loads are valued by their actual material content; dirt and iron pay on delivery, gold pays as it is recovered. Gold has a fictional fixed grade and price in this game.</p></dialog><div id="error" role="alert"></div>
-<script src="https://cdn.babylonjs.com/babylon.js"></script><script src="landscape.js?v=68"></script><script src="terrain.js?v=71"></script><script>
+<script src="https://cdn.babylonjs.com/babylon.js"></script><script src="landscape.js?v=68"></script><script src="terrain.js?v=72"></script><script>
 
 "use strict";
 function createModel(){
@@ -1754,7 +1754,7 @@ function excavatorAI(dt,truckMoving){
    rampWorkClock+=dt;status("Grading east exit ramp — "+state.pitRamp.exitSteps+"/10");
    if(rampWorkClock<1.5)break;
    rampWorkClock=0;
-   if(!Terrain.gradeAccessRamp(state,1/(10-state.pitRamp.exitSteps),true)){
+   if(!Terrain.gradeAccessRamp(state,1/(10-state.pitRamp.exitSteps),true,true)){
     rampRetry=60;exPhase="plan";exDelay=2;status("East exit needs more fill — west access stays open");break;
    }
    state.pitRamp.exitSteps++;dirty=true;
@@ -1767,7 +1767,7 @@ function excavatorAI(dt,truckMoving){
    rampWorkClock+=dt;status("Grading pit access ramp — "+state.pitRamp.steps+"/10");
    if(rampWorkClock<1.5)break;
    rampWorkClock=0;
-   if(!Terrain.gradeAccessRamp(state,1/(10-state.pitRamp.steps))){
+   if(!Terrain.gradeAccessRamp(state,1/(10-state.pitRamp.steps),false,true)){
     state.rampRequested=true;rampRetry=60;exPhase="plan";exDelay=2;status("Access ramp needs more fill — continuing safe excavation");break;
    }
    state.pitRamp.steps++;dirty=true;

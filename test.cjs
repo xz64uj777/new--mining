@@ -940,3 +940,20 @@ assert(state.rampRequested&&state.exAuto&&selected==="watch");
 assert.equal(nodes.optionsPanel.open,false,"Prepare ramp must close paused Options and let the crew grade");
 console.log("Prepare ramp resumes simulation without requiring a second action.");
 `)(assert);
+
+// A deeply mined original pit with no available cash or loose stock still gets access.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+state.cash=0;
+for (const c of Object.values(state.surface)) { c.base=-3; c.dirt=0;c.ore=0;c.gravel=0; }
+const inv=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),0);
+const before=inv();
+for(let i=0;i<10;i++)assert(Terrain.gradeAccessRamp(state,1/(10-i),false,true));
+assert(Terrain.rampGradeReady(state));
+for(let i=0;i<10;i++)assert(Terrain.gradeAccessRamp(state,1/(10-i),true,true));
+assert(Terrain.rampGradeReady(state,true));
+assert.equal(state.cash,0);
+assert(!state.northClaim&&!state.southClaim);
+assert(Math.abs(inv()-before)<1e-6,"Borrow fill must conserve total terrain mass");
+assert(Object.entries(state.surface).some(([k,c])=>Landscape.coords(+k).x<-42&&c.base<0));
+console.log("Cashless depleted-pit ramp recovery: both grades complete, no claim purchased, material conserved.");
+`)(assert);

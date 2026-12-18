@@ -103,7 +103,7 @@ const Terrain=(()=>{
   }
   return false;
  }
- function gradeAccessRamp(s,fraction=1,exitOnly=false){
+ function gradeAccessRamp(s,fraction=1,exitOnly=false,allowBorrow=false){
   // A cut/fill plan. Displaced native and loose materials are real cargo; never invent fill.
   const cuts=[],fills=[];let supply=0,demand=0;
   for(let x=exitOnly?21.5:3;x<=(exitOnly?29:21);x+=.5)for(let z=-4;z<=4;z+=.5){
@@ -126,13 +126,31 @@ const Terrain=(()=>{
     if(supply+1e-7>=demand)break;
    }
   }
+  // Maintenance borrow bank: outside all mining claims and haul roads.
+  // Recover a stalled career with real clean fill, not a cash charge or new claim.
+  // Spread cuts over a broad tapered basin rather than digging a steep narrow hole.
+  if(allowBorrow&&supply+1e-7<demand){
+   const bank=[];let available=0;
+   for(let x=-55;x<=-42;x+=.5)for(let z=-18;z<=18;z+=.5){
+    const k=id(x,z),c=s.surface[k];
+    if(k<0||c?.iron!==undefined||c?.compacted||mass(c)>1e-9)continue;
+    const depth=2.4*Math.max(0,Math.min(1,(x+55)/4,(-42-x)/4,(z+18)/4,(18-z)/4));
+    const n=Math.max(0,(depth+(c?.base||0))*unit);
+    if(n>1e-9){bank.push({k,c,n,borrow:true});available+=n;}
+   }
+   const need=demand-supply;
+   if(available+1e-7>=need){
+    for(const q of bank)cuts.push({...q,n:q.n*need/available});
+    supply+=need;
+   }
+  }
   if(supply+1e-7<demand)return false;
   const cargo={dirt:0,ore:0,gravel:0};
   for(const q of stock)add(cargo,take(q.c,q.n*fraction));
   for(const q of cuts){
    const c=q.c??(s.surface[q.k]={base:0,dirt:0,ore:0});
    const n=q.n*fraction,loose=Math.min(n,mass(c)),native=n-loose;
-   add(cargo,take(c,loose));add(cargo,nativeCargo(c,native));c.base-=native/unit;s.dug+=native;
+   add(cargo,take(c,loose));add(cargo,nativeCargo(c,native));c.base-=native/unit;if(!q.borrow)s.dug+=native;
   }
   for(const q of fills){
    const c=s.surface[q.k]??={base:0,dirt:0,ore:0};
