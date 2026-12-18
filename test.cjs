@@ -365,7 +365,7 @@ const inventory=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mas
 const before=inventory();
 for(let i=0;i<12000;i++){
  routingDeadline=performance.now()+8;
- driveAI(.05);excavatorAI(.05,false);scheduleLoaderHauler();unloadTruck(.05);dispatchParkedFull();backgroundDrive(.05);dozerAI(.05);loaderAI(.05);Terrain.intake(state,.05);crewWatchdog(.05);
+ if(!serviceRampPriority(.05)){const loaderFirst=state.loader?.auto&&!loaderJob&&loaderRetry<=.05;if(loaderFirst)loaderAI(.05);driveAI(.05);excavatorAI(.05,false);scheduleLoaderHauler();unloadTruck(.05);dispatchParkedFull();backgroundDrive(.05);dozerAI(.05);if(!loaderFirst)loaderAI(.05);}Terrain.intake(state,.05);crewWatchdog(.05);
  if(i%1200===0)for(const v of allHaulers(state))assert(mass(v.load)<=haulerCapacity(state,v.truck)+1e-7);
 }
 assert(state.sold>60,"Expanded fleet must sustain production");
@@ -881,4 +881,62 @@ assert(Terrain.gradeAccessRamp(state),"Use existing stockpile to meet the fill s
 assert(Math.abs(inv()-before)<1e-7);
 assert(Math.abs(Terrain.sample(state,15,0)-Terrain.rampLevel(15))<1e-6);
 console.log("Ramp fill shortage uses existing stockpile; material balance preserved.");
+`)(assert);
+
+// A side-first mine has a working pit but no specific west-edge lip. It needs access too.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function operateBucket','function watchView')+
+ section('function withinTravelBounds','function requestRecovery')+
+ section('function dockCandidates','function requestCrewRecovery')+
+ section('function loaderHaulerPhase','function tick(dt)')+
+ section('function loaderPose','function updateLoader')+`
+const document={getElementById:()=>({})},fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11},loading={x:-3,z:4};
+let flowTime=0,flowActive=false;const hud=()=>{};
+state.exHired=state.exAuto=state.hired=state.auto=true; selected="watch";
+for(let x=10;x<=19;x+=.5)for(let z=-9;z<=-4;z+=.5)state.surface[Landscape.id(x,z)].base=-1.6;
+const inv=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(state.bucket)+mass(state.load)+state.sold);
+const before=inv();
+for(let i=0;i<1000&&!state.pitRamp?.exit;i++){routingDeadline=performance.now()+8;serviceRampPriority(.05);}
+assert(state.pitRamp?.complete&&state.pitRamp.exit,"Side-first quarry must receive both ramps without requesting them");
+assert(Math.abs(ground(7,0)+.8)<.05&&Math.abs(ground(15,0)+1.6)<.05&&Math.abs(ground(25,0)+.8)<.05);
+assert(Math.abs(inv()-before)<1e-7);
+console.log("Side-first quarry automatically grades an accessible west entry and east exit.");
+`)(assert);
+
+// A saved completion flag is not proof the road still exists. Repair after a manual cut.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function operateBucket','function watchView')+
+ section('function withinTravelBounds','function requestRecovery')+
+ section('function dockCandidates','function requestCrewRecovery')+
+ section('function loaderHaulerPhase','function tick(dt)')+
+ section('function loaderPose','function updateLoader')+`
+const document={getElementById:()=>({})},fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11},loading={x:-3,z:4};
+let flowTime=0,flowActive=false;const hud=()=>{};
+state.exHired=state.exAuto=state.hired=state.auto=true;selected="watch";
+assert(Terrain.gradeAccessRamp(state));assert(Terrain.gradeAccessRamp(state,1,true));
+state.pitRamp={steps:10,complete:true,exitSteps:10,exit:true};
+for(let x=4;x<=6;x+=.5)for(let z=-2;z<=2;z+=.5){let c=state.surface[Landscape.id(x,z)];c.base=-2.4;c.dirt=0;c.ore=0;}
+const inv=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(state.bucket)+mass(state.load)+state.sold);
+const before=inv();
+for(let i=0;i<1200;i++){routingDeadline=performance.now()+8;serviceRampPriority(.05);}
+assert(Math.abs(ground(5,0)+.4)<.05,"Saved finished flag must not mask a damaged west ramp");
+assert(state.pitRamp.complete&&state.pitRamp.exit);
+assert(Math.abs(inv()-before)<1e-7);
+console.log("Damaged saved west access is rebuilt with conserved spoil and exit revalidated.");
+`)(assert);
+
+// Requesting work from the frozen Options screen must resume the simulation.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ `
+const nodes={optionsPanel:{open:true,close(){this.open=false}}};
+const document={getElementById:id=>nodes[id]??=( {})};
+const localStorage={setItem:()=>{}};
+let rampRetry=0,rampClearJob=null,exFaceSearch=null;
+const choose=s=>{selected=s};
+state.exHired=true;
+`+section('function requestRecovery',' function dockCandidates')+`
+nodes.requestRamp.onclick();
+assert(state.rampRequested&&state.exAuto&&selected==="watch");
+assert.equal(nodes.optionsPanel.open,false,"Prepare ramp must close paused Options and let the crew grade");
+console.log("Prepare ramp resumes simulation without requiring a second action.");
 `)(assert);
