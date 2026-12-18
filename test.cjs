@@ -940,3 +940,46 @@ assert(state.rampRequested&&state.exAuto&&selected==="watch");
 assert.equal(nodes.optionsPanel.open,false,"Prepare ramp must close paused Options and let the crew grade");
 console.log("Prepare ramp resumes simulation without requiring a second action.");
 `)(assert);
+
+// A long-running quarry may have sold all of the spoil required for its ramp.
+// The dedicated grading crew must source real fill from intact owned shoulders.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function operateBucket','function watchView')+
+ section('function withinTravelBounds','function requestRecovery')+
+ section('function dockCandidates','function requestCrewRecovery')+
+ section('function loaderHaulerPhase','function tick(dt)')+
+ section('function loaderPose','function updateLoader')+`
+const document={getElementById:()=>({})},fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11},loading={x:-3,z:4};
+let flowTime=0,flowActive=false;const hud=()=>{};
+state.exHired=state.exAuto=state.hired=state.auto=true; selected="watch";state.rampRequested=true;
+state.cash=50000;buyDozer(state);state.dozer.hired=state.dozer.auto=true;
+Object.assign(state.dozer,{x:11,z:8});
+for(let x=3;x<=21;x+=.5)for(let z=-4;z<=4;z+=.5){const c=state.surface[Landscape.id(x,z)];c.base=-2.6;}
+const inv=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(state.bucket)+mass(state.load)+state.sold);
+const before=inv();
+for(let i=0;i<3600&&!state.pitRamp?.exit;i++){routingDeadline=performance.now()+8;serviceRampPriority(.05);}
+assert(state.pitRamp?.complete&&state.pitRamp.exit,"Ramp must finish even after spoil was sold: "+exStatus);
+assert(Math.abs(ground(7,0)+.8)<.05&&Math.abs(ground(15,0)+1.6)<.05);
+assert(Math.abs(inv()-before)<1e-7,"Borrow fill must come from actual terrain");
+assert(Math.abs(state.dozer.z)>12||state.dozer.x<=2.2||state.dozer.x>24.8,"Clear the dozer from the borrow area before digging");
+console.log("Depleted ramp footprint: borrow real native fill, clear dozer, construct both roads.");
+`)(assert);
+
+// An excavator carrying material must not wait for a hauler before beginning a requested ramp.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function operateBucket','function watchView')+
+ section('function withinTravelBounds','function requestRecovery')+
+ section('function dockCandidates','function requestCrewRecovery')+
+ section('function loaderHaulerPhase','function tick(dt)')+
+ section('function loaderPose','function updateLoader')+`
+const document={getElementById:()=>({})},fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11},loading={x:-3,z:4};
+let flowTime=0,flowActive=false;const hud=()=>{};
+state.exHired=state.exAuto=true;state.hired=state.auto=false;selected="watch";state.rampRequested=true;
+Object.assign(state.ex,{x:8,z:0,curl:.4}); Object.assign(state.truck,{x:-25,z:-16});state.bucket.dirt=3;
+const inv=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(state.bucket)+mass(state.load));
+const before=inv();
+for(let i=0;i<3000&&!state.pitRamp?.exit;i++){routingDeadline=performance.now()+8;serviceRampPriority(.05);}
+assert(state.pitRamp?.complete&&state.pitRamp.exit,"A loaded excavator bucket must not block a requested ramp");
+assert.equal(mass(state.bucket),3);assert.equal(state.truck.x,-25);assert(Math.abs(inv()-before)<1e-7);
+console.log("Loaded bucket held safely throughout ramp construction; manual truck untouched.");
+`)(assert);
