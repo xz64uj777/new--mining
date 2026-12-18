@@ -488,10 +488,11 @@ const inventory=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mas
 const before=inventory();
 for(let i=0;i<12000;i++){
  routingDeadline=performance.now()+8;
- driveAI(.05);excavatorAI(.05,false);scheduleLoaderHauler();unloadTruck(.05);dispatchParkedFull();backgroundDrive(.05);Terrain.intake(state,.05);Terrain.processGold(state,.05);crewWatchdog(.05);
+ if(!serviceRampPriority(.05)){driveAI(.05);excavatorAI(.05,false);scheduleLoaderHauler();unloadTruck(.05);dispatchParkedFull();backgroundDrive(.05);}Terrain.intake(state,.05);Terrain.processGold(state,.05);crewWatchdog(.05);
  if(i%2400===0)console.log("Gold fleet",i/20,state.ex.x.toFixed(1),state.ex.z.toFixed(1),exPhase,state.sold.toFixed(1),state.goldRecovered||0);
  if((state.goldRecovered||0)>25)break;
 }
+assert(state.claimRamps?.goldClaim?.complete,"Gold crew must grade its own access before production");
 assert(state.goldRecovered>25,"Automatic fleet should deliver and recover gold");
 assert(Math.abs(inventory()-before)<1e-6);assert(Math.abs(state.goldRecovered+state.goldTailings-state.goldProcessed*6)<1e-6);
 console.log("Automatic gold mining delivered",state.sold.toFixed(1),"tonnes and recovered",state.goldRecovered.toFixed(1),"grams.");
@@ -957,4 +958,60 @@ assert(!state.northClaim&&!state.southClaim);
 assert(Math.abs(inv()-before)<1e-6,"Borrow fill must conserve total terrain mass");
 assert(Object.entries(state.surface).some(([k,c])=>Landscape.coords(+k).x<-42&&c.base<0));
 console.log("Cashless depleted-pit ramp recovery: both grades complete, no claim purchased, material conserved.");
+`)(assert);
+
+// Separate claims must receive their own graded entrance without rewriting the original pit.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function operateBucket','function watchView')+
+ section('function withinTravelBounds','function requestRecovery')+
+ section('function dockCandidates','function requestCrewRecovery')+
+ section('function loaderHaulerPhase','function tick(dt)')+
+ section('function loaderPose','function updateLoader')+`
+const document={getElementById:()=>({})},fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11},loading={x:-3,z:4};
+let flowTime=0,flowActive=false;const hud=()=>{};
+state.cash=100000;buyNorthClaim(state);buyNorthClaim(state,true);buyReserve(state);buyReserve(state,true);buyGoldPlant(state);buyGoldClaim(state);
+state.exHired=state.exAuto=state.hired=state.auto=true;selected="watch";
+const inventory=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(state.bucket)+mass(state.load)+state.sold);
+const original=JSON.stringify(Object.entries(state.surface).filter(([k,c])=>{const p=Landscape.coords(+k);return claimContains(state,"original",p.x,p.z)}));
+const before=inventory(),cash=state.cash;
+for(const key of ["northClaim","southClaim","neReserve","seReserve","goldClaim"]){
+ assert(assignClaim(state,key));exPhase="plan";
+ for(let i=0;i<3600&&!state.claimRamps?.[key]?.complete;i++){routingDeadline=performance.now()+12;serviceRampPriority(.05);}
+ assert(state.claimRamps?.[key]?.complete,key+" must automatically receive access: "+exStatus);
+ assert(Terrain.claimRampReady(state,key),key+" must have physically graded access");
+ const r=Terrain.claimRampGeometry(state,key);const start=r.point(0,0),end=r.point(8,0);
+ assert(safeSegment(start,end,state.ex,state.truck),key+" must support machinery driving on the actual ramp");
+ assert(dist(state.ex,start)<7,key+" operator must travel to the work site");
+ const savedEx={...state.ex},savedTruck={...state.truck};
+ Object.assign(state.ex,{x:-30,z:0});Object.assign(state.truck,start,{yaw:0});
+ for(const dest of [end,start]){
+  routingDeadline=performance.now()+12;const path=routeBetween(state.truck,dest,state.ex);assert(path,key+" ramp route");
+  for(let i=0;i<500&&path.length;i++)followRoute(state.truck,path,.05,3,2.5);
+  assert(!path.length&&dist(state.truck,dest)<.06,key+" hauler traverses ramp in both directions");
+ }
+ Object.assign(state.ex,savedEx);Object.assign(state.truck,savedTruck);
+ assert.equal(JSON.stringify(Object.entries(state.surface).filter(([k,c])=>{const p=Landscape.coords(+k);return claimContains(state,"original",p.x,p.z)})),original);
+}
+assert.equal(state.cash,cash);assert(Math.abs(inventory()-before)<1e-6);
+const restored=JSON.parse(JSON.stringify(state));for(const key of ["northClaim","southClaim","neReserve","seReserve","goldClaim"])assert(Terrain.claimRampReady(restored,key)&&restored.claimRamps[key].complete);
+console.log("Separate claim entrances: all five graded, operator travelled, terrain and save inventory conserved.");
+`)(assert);
+
+// Old adjoining claim saves keep their original surveyed tiles; access follows that footprint.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+state.northClaim=true;installClaimTiles(state,claimTiles(state,"northClaim"));
+state.cash=40000;assert.equal(buyReserve(state),null);
+assert.equal(claimBounds(state,"northClaim").z0,-18);
+const inv=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),0);
+const before=inv();
+const old=JSON.stringify(Object.entries(state.surface).filter(([k,c])=>{const p=Landscape.coords(+k);return claimContains(state,"original",p.x,p.z)}));
+for(const key of ["northClaim","neReserve"]){
+ for(let i=0;i<10;i++)assert(Terrain.gradeAccessRamp(state,1/(10-i),false,true,key));
+ assert(Terrain.claimRampReady(state,key));
+ Object.assign(claimAccessRecord(state,key,true),{steps:10,complete:true});
+}
+assert.equal(JSON.stringify(Object.entries(state.surface).filter(([k,c])=>{const p=Landscape.coords(+k);return claimContains(state,"original",p.x,p.z)})),old);
+assert(Math.abs(inv()-before)<1e-7);
+assert(validClaim(JSON.parse(JSON.stringify(state)),56));
+console.log("Legacy adjoining claims keep their tiles and receive separate access without disturbing the original pit.");
 `)(assert);
