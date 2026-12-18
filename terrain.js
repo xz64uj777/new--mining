@@ -87,8 +87,22 @@ const Terrain=(()=>{
     if(n>1e-9){cuts.push({k,c,n});supply+=n;}
    }else if(delta< -1e-9){fills.push({k,n:-delta});demand-=delta;}
   }
+  // If previous excavation left a cut/fill deficit, reuse real loose spoil.
+  // The two stockyards are outside the grading footprint; never create material.
+  const stock=[];
+  if(supply+1e-7<demand){
+   for(const [key,c] of Object.entries(s.surface)){
+    if(mass(c)<=1e-9||c.compacted)continue;
+    const k=+key,{x,z}=coords(k);
+    if(!(rampStock(x,z)||(x>=24&&x<=29.5&&Math.abs(z)>4&&Math.abs(z)<=12)))continue;
+    const n=Math.min(mass(c),demand-supply);
+    stock.push({c,n});supply+=n;
+    if(supply+1e-7>=demand)break;
+   }
+  }
   if(supply+1e-7<demand)return false;
   const cargo={dirt:0,ore:0,gravel:0};
+  for(const q of stock)add(cargo,take(q.c,q.n*fraction));
   for(const q of cuts){
    const c=q.c??(s.surface[q.k]={base:0,dirt:0,ore:0});
    const n=q.n*fraction,loose=Math.min(n,mass(c)),native=n-loose;
@@ -177,12 +191,15 @@ const Terrain=(()=>{
   const pos=mesh.getVerticesData("position"),norm=mesh.getVerticesData("normal"),indices=mesh.getIndices();
   const colors=new Float32Array(pos.length/3*4);
   mesh.setVerticesData("color",colors,true);
-  let last=-1;
+  const vertexKeys=new Int32Array(pos.length/3);
+  for(let i=0;i<pos.length;i+=3)vertexKeys[i/3]=id(pos[i],pos[i+2]);
+  let last=-1,nextRefresh=0;
   return ()=>{
-   if(last===revision)return;
-   last=revision;
+   const now=performance.now();
+   if(last===revision||now<nextRefresh)return;
+   last=revision;nextRefresh=now+125;
    for(let i=0;i<pos.length;i+=3){
-    const k=id(pos[i],pos[i+2]),c=s.surface[k];
+    const k=vertexKeys[i/3],c=s.surface[k];
     pos[i+1]=elevation[k]+height(c);
     const loose=c&&mass(c)>0;
     colors.set(!c||(!loose&&c.base===0)?tint[k]:(loose?(c.gravel||0)>Math.max(c.dirt,c.ore):c.goldBearing&&c.base<=-.4)?[.82,.64,.28,1]:(loose?c.ore>c.dirt:c.iron&&c.base<=-.4)?[.74,.29,.13,1]:loose?[.75,.56,.34,1]:c.base<=-.4?[.44,.43,.4,1]:[.63,.44,.26,1],i/3*4);
@@ -242,3 +259,4 @@ const Terrain=(()=>{
  }
  return {rampFootprint,exitFootprint,rampStock,rampLevel,needsAccessRamp,gradeAccessRamp,onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
 })();
+

@@ -728,13 +728,13 @@ const meshes=[],vec=()=>({x:0,y:0,z:0,copyFromFloats(x,y,z){Object.assign(this,{
 const B={MeshBuilder:{CreateBox:(name,opts,scene)=>({createInstance:()=>{const m={position:vec(),rotation:vec(),scaling:vec(),isVisible:false};meshes.push(m);return m;}})}};
 const scene={},earth={},iron={},goldGravel={};let materialFx;
 `+section('materialFx=(()=>{','blue.emissiveColor=')+`
-assert.equal(meshes.length,132);
+assert.equal(meshes.length,84);
 materialFx.emit("dump",{dirt:1,ore:1,gravel:1},{x:1,y:4,z:1},0,0);
 assert(meshes.some(m=>m.isVisible));
 for(let i=0;i<30;i++){materialFx.emit("truck",{dirt:30,ore:30,gravel:30},{x:1,y:4,z:1},0,0);materialFx.update(.05);}
-assert.equal(meshes.length,132);for(let i=0;i<100;i++)materialFx.update(.05);
+assert.equal(meshes.length,84);for(let i=0;i<100;i++)materialFx.update(.05);
 assert(meshes.every(m=>!m.isVisible));
-console.log("Fixed 132-instance mixed-material pool and gravity-based particle expiry passed.");
+console.log("Fixed 84-instance mixed-material pool and gravity-based particle expiry passed.");
 `)(assert);
 
 // Distinct claim surveys, saved legacy locations, and strict excavation assignment.
@@ -836,4 +836,49 @@ assert.equal($("crewClaims").children[1],current);assert(current.children[2].tex
 assert($("crewHaulers").children[1].children[1].textContent.includes("10 t delivered"));
 $("crewWatch").click();assert(!$("crewPanel").open);assert.equal(selected,"watch");
 console.log("Crew panel: owned claim assignment, persistent selection, live survey, hired roster, delivery stats, and preserved cargo passed.");
+`)(assert);
+
+
+// Regression: request a ramp with hired machines actually standing in the work area.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function operateBucket','function watchView')+
+ section('function withinTravelBounds','function requestRecovery')+
+ section('function dockCandidates','function requestCrewRecovery')+
+ section('function loaderHaulerPhase','function tick(dt)')+
+ section('function loaderPose','function updateLoader')+`
+const document={getElementById:()=>({})},fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11},loading={x:-3,z:4};
+let flowTime=0,flowActive=false;const hud=()=>{};
+state.cash=40000;buyDozer(state);buyLoader(state);
+state.exHired=state.exAuto=state.hired=state.auto=true;selected="watch";state.rampRequested=true;
+Object.assign(state.ex,{x:9,z:0,yaw:0});
+Object.assign(state.truck,{x:16,z:0,yaw:0});
+Object.assign(state.dozer,{x:23,z:0,hired:true,auto:true});
+Object.assign(state.loader,{x:5,z:-3,hired:true,auto:true});
+state.load.dirt=5;state.loader.cargo.ore=1;
+const inv=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(state.bucket)+mass(state.load)+mass(state.loader.cargo));
+const before=inv();
+let cleared=false;
+for(let i=0;i<3600;i++){
+ routingDeadline=performance.now()+12;serviceRampPriority(.05);
+ if(exPhase==="gradeRamp")cleared=true;
+ if(state.pitRamp?.exit)break;
+}
+assert(cleared,"Requested ramp must actively clear hired equipment");
+assert(state.pitRamp?.complete&&state.pitRamp.exit,"Both ramps must be completed with a hired fleet in the way: "+exStatus);
+assert.equal(state.load.dirt,5);assert.equal(state.loader.cargo.ore,1);
+assert(Math.abs(inv()-before)<1e-7,"Ramp work must conserve material and carried cargo");
+console.log("Fleet ramp request: cleared four hired machines, graded both ramps, preserved cargo and material.");
+`)(assert);
+
+// Deficit ramps may reuse real stockpiled spoil rather than abandon a saved request.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+for(let x=3;x<=21;x+=.5)for(let z=-4;z<=4;z+=.5){const k=Landscape.id(x,z);state.surface[k]??={dirt:0,ore:0};state.surface[k].base=-2.6;}
+const inv=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),0);
+assert.equal(Terrain.gradeAccessRamp(state),false,"Without fill, leave terrain unchanged");
+Terrain.deposit(state,{x:-7,z:21},160,0);
+const before=inv();
+assert(Terrain.gradeAccessRamp(state),"Use existing stockpile to meet the fill shortage");
+assert(Math.abs(inv()-before)<1e-7);
+assert(Math.abs(Terrain.sample(state,15,0)-Terrain.rampLevel(15))<1e-6);
+console.log("Ramp fill shortage uses existing stockpile; material balance preserved.");
 `)(assert);
