@@ -830,6 +830,7 @@ assert.equal($("crewClaims").children.length,3);assert.equal($("crewMachines").c
 const cards=$("crewClaims").children,original=cards[0],north=cards[1],btn=north.children[0].children[1];
 assert(original.children[0].children[1].disabled);assert(!btn.disabled);btn.click();
 assert.equal(activeClaim(state),"northClaim");assert.equal(stored.workClaim,"northClaim");assert.equal(mass(state.load),2);assert(sendRequested);
+state.dozer.hired=state.dozer.auto=true;dozerJob={z:-10};dozerRetry=20;assert(purchaseWorkClaim(s=>buyReserve(s,true),"seReserve"));assert.equal(dozerJob,null);assert.equal(dozerRetry,0);assert.equal(activeClaim(state),"seReserve");assert.equal(mass(state.load),2);assert.equal(stored.workClaim,"seReserve");assert(!purchaseWorkClaim(s=>buyReserve(s,true),"seReserve"));assert.equal(activeClaim(state),"seReserve");changeWorkClaim("northClaim");refreshCrews(true);
 const current=$("crewClaims").children[1];assert(current.children[0].children[1].disabled);
 state.surface[Landscape.id(10,-26)].base=-3;refreshCrews(true);
 assert.equal($("crewClaims").children[1],current);assert(current.children[2].textContent.includes("0.4 t removed"));
