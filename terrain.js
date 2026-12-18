@@ -103,7 +103,7 @@ const Terrain=(()=>{
   }
   return false;
  }
- function gradeAccessRamp(s,fraction=1,exitOnly=false){
+ function planAccessRamp(s,exitOnly=false,borrowAllowed=false){
   // A cut/fill plan. Displaced native and loose materials are real cargo; never invent fill.
   const cuts=[],fills=[];let supply=0,demand=0;
   for(let x=exitOnly?21.5:3;x<=(exitOnly?29:21);x+=.5)for(let z=-4;z<=4;z+=.5){
@@ -126,8 +126,28 @@ const Terrain=(()=>{
     if(supply+1e-7>=demand)break;
    }
   }
-  if(supply+1e-7<demand)return false;
+  // When previously sold spoil is gone, cut construction fill from intact
+  // owned quarry shoulders (never from another claim or beneath equipment).
+  // Distribute the borrow across the bench instead of digging isolated holes.
+  const borrow=[];
+  if(borrowAllowed&&supply+1e-7<demand){
+   let available=0;
+   for(let x=3;x<24;x+=.5)for(const side of [-1,1])for(let z=5.5;z<=10.5;z+=.5){
+    const c=s.surface[id(x,side*z)];
+    if(!c||c.iron===undefined||c.compacted)continue;
+    const n=Math.max(0,(c.base+2.8)*unit);
+    if(n>1e-9){borrow.push({c,n});available+=n;}
+   }
+   if(available>0){const ratio=Math.min(1,(demand-supply)/available);for(const q of borrow)q.n*=ratio;supply+=available*ratio;}
+  }
+  return {cuts,fills,stock,borrow,shortage:Math.max(0,demand-supply)};
+ }
+ function rampFillShortage(s,exitOnly=false,borrowAllowed=false){return planAccessRamp(s,exitOnly,borrowAllowed).shortage;}
+ function gradeAccessRamp(s,fraction=1,exitOnly=false,borrowAllowed=false){
+  const {cuts,fills,stock,borrow,shortage}=planAccessRamp(s,exitOnly,borrowAllowed);
+  if(shortage>1e-7)return false;
   const cargo={dirt:0,ore:0,gravel:0};
+  for(const q of borrow){const n=q.n*fraction;add(cargo,nativeCargo(q.c,n));q.c.base-=n/unit;s.dug+=n;}
   for(const q of stock)add(cargo,take(q.c,q.n*fraction));
   for(const q of cuts){
    const c=q.c??(s.surface[q.k]={base:0,dirt:0,ore:0});
@@ -289,6 +309,6 @@ const Terrain=(()=>{
   if(mass(cargo)>0)revision++;
   return cargo;
  }
- return {rampFootprint,exitFootprint,rampStock,rampLevel,needsAccessRamp,rampGradeReady,validateRampFlags,gradeAccessRamp,onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
+ return {rampFootprint,exitFootprint,rampStock,rampLevel,needsAccessRamp,rampGradeReady,validateRampFlags,rampFillShortage,gradeAccessRamp,onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
 })();
 
