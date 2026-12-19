@@ -1085,17 +1085,41 @@ assert.equal(goalsFor(copy).filter(g=>g.done).length,4);
 console.log("Goals track delivery, hiring, fleet, claims, plants and gold from existing state.");
 `)(assert);
 
+// Claim ground identities and old-save migration onto the redesigned map.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+const clean=createModel();Terrain.init(clean);
+assert.equal(clean.mapRev,2);
+const north=claimTiles(clean,"northClaim"),south=claimTiles(clean,"southClaim"),hardRock=claimTiles(clean,"neReserve");
+assert.equal(north.length,14);assert.equal(south.length,14);assert.equal(hardRock.length,6);
+const northOre=north.filter(t=>t.ore).length;
+assert(northOre>0&&northOre<north.length,"North claim mixes topsoil with a few iron seams");
+assert(south.every(t=>t.ore),"South claim carries iron in every block");
+assert(hardRock.every(t=>t.ore),"Reserves are all hard-rock iron blocks");
+assert(goldClaimTiles().length===12&&goldClaimTiles().every(t=>t.gold));
+const old=clean;old.cash=43210;old.hired=true;old.exHired=true;old.northClaim=true;installClaimTiles(old,claimTiles(old,"northClaim"));
+old.truck.x=-3.5;old.sold=12;delete old.mapRev;
+const raw=JSON.stringify(old);assert(!raw.includes("mapRev"));
+const restored=parseSave(raw);
+assert.equal(restored.mapRev,2);assert.equal(restored.cash,43210);assert(restored.hired&&restored.exHired);
+assert.equal(restored.tiles.length,70);assert.equal(restored.sold,12);assert.equal(restored.truck.x,-3.5);
+assert.equal(restored.surface[Landscape.id(10,0)].base,0);
+assert.equal(parseSave(JSON.stringify({...createModel(),cash:77})).mapRev,2);
+console.log("Claim identities (topsoil, iron, hard rock, gold wash) and old-save migration passed.");
+`)(assert);
+
 // Game code lives in game.js; the page carries the guide, goal and backup controls.
 {
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
  assert.equal(html.split("<script").length-1,4);
- assert(html.includes('<script src="game.js?v=77"></script>'));
+ assert(html.includes('<script src="game.js?v=78"></script>'));
+ assert(html.includes('<script src="terrain.js?v=78"></script>'));
+ assert(html.includes('<script src="landscape.js?v=78"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
  for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalList","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
- assert(html.includes("BUILD 77"));
+ assert(html.includes("BUILD 78"));
  console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
 }

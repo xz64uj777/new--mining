@@ -2,10 +2,10 @@
 function createModel(){
  const tiles=[];
  for(let x=4.5;x<=22.5;x+=3)for(let z=-10.5;z<=10.5;z+=3)tiles.push({x,z,h:0,ore:((Math.round(x/3)+Math.round(z/3))%3!==0)});
- return {v:1,cash:12000,sold:0,dug:0,tiles,bucket:{dirt:0,ore:0},load:{dirt:0,ore:0},ex:{x:0,z:0,yaw:Math.PI/2,slew:0,lift:.1,reach:4.5,curl:0,bucketPose:2},truck:{x:-3,z:4,yaw:0,tip:0},auto:false};
+ return {v:1,mapRev:2,cash:12000,sold:0,dug:0,tiles,bucket:{dirt:0,ore:0},load:{dirt:0,ore:0},ex:{x:0,z:0,yaw:Math.PI/2,slew:0,lift:.1,reach:4.5,curl:0,bucketPose:2},truck:{x:-3,z:4,yaw:0,tip:0},auto:false};
 }
 const NORTH_CLAIM_PRICE=6500;
-const CLAIM_NAMES={original:"Original quarry",northClaim:"North claim",southClaim:"South claim",neReserve:"Northeast reserve",seReserve:"Southeast reserve",goldClaim:"Gold prospect"};
+const CLAIM_NAMES={original:"Quarry floor",northClaim:"North topsoil claim",southClaim:"South iron claim",neReserve:"Northeast hard rock",seReserve:"Southeast hard rock",goldClaim:"Gold prospect"};
 function claimBounds(s,key){
  if(key==="original")return {x0:3,x1:24,z0:-12,z1:12};
  if(key==="goldClaim")return {x0:33,x1:39,z0:-9,z1:9};
@@ -46,7 +46,12 @@ function recordHaulDelivery(s,id,tons,cash){
 }
 function claimTiles(s,key){
  const b=claimBounds(s,key),tiles=[],reserve=key==="neReserve"||key==="seReserve";
- for(let x=b.x0+1.5;x<b.x1;x+=3)for(let z=b.z0+1.5;z<b.z1;z+=3)tiles.push({x,z,h:0,ore:reserve||((Math.round(x/3)+Math.round(z/3))%3!==0)});
+ // Claim identity: north is shallow topsoil with sparse iron, south is rich iron, reserves are hard rock.
+ for(let x=b.x0+1.5;x<b.x1;x+=3)for(let z=b.z0+1.5;z<b.z1;z+=3){
+  const i=Math.round(x/3),j=Math.round(z/3);
+  const ore=reserve||key==="southClaim"||(key==="northClaim"?(i+j)%3===0:((i+j)%3!==0));
+  tiles.push({x,z,h:0,ore});
+ }
  return tiles;
 }
 const RESERVE_PRICE=9000,CONVEYOR_PRICE=9500,WASH_PLANT_PRICE=18000;
@@ -325,13 +330,21 @@ function discharge(s,dt,auto=false){
  return amount;
 }
 function save(show=true){try{localStorage.setItem(key,JSON.stringify(state));dirty=false;if(show)say("Quarry saved on this device.")}catch(e){if(show)say("Browser storage unavailable.")}}
+const MAP_REV=2;
+function migrateSave(saved){
+ // Old saves keep their cash, fleet, claims and dug ground. Mark the new map and fill any missing base cells.
+ if((saved.mapRev||1)>=MAP_REV)return saved;
+ saved.mapRev=MAP_REV;
+ Terrain.init(saved);
+ return saved;
+}
 function parseSave(raw){
  let saved;
  try{saved=JSON.parse(raw)}catch(e){throw Error("Save text is not valid. Paste the full save text.")}
  if(!saved||typeof saved!=="object"||saved.v!==1)throw Error("This text is not a Living Mine save.");
  if(!validClaim(saved,createModel().tiles.length))throw Error("This save has missing or extra mine areas, so it was not loaded.");
  if(!saved.ex||!saved.truck||!saved.bucket||!saved.load)throw Error("This save is missing machines or cargo, so it was not loaded.");
- return saved;
+ return migrateSave(saved);
 }
 const GOALS=[
  {id:"firstLoad",title:"Deliver 25 t to the hopper",detail:"Scoop with Excavator 01, dump into Hauler 01, then tip at the blue hopper pad.",text:s=>fmtT(Math.min(s.sold||0,25))+" / 25 t",done:s=>(s.sold||0)>=25},
@@ -480,7 +493,7 @@ for(let i=0;i<7;i++)box("road mark",1.4,.025,.15,-5-i*4,.09,11,white);
 for(const z of [-11.8,11.8])box("stockpile end marker",4,.035,.13,26,.03,z,gold);
 for(const x of [24.1,28])for(let z=-10;z<=10;z+=2)box("stockpile side marker",.13,.035,.65,x,.03,z,gold);
 // Surveyed claim corners are markers, not physical barriers. Place signs at the actual parcel edges.
-const claimSpecs=Object.keys(CLAIM_NAMES).filter(k=>k!=="original").map(key=>({key,label:CLAIM_NAMES[key].toUpperCase(),...claimBounds(state,key),color:key==="goldClaim"?"#ffd05a":key.includes("Reserve")?"#72caff":"#59e0a1"}));
+const claimSpecs=Object.keys(CLAIM_NAMES).filter(k=>k!=="original").map(key=>({key,label:CLAIM_NAMES[key].toUpperCase(),...claimBounds(state,key),color:key==="goldClaim"?"#ffd05a":key.includes("Reserve")?"#a9c7e8":key==="southClaim"?"#ff8a5c":"#9fd07a"}));
 const claimMarkers=claimSpecs.map(spec=>{
  const root=new B.TransformNode(spec.label+" survey",scene),paint=mat(spec.label+" stake paint",spec.color);
  paint.emissiveColor=B.Color3.FromHexString(spec.color).scale(.24);

@@ -4,6 +4,8 @@ A browser-based 3D open-pit mining game, built with Babylon.js. You run a small 
 
 Play online: <https://xz64uj777.github.io/new--mining/>
 
+The first map has five ground zones: a warm quarry floor, dark topsoil claim, red iron claim, grey hard-rock reserves and a pale gold gravel wash. The game keeps the original layout so old saves open with their cash, fleet and dug ground.
+
 ## Run locally
 
 There is no build step. The game is plain HTML, CSS and JavaScript. Serve the folder with any static file server:
