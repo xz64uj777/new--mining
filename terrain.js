@@ -271,7 +271,9 @@ const Terrain=(()=>{
   return total;
  }
  function render(B,scene,s){
-  const mesh=B.MeshBuilder.CreateGround("terrain",{width:halfX*2,height:halfZ*2,subdivisionsX:halfX*4,subdivisionsY:halfZ*4,updatable:true},scene);
+  // Lower subdivisions (2x instead of 4x) for mobile performance.
+  // ~9k vertices vs previous ~36k. Still dense enough for half-metre material grid.
+  const mesh=B.MeshBuilder.CreateGround("terrain",{width:halfX*2,height:halfZ*2,subdivisionsX:halfX*2,subdivisionsY:halfZ*2,updatable:true},scene);
   mesh.material=new B.StandardMaterial("strata",scene);
   mesh.material.specularColor=B.Color3.Black();
   Landscape.horizon(B,scene,mesh.material);
@@ -283,8 +285,9 @@ const Terrain=(()=>{
   let last=-1,nextRefresh=0;
   return ()=>{
    const now=performance.now();
+   // 200 ms throttle (was 125) – full position/normal/color rebuild is still the hot path on phones.
    if(last===revision||now<nextRefresh)return;
-   last=revision;nextRefresh=now+125;
+   last=revision;nextRefresh=now+200;
    const claimRoads=Object.entries(s.claimRamps||{}).filter(([key,r])=>r?.steps>0||r?.complete).map(([key])=>claimRampGeometry(s,key));
    for(let i=0;i<pos.length;i+=3){
     const k=vertexKeys[i/3],c=s.surface[k];
