@@ -300,11 +300,11 @@ const Terrain=(()=>{
   }
   rebuild(); // initial bake
 
-  let last=revision, nextRefresh=performance.now()+400; // delay first dynamic refresh
+  let last=revision, nextRefresh=performance.now()+500; // delay first dynamic refresh
   return ()=>{
    const now=performance.now();
    if(last===revision||now<nextRefresh)return;
-   last=revision;nextRefresh=now+200;
+   last=revision;nextRefresh=now+400; // 400 ms between rebuilds – less hitching on mobile
    rebuild();
   };
  }
