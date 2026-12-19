@@ -79,7 +79,7 @@
 #hud.watching #tipUp,#hud.watching #tipDown{display:none}
 button[hidden]{display:none!important}
 @media(pointer:coarse) and (hover:none){#hud.watching footer{gap:6px;padding-bottom:5px}}
-dialog{width:min(470px,92vw);max-height:85vh;max-height:85dvh;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:#192832;color:#eaf0f2;border:1px solid #657582;border-radius:12px;padding:18px;box-shadow:0 12px 50px #0008}dialog::backdrop{background:#0009}dialog button,dialog summary{touch-action:pan-y}.dealer-head{display:flex;justify-content:space-between;align-items:center;gap::center;gap:8px}dialog h2{font-size:20px;margin:4px 0}dialog h3{font-size:14px;margin:18px 0 6px}.dealer-offer,.fleet-row{border:1px solid #52616b;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:7px;margin:7px 0}.fleet-row{flex-direction:row;align-items:center;justify-content:space-between}.fleet-row small,.dealer-note,.dealer-offer span{color:#b6c4cc;font-size:12px}.dealer-note{line-height:1.4}#dealerMessage{color:#ffce75;min-height:18px}#dealerCash{font-weight:bold;color:#ffce75}
+dialog{width:min(470px,92vw);max-height:85vh;max-height:85dvh;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:#192832;color:#eaf0f2;border:1px solid #657582;border-radius:12px;padding:18px;box-shadow:0 12px 50px #0008}dialog::backdrop{background:#0009}dialog button,dialog summary{touch-action:pan-y}.dealer-head{display:flex;justify-content:space-between;align-items:center;gap:8px}dialog h2{font-size:20px;margin:4px 0}dialog h3{font-size:14px;margin:18px 0 6px}.dealer-offer,.fleet-row{border:1px solid #52616b;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:7px;margin:7px 0}.fleet-row{flex-direction:row;align-items:center;justify-content:space-between}.fleet-row small,.dealer-note,.dealer-offer span{color:#b6c4cc;font-size:12px}.dealer-note{line-height:1.4}#dealerMessage{color:#ffce75;min-height:18px}#dealerCash{font-weight:bold;color:#ffce75}
 dialog [hidden]{display:none!important}.dealer-offer .dealer-offer{margin:2px 0;padding:8px;background:#142029}.market-rate{font-size:24px;color:#ffce75;font-variant-numeric:tabular-nums}.market-load{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid #52616b}.market-load span{color:#b6c4cc}.market-load b{white-space:nowrap}.fleet-row{flex-wrap:wrap}
  /* Compact, grouped controls with a dedicated settings panel. */
 .mainbar{align-items:center;gap:8px;pointer-events:none}
@@ -111,8 +111,131 @@ dialog [hidden]{display:none!important}.dealer-offer .dealer-offer{margin:2px 0;
 .options-content{flex:0 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
 #optionsPanel .option-row{padding:8px 0}
 #optionsPanel .option-row:last-child{border-bottom:0}
-#optionsMessage{margin:0;min-height:0;max-height: overflow:auto}#optionsMessage:empty{display:none}
+#optionsMessage{margin:0;min-height:0;max-height:20vh;overflow:auto}#optionsMessage:empty{display:none}
 #fleetDiagnostics{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 ui-monospace,monospace;color:#b6c4cc;margin:0;padding:9px;background:#142029;border:1px solid #52616b;border-radius:7px}
 @media(max-width:360px){.options-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}#optionsPanel .slider-option{flex-wrap:wrap;gap:4px}#optionsPanel .slider-option .range-setting{flex:1 1 100%}}
-@media(max-height:340px){#optionsPanel[open]{padding:8px;gap:5px}.options-tabs button{min-height:30px}
-<!-- FULL CONTENT CONTINUES - this is a recovery; the real push uses the complete file from artifacts -->
+@media(max-height:340px){#optionsPanel[open]{padding:8px;gap:5px}.options-tabs button{min-height:30px}.options-paused{font-size:10px}#optionsPanel .option-row{padding:5px 0}}
+/* Separate dealership sections; only the selected content scrolls while production continues. */
+#dealerPanel[open]{display:flex;flex-direction:column;overflow:hidden;max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);gap:8px;padding:12px}
+#dealerPanel .dealer-head,#dealerCash,#dealerMessage,.dealer-tabs{flex:none}
+#dealerTitle,#dealerCash{margin:0}
+.dealer-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.dealer-tabs button{min-width:0;min-height:38px;padding:6px 2px;font-size:11px;white-space:normal}
+.dealer-tabs button[aria-pressed="true"]{background:#d99a43;color:#101c24;border-color:#ffd083}
+#dealerContent{min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+#dealerContent h3{margin:12px 0 6px;color:#ffce75}
+#dealerContent section>h3:first-child{margin-top:0}
+#dealerContent .dealer-offer{padding:10px}
+#dealerMessage{min-height:0;max-height:18vh;overflow:auto}
+#dealerMessage:empty{display:none}
+.dealer-wide{width:100%}
+@media(max-width:340px){.dealer-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-height:340px){#dealerPanel[open]{padding:8px;gap:4px}.dealer-tabs button{min-height:32px}}
+#crewPanel{width:min(560px,94vw);padding:14px}
+#crewPanel[open]{display:flex;flex-direction:column;max-height:calc(100dvh - 20px);overflow:hidden;gap:10px}
+#crewPanel .dealer-head{flex:none}#crewPanel h2{margin:0}
+#crewContent{min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.crew-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 12px}
+.crew-summary div{background:#142029;border:1px solid #52616b;border-radius:8px;padding:8px}
+.crew-summary small,.crew-note,.crew-detail{display:block;font-size:11px;color:#bdc9cf;line-height:1.4}
+.crew-summary b{display:block;margin-top:3px;font-size:15px;color:#ffce75;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#crewContent h3{font-size:14px;margin:14px 0 7px;color:#ffce75}
+.crew-card{border:1px solid #52616b;border-radius:8px;padding:9px;margin:6px 0;background:#142029}
+.crew-card.current{border-color:#e6a638}
+.crew-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.crew-row b{min-width:0;overflow-wrap:anywhere}
+.crew-row button{min-height:35px;flex:none;padding:6px 10px;font-size:12px}
+.crew-meter{height:5px;border-radius:4px;background:#394956;overflow:hidden;margin:7px 0}
+.crew-meter>span{display:block;height:100%;background:#e6a638}
+.crew-state{font-size:11px;white-space:nowrap;color:#a3d1ad}
+.crew-state.inactive{color:#b6c4cc}
+.crew-note{margin:6px 0 10px}
+.crew-actions{display:flex;gap:8px;flex-wrap:wrap}.crew-actions button{flex:1;min-height:40px}
+
+#goalNow{margin-top:8px;padding-top:7px;border-top:1px solid #52616b}
+#goalNow b{display:block;font-size:12px}
+#goalNow small{display:block;color:#a8d5b1;font-size:11px;margin-top:2px}
+#saveBox{margin:4px 0 12px}
+#saveText{width:100%;min-height:96px;resize:vertical;background:#142029;color:#eaf0f2;border:1px solid #657582;border-radius:8px;padding:8px;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+#loadSave{margin-top:8px;width:100%}
+.goal-list{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
+.goal-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid #52616b;border-radius:8px;background:#142029}
+.goal-list li>div{min-width:0}
+.goal-list li b{display:block;font-size:12px}
+.goal-list li small{display:block;color:#9fb0ba;font-size:11px;margin-top:2px;line-height:1.35}
+.goal-list li>span{color:#bdc9cf;font-size:11px;white-space:nowrap}
+.goal-list li.done{border-color:#5d8c68}
+.goal-list li.done b,.goal-list li.done>span{color:#a8d5b1}
+.guide-steps{margin:6px 0 10px;padding-left:20px;line-height:1.55}
+.guide-steps li{margin:6px 0}
+.guide-steps b{color:#ffce75}
+</style></head><body><canvas id="world" tabindex="0" aria-label="Mining simulation"></canvas>
+<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub" id="buildVersion">BUILD 76 · GUIDE, GOALS, SAVE BACKUP</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Excavator</small><b id="bucket"></b></div><div class="stat" id="loaderLoadStat" hidden><small>Loader</small><b id="loaderLoad"></b></div><div class="stat"><small id="cargoLabel">Hauler 01</small><b id="cargo"></b></div><div class="stat" id="extraLoadStat1" hidden><small id="extraLoadLabel1"></small><b id="extraLoad1"></b></div><div class="stat" id="extraLoadStat2" hidden><small id="extraLoadLabel2"></small><b id="extraLoad2"></b></div><div class="stat" id="extraLoadStat3" hidden><small id="extraLoadLabel3"></small><b id="extraLoad3"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div><div class="stat" id="goldStat" hidden><small>Gold recovered</small><b id="goldRecovered"></b></div></div></header>
+<div class="panel"><div class="sectionlabel">WORK ORDER · 01</div><b id="objective">Deliver your first load</b><div id="message" role="status">Lower the open bucket to the ground, then curl left to scoop. Raise, swing over the hauler and uncurl right to dump.</div><div class="legend"><span>■ Brown: topsoil</span><span>■ Rust: iron</span><span id="goldLegend" hidden><b style="color:#d9ac4d">■</b> Gold gravel (east)</span><span><b style="color:#289cff">■</b> Blue: hopper approach</span></div><div id="detail"></div><div id="goalNow"><div class="sectionlabel">NEXT GOAL</div><b id="goalTitle"></b><small id="goalProgress"></small></div></div>
+<footer><div class="wide mainbar"><div class="control-group"><button id="exSelect">Excavator 01</button><button id="truckSelect">Hauler 01</button><button id="truckSelectAlt1" hidden></button><button id="truckSelectAlt2" hidden></button><button id="truckSelectAlt3" hidden></button><button id="dozerSelect" hidden>Dozer 01</button><button id="loaderSelect">Buy loader</button><button id="watchSelect">Watch all</button></div><div class="control-group operators"><button id="auto">Hire truck driver $500</button><button id="autoEx">Hire excavator $750</button><button id="autoDozer" hidden>Hire dozer operator $750</button><button id="autoLoader" hidden>Hire loader operator $750</button></div><div class="control-group management"><button id="dealer">Equipment</button><button id="crews">Crews</button><button id="market">Market</button><button id="guide">Guide</button><button id="options">⚙ Options</button></div><button id="quickRecover" class="action" hidden>Recover hauler</button></div>
+<div class="controls"><span class="sectionlabel">DRIVE</span><button data-hold="w">▲</button><button data-hold="s">▼</button><button data-hold="a">↶</button><button data-hold="d">↷</button></div><div class="controls" id="arm"><span class="sectionlabel">ARM</span><button data-hold="q">Swing L</button><button data-hold="e">Swing R</button><button data-hold="r">Raise</button><button data-hold="f">Lower</button><button data-hold="z">Retract</button><button data-hold="x">Extend</button><button data-hold="j">Curl</button><button data-hold="k">Dump</button></div>
+<div class="wide" id="dozerTools" hidden><button data-hold="r">Blade ↑</button><button data-hold="f">Blade ↓</button><button data-hold="j">Ripper ↓</button><button data-hold="k">Ripper ↑</button></div><div class="wide" id="loaderTools" hidden><button data-hold="r">Lift ↑</button><button data-hold="f">Lift ↓</button><button data-hold="j">Curl</button><button data-hold="k">Dump</button></div><div class="mobile-controls" id="mobileControls" aria-label="Mobile equipment controls">
+<div class="stick-unit"><div class="stick-title" id="leftTitle">Left joystick</div><div id="leftStick" class="joystick" role="group" aria-label="Left joystick"><span class="knob"></span></div><div class="stick-help" id="leftHelp">Swing · stick in/out</div></div>
+<div class="track-bank"><div class="track-title">Tracks</div><div class="track-pair"><div class="track-channel"><div id="trackLeft" class="track-lever" role="group" aria-label="Left track lever"><span class="knob"></span></div>L</div><div class="track-channel"><div id="trackRight" class="track-lever" role="group" aria-label="Right track lever"><span class="knob"></span></div>R</div></div><div class="stick-help">Fwd / rev</div></div>
+<div class="stick-unit" id="rightUnit"><div class="stick-title" id="rightTitle">Right joystick</div><div id="rightStick" class="joystick" role="group" aria-label="Right joystick: boom and bucket curl"><span class="knob"></span></div><div class="stick-help" id="rightHelp">Boom · left curl / right dump</div></div>
+</div>
+<div class="wide"><button class="action" id="tipUp" data-hold="u" hidden>▲ RAISE BED</button><button id="tipDown" data-hold="i" hidden>▼ LOWER BED</button><button id="sendTruck" hidden>Send partial load</button></div><div class="wide help">WASD drive · Q/E slew · R/F lift · Z/X reach · J/K curl/dump · U/I raise/lower truck bed · 1/2 switch · 3 watch · C camera · drag to orbit · scroll to zoom</div></footer></div><dialog id="optionsPanel" aria-labelledby="optionsTitle">
+<div class="dealer-head"><div><h2 id="optionsTitle">Options</h2><p class="options-paused">Mine paused here · resumes on Done</p></div><button id="optionsClose">Done</button></div>
+<div class="options-tabs" role="group" aria-label="Options sections">
+<button id="optionsTabControls" aria-controls="optionControls" aria-pressed="true">Controls</button>
+<button id="optionsTabFleet" aria-controls="optionFleet" aria-pressed="false">Fleet</button>
+<button id="optionsTabDiagnostics" aria-controls="optionDiagnostics" aria-pressed="false">Diagnostics</button>
+<button id="optionsTabCareer" aria-controls="optionCareer" aria-pressed="false">Career</button>
+</div><div id="optionsContent" class="options-content">
+<section id="optionControls" aria-labelledby="optionsTabControls">
+<div class="option-row slider-option"><div><b>Manual sensitivity</b><small>Does not affect AI operators</small></div><div class="range-setting"><input id="sensitivity" aria-label="Manual control sensitivity" type="range" min="25" max="150" step="5"><output id="sensitivityValue"></output></div></div>
+<div class="option-row slider-option"><div><b>Camera sensitivity</b><small>Orbit, pan and zoom speed</small></div><div class="range-setting"><input id="cameraSensitivity" aria-label="Camera sensitivity" type="range" min="10" max="150" step="5"><output id="cameraSensitivityValue"></output></div></div>
+<div class="option-row"><div><b>Camera mode</b><small>Cycle available views</small></div><button id="camera">Camera: orbit</button></div></section>
+<section id="optionFleet" aria-labelledby="optionsTabFleet" hidden>
+<div class="option-row"><div><b>Restart automation</b><small>Resume hired operators</small></div><button id="resumeFleet" hidden>Resume operators</button></div>
+<div class="option-row"><div><b>Pit access ramp</b><small id="rampStatus">Access for the assigned claim</small></div><button id="requestRamp">Prepare ramp</button></div>
+<div class="option-row"><div><b>Vehicle recovery</b><small>Move assigned hauler to safe ground; keep cargo</small></div><button id="recoverTruck">Recover hauler</button></div>
+<div class="option-row"><div><b>Recover entire crew</b><small>Reposition machines without losing material</small></div><button id="recoverCrew" class="action">Recover crew</button></div></section>
+<section id="optionDiagnostics" aria-labelledby="optionsTabDiagnostics" hidden><pre id="fleetDiagnostics"></pre></section>
+<section id="optionCareer" aria-labelledby="optionsTabCareer" hidden>
+<div class="option-row"><div><b>Save progress</b><small>Stored on this device</small></div><button id="save">Save</button></div>
+<div class="option-row"><div><b>Export save</b><small>Show this quarry as text to back it up or move it</small></div><button id="exportSave">Export save</button></div>
+<div class="option-row"><div><b>Import save</b><small>Paste saved text to load it on this device</small></div><button id="importSave">Import save</button></div>
+<div id="saveBox" hidden><textarea id="saveText" aria-label="Save text" spellcheck="false" placeholder="Paste saved text here"></textarea><button id="loadSave" class="action">Load this save</button></div>
+<div class="option-row"><div><b>Start over</b><small>Erases this quarry after confirmation</small></div><button id="reset" class="danger">Reset quarry</button></div></section>
+</div><p id="optionsMessage" role="status"></p></dialog><dialog id="dealerPanel" aria-labelledby="dealerTitle">
+<div class="dealer-head"><h2 id="dealerTitle">Equipment &amp; mine</h2><button id="dealerClose">Close</button></div>
+<p id="dealerCash"></p><div class="dealer-tabs" role="group" aria-label="Equipment and mine sections"><button id="dealerTabBuy" aria-controls="dealerSectionBuy" aria-pressed="true">Buy</button><button id="dealerTabFleet" aria-controls="dealerSectionFleet" aria-pressed="false">Fleet</button><button id="dealerTabUpgrades" aria-controls="dealerSectionUpgrades" aria-pressed="false">Upgrades</button><button id="dealerTabClaims" aria-controls="dealerSectionClaims" aria-pressed="false">Claims</button><button id="dealerTabPlants" aria-controls="dealerSectionPlants" aria-pressed="false">Plants</button></div>
+<div id="dealerMessage" role="status"></div><div id="dealerContent">
+<section id="dealerSectionBuy" aria-labelledby="dealerTabBuy"><h3>Buy equipment</h3><div class="dealer-offer"><b>Haul truck</b><span>16 t standard · 24 t with fleet upgrade · hydraulic tipping bed · manual or hired driver</span><button class="action" id="buyHauler">Buy hauler · $4,500</button></div><div class="dealer-offer"><b>Tracked bulldozer</b><span>Working grading blade · rear ripper · manual or hired operator</span><button class="action" id="buyDozer">Buy dozer · $6,500</button></div><div class="dealer-offer"><b>Wheel loader</b><span>3-ton bucket · loose material recovery · manual or hired operator</span><button class="action" id="buyLoader">Buy loader · $5,000</button></div><div class="dealer-offer"><b>32-tonne rigid mining truck</b><span>Fourth fleet slot · distinct heavy quarry truck · manual or hired driver · requires fleet upgrade</span><button class="action" id="buyMineTruck">Buy mining truck · $35,000</button></div></section>
+<section id="dealerSectionFleet" aria-labelledby="dealerTabFleet" hidden><h3>Your equipment</h3><div class="dealer-offer"><b>Excavator 01</b><span id="exFleetInfo"></span><button id="driveFleetEx">Drive excavator</button><button id="hireFleetEx">Hire operator · $750</button></div><div id="ownedDozer" class="dealer-offer" hidden><b>Bulldozer 01</b><span id="dozerFleetInfo"></span><button id="driveFleetDozer">Drive dozer</button><div id="dozerHireRow" class="option-row" hidden><div><b>Dozer operator</b><small id="dozerOperatorStatus">Not hired</small></div><button id="hireDozer">Hire operator · $750</button></div></div><div id="ownedLoader" class="dealer-offer" hidden><b>Wheel loader 01 (payloader)</b><span id="loaderFleetInfo"></span><button id="driveFleetLoader">Drive loader</button><div id="loaderHireRow" class="option-row" hidden><div><b>Loader operator</b><small id="loaderOperatorStatus">Not hired</small></div><button id="hireLoader">Hire operator · $750</button></div></div><h3>Haulers</h3><div id="fleetList"></div><button id="dealerFleetTools" class="dealer-wide">Recovery &amp; pit access</button><p class="dealer-note">Hire a driver for each truck. Taking manual control pauses that driver; lower the bed before switching.</p></section>
+<section id="dealerSectionUpgrades" aria-labelledby="dealerTabUpgrades" hidden><h3>Excavator</h3><div class="dealer-offer"><b>Heavy-duty excavator bucket</b><span>4 → 6 tonnes per scoop · actual yield depends on the digging face</span><button class="action" id="buyExBucket">Upgrade excavator · $12,000</button></div><div id="dozerUpgradeGroup" hidden><h3>Bulldozer</h3><div class="dealer-offer"><b>High-force blade</b><span>40% higher maximum grading throughput · same safe ground and stockpile limits</span><button class="action" id="buyDozerBlade">Upgrade blade · $6,000</button></div><div class="dealer-offer"><b>Heavy-duty ripper</b><span>35% higher maximum ripping rate · same ripping depth and terrain limits</span><button class="action" id="buyDozerRipper">Upgrade ripper · $7,500</button></div></div><div id="loaderUpgradeGroup" hidden><h3>Wheel loader</h3><div class="dealer-offer"><b>High-capacity loader bucket</b><span>3 → 4 tonnes per scoop · manual and hired operator</span><button class="action" id="buyLoaderBucket">Upgrade bucket · $3,200</button></div><div class="dealer-offer"><b>Heavy-duty loader bucket</b><span>4 → 6 tonnes per scoop · requires the first loader bucket upgrade</span><button class="action" id="buyHeavyLoader">Upgrade loader · $8,000</button></div></div><h3>Haul fleet</h3><div class="dealer-offer"><b>High-capacity haul fleet</b><span>16 → 24 tonnes per truck · existing and future haulers · drivers and cargo retained</span><button class="action" id="buyHaulFleet">Upgrade fleet · $24,000</button></div></section>
+<section id="dealerSectionClaims" aria-labelledby="dealerTabClaims" hidden><h3>Work site</h3><div class="dealer-offer"><b>Active excavation claim</b><span>New purchases automatically dispatch the excavation crew. Change the active site here at any time.</span><select id="activeClaim" aria-label="Active excavation claim" style="width:100%;padding:10px;background:#263440;color:#fff;border:1px solid #607585;border-radius:8px"><option id="claimOptoriginal" value="original">Original quarry</option><option id="claimOptnorthClaim" value="northClaim">North claim</option><option id="claimOptsouthClaim" value="southClaim">South claim</option><option id="claimOptneReserve" value="neReserve">Northeast reserve</option><option id="claimOptseReserve" value="seReserve">Southeast reserve</option><option id="claimOptgoldClaim" value="goldClaim">Gold prospect</option></select></div><h3>Iron quarry expansion</h3><div class="dealer-offer"><b>Northern claim · 126 m²</b><span>14 fresh dig blocks · separate northern site · shared haul plant</span><button class="action" id="buyNorthClaim">Buy north claim · $6,500</button></div><div class="dealer-offer"><b>Southern claim · 126 m²</b><span>14 fresh dig blocks · separate southern site · shared haul plant</span><button class="action" id="buySouthClaim">Buy south claim · $6,500</button></div><div class="dealer-offer"><b>Northeast iron reserve · 54 m²</b><span>6 rich iron blocks · requires northern claim · east bypass retained</span><button class="action" id="buyNE">Buy northeast reserve · $9,000</button></div><div class="dealer-offer"><b>Southeast iron reserve · 54 m²</b><span>6 rich iron blocks · requires south claim · east bypass retained</span><button class="action" id="buySE">Buy southeast reserve · $9,000</button></div><h3>Gold prospect</h3><div class="dealer-offer"><b>East gold prospect · 108 m²</b><span>12 marked blocks beyond the iron quarry · gravel beneath topsoil · requires gold plant</span><button class="action" id="buyGoldClaim">Buy gold prospect · $20,000</button><button id="goldFocus" hidden>Prioritize gold mining</button></div></section>
+<section id="dealerSectionPlants" aria-labelledby="dealerTabPlants" hidden><h3>Iron &amp; material processing</h3><div class="dealer-offer"><b>Receiving hopper ore sorter</b><span>Iron ore $170 → $204/t · dirt unchanged · all receiving routes</span><button class="action" id="buyOreSorter">Install ore sorter · $4,500</button></div><div class="dealer-offer"><b>Heavy-duty conveyor</b><span>Receiving throat 7 → 10.5 t/s · apron recovery 1.2 → 3.6 t/s · processes spilled material</span><button class="action" id="buyConveyor">Install conveyor · $9,500</button></div><div class="dealer-offer"><b>Iron ore washing plant</b><span>Sorted iron $204 → $260/t · requires ore sorter · all sale routes</span><button class="action" id="buyWash">Build washing plant · $18,000</button></div><h3>Gold processing</h3><div class="dealer-offer"><b>Gold recovery plant</b><span>Processes gold-bearing gravel from the shared hopper · 1.5 t/s · 65% recovery</span><button class="action" id="buyGoldPlant">Build gold plant · $16,000</button></div><div class="dealer-offer"><b>High-recovery sluice</b><span>65% → 90% recovered gold · 1.5 → 3 t/s · requires gold plant</span><button class="action" id="buyGoldSluice">Upgrade sluice · $12,000</button></div></section>
+</div></dialog><dialog id="crewPanel" aria-labelledby="crewTitle">
+<div class="dealer-head"><div><h2 id="crewTitle">Mine crews</h2><p class="options-paused">Production continues while you manage the site</p></div><button id="crewClose">Done</button></div>
+<div id="crewContent">
+<div class="crew-summary"><div><small>Operators hired</small><b id="crewHired">0</b></div><div><small>Delivered · career</small><b id="crewSold">0 t</b></div><div><small>Cash available</small><b id="crewCash">$0</b></div></div>
+<h3>Claim assignments</h3><div id="crewClaims"></div><p class="crew-note">One excavation crew currently rotates between owned claims. Survey figures count native material removed, including grading, using your existing terrain.</p>
+<h3>Excavation &amp; support crew</h3><div id="crewMachines"></div>
+<h3>Haul dispatch</h3><div id="crewHaulers"></div><p class="crew-note">Truck totals start in Build 69. Direct hopper sales exclude gold recovery paid later and material tipped onto the ground.</p>
+<div class="crew-actions"><button id="crewDealer">Manage fleet</button><button id="crewWatch" class="action">Watch operations</button></div>
+</div></dialog><dialog id="marketPanel" aria-labelledby="marketTitle"><div class="dealer-head"><h2 id="marketTitle">Material market</h2><button id="marketClose">Close</button></div>
+<div class="dealer-offer"><b>Topsoil / dirt</b><strong id="dirtRate" class="market-rate"></strong><span>Paid per tonne delivered</span></div>
+<div class="dealer-offer"><b>Iron ore</b><strong id="oreRate" class="market-rate"></strong><span id="oreRateInfo"></span></div>
+<div class="dealer-offer"><b>Gold-bearing gravel</b><strong id="gravelRate" class="market-rate"></strong><span id="goldRateInfo"></span><span id="goldFeedInfo"></span></div><h3>Estimated value of current loads</h3><div id="marketLoads"></div><p class="dealer-note">Gross sales at the current in-game rates. Mixed loads are valued by their actual material content; dirt and iron pay on delivery, gold pays as it is recovered. Gold has a fictional fixed grade and price in this game.</p></dialog><dialog id="guidePanel" aria-labelledby="guideTitle">
+<div class="dealer-head"><div><h2 id="guideTitle">First day at the quarry</h2><p class="options-paused">Open this guide any time with the Guide button</p></div><button id="guideClose">Start mining</button></div>
+<div id="guideContent">
+<h3>Your first load</h3>
+<ol class="guide-steps">
+<li><b>Scoop.</b> Keep Excavator 01 selected (key 1). Drive to a brown or rust cliff with W A S D. Lower the bucket with F, then hold J to curl and scoop material.</li>
+<li><b>Dump.</b> Raise the bucket with R. Swing with Q or E until the bucket is over the hauler bed. Hold K to dump.</li>
+<li><b>Sell.</b> Press 2 to drive Hauler 01. Follow the dirt road west to the blue hopper pad. Stop on the pad and hold U to raise the bed. Lower it with I before you drive away.</li>
+<li><b>Grow.</b> Spend cash in Equipment on a second hauler, operators, upgrades and new claims. Hired crews keep working while you watch.</li>
+</ol>
+<p class="dealer-note">Keys: WASD drive · Q/E swing · R/F lift · Z/X reach · J/K curl or dump · U/I truck bed · 1/2/3 select machine · C camera. On a phone, use the on-screen sticks and buttons.</p>
+<h3>Goals</h3>
+<p class="dealer-note">Goals follow your progress. No extra step is needed to finish them.</p>
+<ul id="goalList" class="goal-list"></ul>
+</div></dialog><div id="error" role="alert"></div>
+<script src="https://cdn.babylonjs.com/v9.40.0/babylon.js"></script><script src="landscape.js?v=68"></script><script src="terrain.js?v=76"></script><script src="game.js?v=76"></script></script></body></html>

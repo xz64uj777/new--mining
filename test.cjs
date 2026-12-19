@@ -1,5 +1,5 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const script=fs.readFileSync('index.html','utf8').split('<script>')[1].split('function start()')[0];
+const script=fs.readFileSync('game.js','utf8').split('function start()')[0];
 new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+'\n'+script+`
 const s=state;
 const inventory=()=>Object.values(s.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(s.bucket)+mass(s.load)+s.sold);
@@ -38,7 +38,7 @@ for(const ripped of [false,true]){
 }
 `)(assert);
 
-const game=fs.readFileSync('index.html','utf8').split('<script>')[1].split('</script>')[0];
+const game=fs.readFileSync('game.js','utf8');
 const section=(start,end)=>game.slice(game.indexOf(start),game.indexOf(end,game.indexOf(start)));
 new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
  section('function ground(', '\n')+section('function withinTravelBounds','const PRODUCTIVE_SCOOP')+
@@ -1052,3 +1052,50 @@ new Function('assert',`
  }
  console.log("Equipment tabs separate all controls, preserve transaction feedback, and reset scrolling.");
  `)(assert);
+
+// Save backup text is validated before it can replace a quarry.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`const s=createModel();
+const copy=parseSave(JSON.stringify(s));
+assert.equal(copy.v,1);assert.equal(copy.cash,12000);assert.equal(copy.tiles.length,56);
+for(const bad of ["","not json","{}",JSON.stringify({...s,v:2}),JSON.stringify({...s,tiles:[]}),JSON.stringify({...s,ex:null}),JSON.stringify({...s,load:null}),JSON.stringify({...s,southClaim:true})]){
+ let message="";try{parseSave(bad)}catch(e){message=e.message}
+ assert(message.length>8,"Rejected: "+bad.slice(0,30));
+}
+const claimed=createModel();Terrain.init(claimed);claimed.northClaim=true;installClaimTiles(claimed,claimTiles(claimed,"northClaim"));
+assert.equal(parseSave(JSON.stringify(claimed)).tiles.length,70);
+console.log("Save backup text loads a valid quarry and rejects broken or mismatched text.");
+`)(assert);
+// Goals follow real quarry progress and need no extra save fields.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`const s=createModel();Terrain.init(s);initFleet(s);
+let goals=goalsFor(s);
+assert.equal(goals.length,8);assert.equal(goals.filter(g=>g.done).length,0);
+assert.equal(goals[0].title,"Deliver 25 t to the hopper");assert.equal(goals[0].text,"0 / 25 t");
+assert.equal(goals[2].text,"0 / 1");
+s.sold=25;goals=goalsFor(s);assert(goals[0].done);assert.equal(goals[0].text,"Done");
+s.hired=true;assert(goalsFor(s).find(g=>g.id==="firstOperator").done);
+s.cash=100000;assert.equal(purchaseHauler(s),null);assert(goalsFor(s).find(g=>g.id==="secondHauler").done);
+assert.equal(buyNorthClaim(s),null);assert(goalsFor(s).find(g=>g.id==="northClaim").done);
+assert.equal(buyOreSorter(s),null);assert(goalsFor(s).find(g=>g.id==="oreSorter").done);
+s.sold=100;s.goldRecovered=10;
+goals=goalsFor(s);assert.equal(goals.filter(g=>g.done).length,7);assert.equal(goals.find(g=>g.id==="ironEmpire").done,false);assert.equal(goals.find(g=>g.id==="ironEmpire").text,"1 / 4");
+assert.equal(buyNorthClaim(s,true),null);assert.equal(buyReserve(s),null);assert.equal(buyReserve(s,true),null);
+goals=goalsFor(s);assert(goals.every(g=>g.done));
+const copy=JSON.parse(JSON.stringify(s));copy.sold=24;copy.hired=false;copy.goldRecovered=0;
+assert.equal(goalsFor(copy).filter(g=>g.done).length,4);
+console.log("Goals track delivery, hiring, fleet, claims, plants and gold from existing state.");
+`)(assert);
+
+// Game code lives in game.js; the page carries the guide, goal and backup controls.
+{
+ const html=fs.readFileSync("index.html","utf8");
+ const js=fs.readFileSync("game.js","utf8");
+ assert.equal(html.split("<script").length-1,4);
+ assert(html.includes('<script src="game.js?v=76"></script>'));
+ assert(!html.includes("function start()"));
+ assert(js.includes("function start()")&&js.includes('"use strict";'));
+ for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalList","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
+ const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
+ for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
+ assert(html.includes("BUILD 76"));
+ console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
+}

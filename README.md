@@ -37,7 +37,7 @@ On touch screens, use the on-screen joysticks, track levers and buttons.
 
 Hired operators can drive machines for you. Open **Equipment** to buy machines, upgrades, claims and plants. Open **Crews** to assign claims and check production. Open **Options** to change control sensitivity, recover stuck vehicles, prepare a pit access ramp, save, or reset the quarry.
 
-Progress is saved in the browser's local storage. It stays on that device and browser.
+Progress is saved in the browser's local storage. It stays on that device and browser. Open **Options → Career** to export the save as text, or to load a saved copy from another browser. A first-day guide opens on a new quarry. Open **Guide** at any time to read the steps and the goal list.
 
 ## Tests
 
@@ -45,7 +45,7 @@ Progress is saved in the browser's local storage. It stays on that device and br
 node test.cjs
 ```
 
-Requires Node.js 18 or newer. There are no npm packages to install. The test file loads `landscape.js`, `terrain.js` and the game script from `index.html`, then checks material balance, digging, grading, ramps, haul routes, claims, loading, saving and the menus.
+Requires Node.js 18 or newer. There are no npm packages to install. The test file loads `landscape.js`, `terrain.js` and `game.js`, then checks material balance, digging, grading, ramps, haul routes, claims, loading, saving, goals, save backup and the menus.
 
 CI runs the same command on every push and pull request. See [`.github/workflows/test.yml`](.github/workflows/test.yml).
 
@@ -53,7 +53,8 @@ CI runs the same command on every push and pull request. See [`.github/workflows
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | Main game: page structure, styles and game script |
+| `index.html` | Page structure and styles |
+| `game.js` | Main game: controls, machines, crews, goals and rendering |
 | `landscape.js` | Terrain survey: elevation, haul roads and surface colours |
 | `terrain.js` | Material grid: dig, rip, grade, stockpile, hopper and selling |
 | `classic.html` | Standalone 2D canvas game, "Starshaft" |
