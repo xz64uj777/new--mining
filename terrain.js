@@ -282,12 +282,9 @@ const Terrain=(()=>{
   mesh.setVerticesData("color",colors,true);
   const vertexKeys=new Int32Array(pos.length/3);
   for(let i=0;i<pos.length;i+=3)vertexKeys[i/3]=id(pos[i],pos[i+2]);
-  let last=-1,nextRefresh=0;
-  return ()=>{
-   const now=performance.now();
-   // 200 ms throttle (was 125) – full position/normal/color rebuild is still the hot path on phones.
-   if(last===revision||now<nextRefresh)return;
-   last=revision;nextRefresh=now+200;
+
+  // Bake initial heights/colors/normals once so the first frames are not a heavy rebuild.
+  function rebuild(){
    const claimRoads=Object.entries(s.claimRamps||{}).filter(([key,r])=>r?.steps>0||r?.complete).map(([key])=>claimRampGeometry(s,key));
    for(let i=0;i<pos.length;i+=3){
     const k=vertexKeys[i/3],c=s.surface[k];
@@ -300,6 +297,15 @@ const Terrain=(()=>{
    mesh.updateVerticesData("position",pos,true);
    mesh.updateVerticesData("normal",norm);
    mesh.updateVerticesData("color",colors);
+  }
+  rebuild(); // initial bake
+
+  let last=revision, nextRefresh=performance.now()+400; // delay first dynamic refresh
+  return ()=>{
+   const now=performance.now();
+   if(last===revision||now<nextRefresh)return;
+   last=revision;nextRefresh=now+200;
+   rebuild();
   };
  }
  const goldGrade=6,goldPrice=125;
