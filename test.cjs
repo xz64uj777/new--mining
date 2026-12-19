@@ -1015,3 +1015,40 @@ assert(Math.abs(inv()-before)<1e-7);
 assert(validClaim(JSON.parse(JSON.stringify(state)),56));
 console.log("Legacy adjoining claims keep their tiles and receive separate access without disturbing the original pit.");
 `)(assert);
+
+// The equipment menu separates all purchase, ownership, claim and plant controls.
+{
+ const html=fs.readFileSync("index.html","utf8");
+ const panel=html.slice(html.indexOf('<dialog id="dealerPanel"'),html.indexOf('<dialog id="crewPanel"'));
+ const groups={
+  Buy:["buyHauler","buyMineTruck","buyDozer","buyLoader"],
+  Fleet:["exFleetInfo","ownedDozer","ownedLoader","fleetList","hireFleetEx","hireDozer","hireLoader","dealerFleetTools"],
+  Upgrades:["buyExBucket","buyDozerBlade","buyDozerRipper","buyLoaderBucket","buyHeavyLoader","buyHaulFleet"],
+  Claims:["activeClaim","buyNorthClaim","buySouthClaim","buyNE","buySE","buyGoldClaim","goldFocus"],
+  Plants:["buyOreSorter","buyConveyor","buyWash","buyGoldPlant","buyGoldSluice"]
+ };
+ for(const [name,ids] of Object.entries(groups)){
+  const begin=panel.indexOf('<section id="dealerSection'+name+'"'),end=panel.indexOf('</section>',begin);
+  assert(begin>=0&&end>begin);
+  const sub=panel.slice(begin,end);
+  assert.equal(sub.includes(' hidden>'),name!=="Buy");
+  for(const id of ids){assert(sub.includes('id="'+id+'"'),id+' in '+name);assert.equal(panel.split('id="'+id+'"').length-1,1,id);}
+  assert(panel.includes('aria-controls="dealerSection'+name+'"'));
+ }
+ assert.match(html,/#dealerPanel\[open\]\{[^}]*overflow:hidden/);
+ assert.match(html,/#dealerContent\{[^}]*overflow-y:auto/);
+}
+new Function('assert',`
+ const nodes=new Map();
+ const $=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,scrollTop:100,textContent:"",attrs:{},setAttribute(k,v){this.attrs[k]=v}});return nodes.get(id);};
+ `+section('const DEALER_TABS=','const OPTION_TABS=')+`
+ for(const choice of DEALER_TABS){
+  $("dealerContent").scrollTop=100;
+  $("dealerMessage").textContent="Purchase completed.";
+  $("dealerTab"+choice).onclick();
+  for(const name of DEALER_TABS){assert.equal($("dealerSection"+name).hidden,name!==choice);assert.equal($("dealerTab"+name).attrs["aria-pressed"],String(name===choice));}
+  assert.equal($("dealerContent").scrollTop,0);
+  assert.equal($("dealerMessage").textContent,"Purchase completed.");
+ }
+ console.log("Equipment tabs separate all controls, preserve transaction feedback, and reset scrolling.");
+ `)(assert);
