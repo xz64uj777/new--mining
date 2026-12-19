@@ -533,9 +533,9 @@ const sign=B.MeshBuilder.CreatePlane("hopper instructions",{width:3.1,height:1.2
 
 for(let i=0;i<7;i++)box("road mark",1.4,.025,.15,-5-i*4,.09,11,white);
 // Paired edge markers make the built-in pit entry and exit ramps easy to read.
-for(let x=4;x<=28;x+=3)for(const z of [-3.8,3.8]){
+for(let x=4;x<=28;x+=2)for(const z of [-3.8,3.8]){
  const y=Terrain.sample(state,x,z,true);
- box("ramp edge marker",.95,.03,.15,x,y+.05,z,white).isPickable=false;
+ box("ramp edge marker",1.15,.03,.16,x,y+.05,z,white).isPickable=false;
 }
 // Claim ends before x=24. Mark the separate east-side spoil collection area.
 for(const z of [-13.1,13.1])box("stockpile end marker",4,.035,.13,26,.03,z,gold);

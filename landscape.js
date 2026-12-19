@@ -61,27 +61,50 @@ const Landscape=(()=>{
   const grass=smooth((Math.max(Math.abs(z)-17,Math.abs(x)-29)+Math.sin(.34*x+.53*z))/5);
   const patch=.5+.5*Math.sin(x*.31+z*.17)*Math.cos(x*.11-z*.27);
   let terrain=blend(blend(blend(soil,[.55,.50,.31],smooth(rolling/.38)),[.40,.50,.30],grass),[.52,.48,.32],patch*.22);
-  // Claim parcels carry soft ground colours: topsoil north, iron south, hard rock reserves and gold wash east.
+  // Claim parcels carry bold ground colours: topsoil north, iron south, hard rock reserves and gold wash east.
   const zone=(x0,x1,z0,z1,b)=>smooth((Math.min(x-x0,x1-x,z-z0,z1-z)+b/2)/b);
-  // Parcel tints follow the exact stepped block footprints (clipped corners stay as open ground).
+  const clamp01=v=>Math.max(0,Math.min(1,v));
+  // Parcel fills follow the exact stepped block footprints (clipped corners stay as open ground).
   const north=Math.max(zone(6,18,-33,-24,2.2),zone(3,6,-30,-27,2.2),zone(18,21,-30,-27,2.2));
   const south=Math.max(zone(6,18,24,33,2.2),zone(3,6,27,30,2.2),zone(18,21,27,30,2.2));
   const hard=Math.max(zone(27,30,-33,-24,2.2),zone(24,33,-30,-27,2.2),zone(30,33,-27,-24,2.2),zone(27,30,24,33,2.2),zone(24,33,27,30,2.2),zone(30,33,24,27,2.2));
   const gold=Math.max(zone(36,42,-6,6,2.2),zone(33,45,-3,3,2.2));
+  // Narrow zone fields give each parcel a light outline halo around its edge.
+  const northEdge=Math.max(zone(6,18,-33,-24,.8),zone(3,6,-30,-27,.8),zone(18,21,-30,-27,.8));
+  const southEdge=Math.max(zone(6,18,24,33,.8),zone(3,6,27,30,.8),zone(18,21,27,30,.8));
+  const hardEdge=Math.max(zone(27,30,-33,-24,.8),zone(24,33,-30,-27,.8),zone(30,33,-27,-24,.8),zone(27,30,24,33,.8),zone(24,33,27,30,.8),zone(30,33,24,27,.8));
+  const goldEdge=Math.max(zone(36,42,-6,6,.8),zone(33,45,-3,3,.8));
   if(pitW>0){
-   const rim=[.79,.72,.59],mid=[.68,.52,.35],floor=[.52,.36,.23];
+   const rim=[.87,.79,.63],mid=[.73,.55,.34],floor=[.47,.30,.18];
    let tone=mid.map((v,i)=>v+(rim[i]-v)*(1-middle));
    tone=tone.map((v,i)=>v+(floor[i]-v)*inner);
-   const strata=1+.06*Math.sin(h*11.5)+.025*Math.cos(x*.35+z*.27);
-   terrain=blend(terrain,tone.map(v=>v*strata),pitW);
+   // Dark shadow on each bench face and a pale sunlit lip above it.
+   const face=Math.max(middle*(1-middle)*4,inner*(1-inner)*4);
+   const lip=pitW*(1-pitW)*4;
+   tone=tone.map((v,i)=>clamp01(v*(1-.5*face)+.10*lip));
+   // Strata, gravel and tone drift add fine detail to each flat bench.
+   const strata=1+.055*Math.sin(h*13)+.03*Math.sin(x*1.15+z*.83)+.045*Math.sin(x*.33+z*.41+h*4);
+   const grit=.05*Math.sin(x*9.7+z*6.3)*Math.cos(z*4.1-x*2.7)+.028*Math.sin(x*4.3-z*5.9);
+   terrain=blend(terrain,tone.map(v=>clamp01(v*strata+grit)),pitW);
   }
-  if(north>0)terrain=blend(terrain,blend([.43,.39,.27],[.46,.50,.31],patch*.35),north*.64);
-  if(south>0)terrain=blend(terrain,blend([.67,.37,.24],[.77,.47,.29],patch*.32),south*.68);
-  if(hard>0)terrain=blend(terrain,blend([.46,.50,.56],[.61,.63,.66],smooth(Math.sin(x*1.7+z*.9))*.35),hard*.72);
-  if(gold>0)terrain=blend(terrain,blend([.77,.71,.51],[.88,.76,.41],Math.max(0,Math.sin(x*2.3+z*1.9))*.28),gold*.72);
+  if(north>0)terrain=blend(terrain,blend([.30,.27,.17],[.36,.42,.22],patch*.45),north*.9);
+  if(south>0)terrain=blend(terrain,blend([.74,.34,.20],[.86,.48,.27],patch*.4),south*.9);
+  if(hard>0)terrain=blend(terrain,blend([.40,.46,.55],[.68,.70,.74],smooth(Math.sin(x*1.7+z*.9))*.5),hard*.9);
+  if(gold>0)terrain=blend(terrain,blend([.80,.70,.42],[.95,.82,.38],Math.max(0,Math.sin(x*2.3+z*1.9))*.45),gold*.9);
+  // Light outline halo around each stepped parcel edge.
+  const halo=(fill,edge,col,a)=>{const b=fill-edge;if(b>0)terrain=blend(terrain,col,Math.min(.7,b*3*a));};
+  halo(north,northEdge,[.66,.76,.50],.85);
+  halo(south,southEdge,[.98,.72,.50],.85);
+  halo(hard,hardEdge,[.90,.93,.97],.85);
+  halo(gold,goldEdge,[.99,.94,.68],.85);
   let color=terrain;
-  if(rampW>.35)color=blend(color,[.80,.72,.57],Math.min(1,rampW)*.72);
-  if(haul&&rampW<.5)color=blend(color,[.78,.71,.57],.3+.08*Math.sin(Math.abs(z)*1.4));
+  if(rampW>0){
+   // Pale compacted ramp surface with darker wheel lanes and cut shoulders.
+   const shoulder=rampW*(1-rampW)*4,lane=Math.exp(-Math.pow((Math.abs(z)-2.2)/.75,2));
+   const surf=[.90,.82,.66].map(v=>clamp01(v-.10*lane-.18*shoulder+.035*Math.sin(x*2.1+z*.7)));
+   color=blend(color,surf,Math.min(1,rampW*1.25));
+  }
+  if(haul&&rampW<.5)color=blend(color,[.83,.75,.59],.34+.07*Math.sin(Math.abs(z)*1.4));
   if(staging&&north+hard+gold+south<.5)color=blend(color,[.66,.54,.39],yard*.45);
   // Pale dry creek bed curls through the western meadow.
   const creek=zone(-halfX,-42,-24,24,2)*smooth(1-Math.abs(x+49+2.4*Math.sin(z*.42))/.95);
