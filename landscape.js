@@ -35,11 +35,15 @@ const Landscape=(()=>{
   const grain=.022*Math.sin(x*13.57+z*9.31)*Math.cos(z*3.14-x*1.71);
   const blend=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
   const edge=Math.min(x-3,24-x,18-Math.abs(z))+.8*Math.sin(z*.6+x*.35);
-  const soil=blend([.47,.4,.31],[.55,.42,.31],smooth((edge+3)/5));
+  const soil=blend([.56,.43,.30],[.65,.48,.33],smooth((edge+3)/5));
   const grass=smooth((Math.max(Math.abs(z)-17,Math.abs(x)-29)+Math.sin(.34*x+.53*z))/5);
-  const field=blend(blend(soil,[.51,.46,.29],smooth(rolling/.38)),[.38,.45,.29],grass);
-  const color=h>12?[.86,.89,.9]:h>4?[.39,.39,.38]:haul?[.66,.53,.37]:staging?blend(field,[.60,.46,.32],yard):field;
-  return {h,haul,color:[...color.map(v=>v+grain),1]};
+  const patch=.5+.5*Math.sin(x*.31+z*.17)*Math.cos(x*.11-z*.27);
+  const field=blend(blend(blend(soil,[.55,.50,.31],smooth(rolling/.38)),[.40,.50,.30],grass),[.52,.48,.32],patch*.22);
+  let color=h>12?[.74,.79,.83]:h>4?[.47,.51,.52]:haul?[.69,.56,.39]:staging?blend(field,[.64,.52,.37],yard):field;
+  const hazeOutside=smooth(Math.max((Math.abs(x)-halfX)/12,(Math.abs(z)-halfZ)/12));
+  if(hazeOutside>0)color=blend(color,[.70,.77,.82],hazeOutside*.72);
+  const grain2=.03*Math.sin(x*7.13+z*5.71)*Math.cos(z*2.37-x*3.19);
+  return {h,haul,color:[...color.map(v=>v+grain+grain2),1]};
  }
  for(let z=-halfZ;z<=halfZ;z+=.5)for(let x=-halfX;x<=halfX;x+=.5){
   const k=id(x,z),q=survey(x,z);

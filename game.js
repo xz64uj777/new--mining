@@ -350,20 +350,69 @@ function start(){
 if(!window.BABYLON)throw Error("Babylon.js did not load. Check your connection and reload.");
 const B=BABYLON,V=(x,y,z)=>new B.Vector3(x,y,z),canvas=$("world"),engine=new B.Engine(canvas,true,{preserveDrawingBuffer:false,stencil:true}),scene=new B.Scene(engine);
 engine.setHardwareScalingLevel(Math.max(1,devicePixelRatio/1.25));
-scene.clearColor=new B.Color4(.63,.73,.79,1);scene.fogMode=B.Scene.FOGMODE_LINEAR;scene.fogColor=new B.Color3(.63,.73,.79);scene.fogStart=65;scene.fogEnd=150;
+const haze=new B.Color3(.80,.84,.84);
+scene.clearColor=new B.Color4(haze.r,haze.g,haze.b,1);scene.fogMode=B.Scene.FOGMODE_LINEAR;scene.fogColor=haze;scene.fogStart=80;scene.fogEnd=205;
+const skyTex=new B.DynamicTexture("sky gradient",{width:512,height:256},scene,false),skyCtx=skyTex.getContext();
+const skyGrad=skyCtx.createLinearGradient(0,0,0,256);
+skyGrad.addColorStop(0,"#24528c");skyGrad.addColorStop(.42,"#5f92c4");skyGrad.addColorStop(.68,"#a9c7d9");skyGrad.addColorStop(.84,"#dfdccb");skyGrad.addColorStop(1,"#efe2c4");
+skyCtx.fillStyle=skyGrad;skyCtx.fillRect(0,0,512,256);
+let cloudSeed=9041;const cloudRand=()=>{cloudSeed=(Math.imul(cloudSeed,1664525)+1013904223)>>>0;return cloudSeed/4294967296;};
+for(let i=0;i<26;i++){
+ const cx=cloudRand()*512,cy=50+cloudRand()*60,rx=22+cloudRand()*48,ry=6+cloudRand()*11,a=.12+cloudRand()*.22;
+ const g=skyCtx.createRadialGradient(cx,cy,1,cx,cy,rx);g.addColorStop(0,"rgba(255,251,241,"+a+")");g.addColorStop(1,"rgba(255,251,241,0)");
+ skyCtx.save();skyCtx.beginPath();skyCtx.ellipse(cx,cy,rx,ry,0,0,6.283);skyCtx.clip();skyCtx.fillStyle=g;skyCtx.fillRect(cx-rx,cy-ry,rx*2,ry*2);skyCtx.restore();
+}
+skyTex.update(true);skyTex.wrapU=B.Texture.WRAP_ADDRESSMODE;
+const skyMat=new B.StandardMaterial("sky",scene);skyMat.emissiveTexture=skyTex;skyMat.disableLighting=true;skyMat.backFaceCulling=false;skyMat.fogEnabled=false;skyMat.specularColor=B.Color3.Black();
+const skyDome=B.MeshBuilder.CreateSphere("sky dome",{diameter:330,segments:16},scene);skyDome.material=skyMat;skyDome.infiniteDistance=true;skyDome.isPickable=false;
 const orbit=new B.ArcRotateCamera("orbit",-Math.PI/2,1.05,28,V(0,0,0),scene);orbit.lowerRadiusLimit=12;orbit.upperRadiusLimit=80;orbit.upperBetaLimit=1.45;orbit.wheelPrecision=22;orbit.panningSensibility=0;orbit.attachControl(canvas,true);scene.activeCamera=orbit;
 const follow=new B.UniversalCamera("follow",V(0,5,-10),scene);follow.minZ=.1;orbit.minZ=.1;
 let orbitHeading=null;
 function applyCameraSensitivity(){const gain=state.cameraSensitivity/100;orbit.angularSensibilityX=1000/gain;orbit.angularSensibilityY=1000/gain;orbit.wheelPrecision=22/gain;orbit.pinchPrecision=12/gain;orbit.panningSensibility=selected==="watch"?1000/gain:0;}
 function manualOrbit(){const o=state[selected];view=0;orbit.detachControl();scene.activeCamera=orbit;orbit.target.copyFromFloats(o.x,ground(o.x,o.z)+.6,o.z);orbit.alpha=-Math.PI/2-o.yaw;orbitHeading=o.yaw;orbit.beta=1.12;orbit.radius=18;orbit.inertialAlphaOffset=orbit.inertialBetaOffset=orbit.inertialRadiusOffset=0;orbit.attachControl(canvas,true);applyCameraSensitivity();$("camera").textContent="Camera: orbit";}
 applyCameraSensitivity();
-const hemi=new B.HemisphericLight("sky",V(0,1,0),scene);hemi.intensity=.8;const sun=new B.DirectionalLight("sun",V(-.6,-1,.35),scene);sun.intensity=1.3;sun.position=V(20,35,-15);
-const mat=(name,hex)=>{const m=new B.StandardMaterial(name,scene);m.diffuseColor=B.Color3.FromHexString(hex);m.specularColor=new B.Color3(.06,.06,.06);return m};
-const goldGravel=mat("gold bearing gravel","#c49c4b");
+const hemi=new B.HemisphericLight("sky",V(0,1,0),scene);hemi.intensity=.58;hemi.diffuse=new B.Color3(.80,.88,1);hemi.groundColor=new B.Color3(.40,.33,.25);
+const sun=new B.DirectionalLight("sun",V(-.62,-.62,.48),scene);sun.intensity=1.9;sun.diffuse=new B.Color3(1,.93,.8);sun.specular=new B.Color3(1,.94,.82);sun.position=V(37,37,-29);
+const shadows=new B.ShadowGenerator(window.matchMedia("(pointer:coarse) and (hover:none)").matches?512:1024,sun);
+shadows.darkness=.30;shadows.bias=.0012;shadows.normalBias=.02;sun.autoUpdateExtends=false;sun.orthoLeft=-44;sun.orthoRight=44;sun.orthoTop=36;sun.orthoBottom=-36;sun.shadowMinZ=10;sun.shadowMaxZ=150;
+function castShadow(root){if(!root||!root.getChildMeshes)return;for(const m of root.getChildMeshes())if(m.isVisible)shadows.addShadowCaster(m,false);}
+function grainTexture(name,flecks,seed){
+ const tex=new B.DynamicTexture(name,{width:128,height:128},scene,true),c=tex.getContext();
+ c.fillStyle="#ffffff";c.fillRect(0,0,128,128);
+ let s=seed;const rnd=()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;};
+ for(let i=0;i<300;i++){c.fillStyle=flecks[i%flecks.length];c.globalAlpha=.22+rnd()*.32;const r=.8+rnd()*2.3;c.beginPath();c.arc(rnd()*128,rnd()*128,r,0,6.283);c.fill();}
+ c.globalAlpha=1;tex.update(true);tex.wrapU=B.Texture.WRAP_ADDRESSMODE;tex.wrapV=B.Texture.WRAP_ADDRESSMODE;return tex;
+}
+const mat=(name,hex,opt={})=>{
+ const m=new B.StandardMaterial(name,scene);m.diffuseColor=B.Color3.FromHexString(hex);
+ m.specularColor=B.Color3.FromHexString(opt.spec||"#1a1a1a");m.specularPower=opt.power||32;
+ if(opt.emissive)m.emissiveColor=B.Color3.FromHexString(opt.emissive);
+ if(opt.alpha!==undefined)m.alpha=opt.alpha;
+ if(opt.tex){m.diffuseTexture=opt.tex;const t=opt.tile||1;opt.tex.uScale=t;opt.tex.vScale=t;}
+ return m;
+};
+const goldGravel=mat("gold bearing gravel","#c49c4b",{tex:grainTexture("gravel grain",["#7a5a22","#ffe08a","#b38b3d","#e8c579"],41),tile:2,spec:"#4a3a1a",power:40});
 const cargoMaterial=c=>(c.gravel||0)>Math.max(c.dirt,c.ore)?goldGravel:c.ore>c.dirt?iron:earth;
-const earth=mat("earth","#937451"),soil=mat("soil","#a18764"),iron=mat("iron","#a64c30"),stone=mat("stone","#746c61"),grass=mat("grass","#718265"),road=mat("road","#b6a68b"),gold=mat("equipment","#e6a638"),dark=mat("rubber","#253139"),steel=mat("steel","#56656e"),glass=mat("glass","#8bbbc5"),blue=mat("sell","#087bff"),white=mat("mark","#ebdfb9");
+const earth=mat("earth","#9a7954",{tex:grainTexture("dirt grain",["#5f4630","#c9a878","#7a5a3a","#e0c9a4"],11),tile:2}),
+ soil=mat("soil","#a98a63",{tex:grainTexture("soil grain",["#6b5136","#d6bd97","#8a6a45"],23),tile:2}),
+ iron=mat("iron","#ad5032",{tex:grainTexture("iron grain",["#5e2412","#e07a4d","#9b3d20","#ffc08a"],37),tile:2,spec:"#3a241c",power:20}),
+ stone=mat("stone","#7c7468",{tex:grainTexture("stone grain",["#4e4a44","#a39a8c","#8b8377"],53),tile:2}),
+ grass=mat("grass","#7d8f5c",{tex:grainTexture("grass grain",["#4f5f36","#a3b274","#8f9d63"],61),tile:2}),
+ road=mat("road","#b9a98c",{tex:grainTexture("road grain",["#8f8168","#d8c9ab","#a69677"],71),tile:3}),
+ gold=mat("equipment","#e9a92e",{spec:"#6e5a22",power:48}),
+ dark=mat("rubber","#222d36",{spec:"#0c0f12",power:8}),
+ steel=mat("steel","#5b6a73",{spec:"#9aa8b0",power:64}),
+ glass=mat("glass","#9fc9d6",{spec:"#ffffff",power:96,alpha:.55}),
+ blue=mat("sell","#087bff"),
+ white=mat("mark","#ebdfb9"),
+ lamp=mat("headlamp","#fff6cf",{emissive:"#fff0a8"}),
+ red=mat("tail light","#e2483a",{emissive:"#6e150d"}),
+ beacon=mat("beacon","#ff9a1f",{emissive:"#ff7a00"}),
+ rockMat=mat("rock","#6f665a",{tex:grainTexture("rock grain",["#4d4840","#948b7e","#5e584f"],83),tile:2,spec:"#2a2824",power:18}),
+ crownMat=mat("tree crown","#4c6642",{tex:grainTexture("crown grain",["#2c4026","#6f8c61","#405a38"],97),tile:1,spec:"#151f12",power:10}),
+ trunkMat=mat("tree trunk","#6a5137",{spec:"#241a10",power:12});
 function box(name,w,h,d,x,y,z,m,parent=null){const a=B.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);a.parent=parent;a.position=V(x,y,z);a.material=m;return a}
-function cyl(name,d,h,x,y,z,m,parent=null){const a=B.MeshBuilder.CreateCylinder(name,{diameter:d,height:h,tessellation:12},scene);a.parent=parent;a.position=V(x,y,z);a.material=m;return a}
+function cyl(name,d,h,x,y,z,m,parent=null){const a=B.MeshBuilder.CreateCylinder(name,{diameter:d,height:h,tessellation:16},scene);a.parent=parent;a.position=V(x,y,z);a.material=m;return a}
 
 
 // Decorative particles never alter cargo, physics or saves. Fixed mobile-friendly instance pool.
@@ -492,6 +541,50 @@ for(const x of [-36,-33.8])box("trommel support",.25,1.4,1.5,x,.9,16.4,steel,gol
 box("sluice channel",3.7,.24,1.4,-32.3,.88,16.4,goldGravel,goldPlantRoot).rotation.z=-.13;
 for(let x=-33.8;x<=-30.8;x+=.4)box("sluice riffle",.08,.13,1.3,x,.99-(x+32.3)*.13,16.4,steel,goldPlantRoot);
 box("secondary recovery deck",3,.3,1,-34,.55,17.5,goldGravel,goldSluiceRoot);
+// Decorative scenery sits on the quarry edges. Instances keep the draw cost low.
+let propSeed=20261219;const propRand=()=>{propSeed=(Math.imul(propSeed,1664525)+1013904223)>>>0;return propSeed/4294967296;};
+const usedSpots=[];
+function spotFree(x,z){
+ const k=Landscape.id(x,z);if(k<0||Landscape.road[k])return false;
+ if(x>-2&&x<41&&z>-32&&z<32)return false;
+ if(x>-40&&x<-12&&z>5&&z<20)return false;
+ if(x>-40&&x<-4&&z>-25&&z<2)return false;
+ if(x>=-14&&x<=-1&&z>5&&z<19)return false;
+ for(const p of usedSpots)if(Math.hypot(p[0]-x,p[1]-z)<2.4)return false;
+ usedSpots.push([x,z]);return true;
+}
+function findSpot(maxX,maxZ){for(let i=0;i<90;i++){const x=(propRand()*2-1)*maxX,z=(propRand()*2-1)*maxZ;if(spotFree(x,z))return {x,z};}return null;}
+function placeProps(source,count,maxX,maxZ,minS,maxS,sink){
+ let placed=0;
+ for(let i=0;i<count;i++){
+  const p=findSpot(maxX,maxZ);if(!p)continue;
+  const y=Terrain.sample(state,p.x,p.z,true),s=minS+propRand()*(maxS-minS);
+  const m=placed===0?source:source.createInstance(source.name+" "+placed);
+  if(placed===0)source.setEnabled(true);else m.isPickable=false;
+  m.position.set(p.x,y-sink*s,p.z);m.scaling.set(s*(.8+propRand()*.5),s*(.75+propRand()*.5),s*(.8+propRand()*.5));m.rotation.y=propRand()*6.283;placed++;
+ }
+ return placed;
+}
+const rockSource=B.MeshBuilder.CreateIcoSphere("rock",{radius:1,subdivisions:1},scene);rockSource.convertToFlatShadedMesh();rockSource.material=rockMat;rockSource.isPickable=false;rockSource.setEnabled(false);
+placeProps(rockSource,70,56,35,.22,.95,.28);
+const bushSource=B.MeshBuilder.CreateSphere("bush",{diameter:1,segments:5},scene);bushSource.material=crownMat;bushSource.isPickable=false;bushSource.setEnabled(false);
+placeProps(bushSource,80,56,35,.4,1.15,.2);
+const trunkSource=B.MeshBuilder.CreateCylinder("tree trunk",{diameterTop:.22,diameterBottom:.36,height:1.9,tessellation:7},scene);trunkSource.material=trunkMat;trunkSource.isPickable=false;trunkSource.setEnabled(false);
+const crownSource=B.MeshBuilder.CreateCylinder("tree crown",{diameterTop:.05,diameterBottom:2.3,height:3.3,tessellation:8},scene);crownSource.material=crownMat;crownSource.isPickable=false;crownSource.setEnabled(false);
+{
+ const treeSpots=[];let placed=0;
+ for(let i=0;i<34;i++){
+  let p=null;
+  for(let k=0;k<120;k++){const x=(propRand()*2-1)*58,z=(propRand()*2-1)*36;if(!(x>=57||x<=-41||Math.abs(z)>=34))continue;const id=Landscape.id(x,z);if(id<0||Landscape.road[id])continue;let ok=true;for(const q of treeSpots)if(Math.hypot(q.x-x,q.z-z)<3.2)ok=false;if(ok){p={x,z};break;}}
+  if(!p)continue;treeSpots.push(p);
+  const y=Terrain.sample(state,p.x,p.z,true),h=1.6+propRand()*1.3,w=.8+propRand()*.5;
+  const t=placed===0?trunkSource:trunkSource.createInstance("tree trunk "+placed),c=placed===0?crownSource:crownSource.createInstance("tree crown "+placed);
+  if(placed===0){trunkSource.setEnabled(true);crownSource.setEnabled(true);}else{t.isPickable=false;c.isPickable=false;}
+  t.position.set(p.x,y+h/2-.1,p.z);t.scaling.set(w,h/1.9,w);t.rotation.y=propRand()*6.283;
+  c.position.set(p.x,y+h+1.15*w,p.z);c.scaling.set(w,w,w);c.rotation.y=propRand()*6.283;
+  shadows.addShadowCaster(t,false);shadows.addShadowCaster(c,false);placed++;
+ }
+}
 const refreshTerrain=Terrain.render(B,scene,state);
 
 
@@ -500,9 +593,12 @@ for(const x of [-.93,.93]){box("track",.6,.64,2.9,x,.38,0,dark,exRoot);for(let z
 box("underbody",1.6,.45,2.5,0,.72,0,steel,exRoot);
 const upper=new B.TransformNode("turret",scene);upper.parent=exRoot;upper.position.y=.99;
 box("engine",1.8,1,1.65,0,.55,-.35,gold,upper);box("counterweight",1.9,.85,.7,0,.45,-1.15,gold,upper);box("cab",.78,1.35,1.2,-.54,.94,.49,dark,upper);box("windshield",.72,.86,.035,-.54,1.12,1.10,glass,upper);
+box("cab roof",.88,.12,1.32,-.54,1.68,.49,gold,upper);box("cab side glass",.035,.62,.72,-.94,1.1,.5,glass,upper);
+box("exhaust stack",.14,.62,.14,.62,1.36,-.86,steel,upper);box("beacon",.16,.2,.16,-.54,1.86,.32,beacon,upper);
+for(const x of [-.5,.5])box("boom lamp",.18,.14,.1,x,.95,.52,lamp,upper);
 const dozerRoot=new B.TransformNode("Bulldozer 01",scene);
  for(const x of [-1.15,1.15]){box("dozer track",.72,.75,3.6,x,.43,0,dark,dozerRoot);for(let z=-1.55;z<=1.56;z+=.35)box("dozer tread",.75,.10,.17,x,.81,z,steel,dozerRoot);for(const z of [-1.2,1.2]){const w=cyl("dozer sprocket",.64,.75,x,.45,z,steel,dozerRoot);w.rotation.z=Math.PI/2}}
- box("dozer frame",2.15,.55,3.2,0,.77,0,steel,dozerRoot);box("dozer hood",1.75,1.05,1.9,0,1.4,.58,gold,dozerRoot);box("dozer cab",1.55,1.42,1.18,0,1.91,-.92,gold,dozerRoot);box("dozer windshield",1.31,.89,.04,0,2.04,-.30,glass,dozerRoot);for(const x of [-.79,.79])box("dozer side window",.04,.85,.84,x,2.04,-.93,glass,dozerRoot);box("dozer roof",1.7,.15,1.34,0,2.68,-.92,dark,dozerRoot);box("dozer exhaust",.13,.88,.13,.58,2.29,.65,steel,dozerRoot);
+ box("dozer frame",2.15,.55,3.2,0,.77,0,steel,dozerRoot);box("dozer hood",1.75,1.05,1.9,0,1.4,.58,gold,dozerRoot);box("dozer cab",1.55,1.42,1.18,0,1.91,-.92,gold,dozerRoot);box("dozer windshield",1.31,.89,.04,0,2.04,-.30,glass,dozerRoot);for(const x of [-.79,.79])box("dozer side window",.04,.85,.84,x,2.04,-.93,glass,dozerRoot);box("dozer roof",1.7,.15,1.34,0,2.68,-.92,dark,dozerRoot);box("dozer exhaust",.13,.88,.13,.58,2.29,.65,steel,dozerRoot);box("dozer beacon",.16,.22,.16,0,2.89,-.92,beacon,dozerRoot);for(const x of [-.5,.5])box("dozer headlamp",.22,.17,.06,x,1.62,1.55,lamp,dozerRoot);
  const bladeRoot=new B.TransformNode("blade linkage",scene);bladeRoot.parent=dozerRoot;box("moldboard",3.55,1.02,.24,0,.56,2.45,gold,bladeRoot);box("cutting edge",3.6,.18,.29,0,.08,2.5,steel,bladeRoot);for(const x of [-1.73,1.73])box("blade end plate",.15,1.0,.48,x,.55,2.38,gold,bladeRoot);
  const bladeArms=[-1.15,1.15].map(x=>({x,m:box("blade push arm",.16,1,.16,0,0,0,steel,dozerRoot)}));
  const ripperRoot=new B.TransformNode("ripper linkage",scene);ripperRoot.parent=dozerRoot;box("ripper crossbar",2.5,.28,.28,0,.76,-2.05,steel,ripperRoot);for(const x of [-.85,0,.85]){const shank=box("ripper shank",.19,1.08,.23,x,.2,-2.15,steel,ripperRoot);shank.rotation.x=-.24;box("ripper tooth",.19,.15,.43,x,-.28,-1.95,steel,ripperRoot)}
@@ -513,8 +609,13 @@ const dozerRoot=new B.TransformNode("Bulldozer 01",scene);
 const loaderRoot=new B.TransformNode("Wheel loader",scene);
  box("loader chassis",2.5,.7,3.7,0,.95,0,gold,loaderRoot);
  box("loader counterweight",2.35,1.1,1.4,0,1.35,-1.05,gold,loaderRoot);
- box("loader cab",1.45,1.3,1.3,0,2.05,-.05,glass,loaderRoot);
+ box("loader cab",1.45,1.3,1.3,0,2.05,-.05,gold,loaderRoot);
+ box("loader windshield",1.18,.72,.05,0,2.2,.62,glass,loaderRoot);
+ for(const x of [-.74,.74])box("loader side window",.05,.7,.82,x,2.2,-.05,glass,loaderRoot);
  box("loader cab roof",1.65,.16,1.5,0,2.8,-.05,gold,loaderRoot);
+ box("loader beacon",.16,.2,.16,.3,2.98,-.05,beacon,loaderRoot);
+ for(const x of [-.95,.95])box("loader headlamp",.2,.15,.06,x,1.25,1.83,lamp,loaderRoot);
+ box("loader exhaust",.13,.62,.13,.52,2.25,-1.2,steel,loaderRoot);
  for(const x of [-1.27,1.27])for(const z of [-1.25,1.25]){
   const w=cyl("loader tire",1.42,.52,x,.71,z,dark,loaderRoot);w.rotation.z=Math.PI/2;
   const h=cyl("loader hub",.65,.55,x,.71,z,steel,loaderRoot);h.rotation.z=Math.PI/2;
@@ -526,6 +627,17 @@ const loaderRoot=new B.TransformNode("Wheel loader",scene);
  box("loader bucket back",2.65,.7,.15,0,.22,-.07,steel,loaderBucket);
  for(const x of [-1.25,1.25])box("loader bucket side",.13,.65,1.05,x,.18,.43,steel,loaderBucket);
  const loaderOre=box("loader bucket payload",2.35,.35,.85,0,.11,.43,earth,loaderBucket);
+ function addWorldShadows(){
+  for(const m of scene.meshes){
+   if(!m.isVisible||!m.material)continue;
+   if(m.name==="terrain"||m.name==="distant ridges"||m.name==="sky dome"||m.name==="target")continue;
+   if(m.name.startsWith("grain ")||m.name.startsWith("material grain"))continue;
+   if(m.material===glass||m.material===blue||m.material===red||m.material===lamp)continue;
+   if(m.material.diffuseTexture)continue;
+   shadows.addShadowCaster(m,false);
+  }
+ }
+ addWorldShadows();
  function loaderPose(o){
   const reach=.65+2.35*Math.cos(o.lift)+.8*Math.cos(o.curl);
   return {x:o.x+Math.sin(o.yaw)*reach,z:o.z+Math.cos(o.yaw)*reach,y:ground(o.x,o.z)+1.5+2.35*Math.sin(o.lift)+.8*Math.sin(o.curl)-.12};
@@ -571,12 +683,18 @@ const loaderRoot=new B.TransformNode("Wheel loader",scene);
   box("cab roof",1.25,.14,1.57,-.67,2.92,1.49,steel,truckRoot);
   box("rock guard",2.55,.16,.25,0,1.14,2.29,steel,truckRoot);
   box("access steps",.42,.13,.8,-1.12,.62,1.35,steel,truckRoot);
+  for(const x of [.2,.95])box("quarry headlamp",.26,.2,.08,x,1.38,2.42,lamp,truckRoot);
+  for(const x of [-.9,.9])box("quarry tail light",.24,.15,.06,x,1.02,-2.45,red,truckRoot);
+  box("quarry beacon",.16,.2,.16,-.67,3.1,1.49,beacon,truckRoot);box("quarry exhaust",.14,.9,.14,-1.02,2.5,.6,steel,truckRoot);
   for(const x of [-1.13,1.13])for(const z of [-1.65,-.5,1.56]){
    const w=cyl("heavy quarry tire",1.29,.54,x,.68,z,dark,truckRoot);w.rotation.z=Math.PI/2;
    const hub=cyl("reinforced hub",.56,.57,x,.68,z,steel,truckRoot);hub.rotation.z=Math.PI/2;
   }
  }else{
   box("truck frame",2.4,.48,4.8,0,.85,0,steel,truckRoot);box("truck cab",2.2,1.7,1.45,0,1.72,1.55,paint,truckRoot);box("truck glass",1.88,.76,.04,0,2.09,2.29,glass,truckRoot);
+  box("truck roof",1.96,.14,1.22,0,2.63,1.47,paint,truckRoot);box("front bumper",2.3,.26,.22,0,.7,2.42,steel,truckRoot);
+  for(const x of [-.75,.75]){box("truck headlamp",.3,.2,.08,x,1.24,2.52,lamp,truckRoot);box("truck tail light",.22,.14,.06,x,.82,-2.39,red,truckRoot);box("rear mudguard",.5,.12,1.5,x>0?1.2:-1.2,1.24,-1.55,dark,truckRoot);}
+  box("truck exhaust",.12,.85,.12,-.82,2.16,.7,steel,truckRoot);box("truck beacon",.15,.18,.15,0,2.79,1.45,beacon,truckRoot);
   for(const x of [-1.15,1.15])for(const z of [-1.55,1.55]){const w=cyl("tire",1.1,.5,x,.62,z,dark,truckRoot);w.rotation.z=Math.PI/2;const hub=cyl("hub",.47,.53,x,.62,z,steel,truckRoot);hub.rotation.z=Math.PI/2}
  }
 const bedRoot=new B.TransformNode("rear bed hinge",scene);bedRoot.parent=truckRoot;bedRoot.position=V(0,1.28,-2.03);
@@ -593,7 +711,7 @@ const hoist=box("hydraulic hoist",.22,1,.22,0,0,0,steel,truckRoot);
  return {truckRoot,bedRoot,gate,pile,hoist};
 }
 function updateHaulerModel(v){
- let model=fleetModels.get(v.id);if(!model){model=createHaulerModel(v.id,v.truck.miningTruck===true);fleetModels.set(v.id,model)}
+ let model=fleetModels.get(v.id);if(!model){model=createHaulerModel(v.id,v.truck.miningTruck===true);fleetModels.set(v.id,model);castShadow(model.truckRoot)}
  const {truckRoot,bedRoot,gate,pile,hoist}=model,t=v.truck,tipAngle=t.tip||0;
  truckRoot.position=V(t.x,ground(t.x,t.z),t.z);truckRoot.rotation.y=t.yaw;
  bedRoot.rotation.x=-tipAngle;gate.rotation.x=Math.max(0,Math.min(1.15,(tipAngle-.3)*2.1));
@@ -622,6 +740,7 @@ function tileAt(x,z){return {h:ground(x,z)}}
 function tip(){const e=state.ex,a=e.yaw+e.slew;return {x:e.x+Math.sin(a)*e.reach,z:e.z+Math.cos(a)*e.reach,y:ground(e.x,e.z)+e.lift}}
 function beam(m,a,b){const d=b.subtract(a);m.position=a.add(b).scale(.5);m.scaling.y=Math.max(.01,d.length());m.rotationQuaternion=m.rotationQuaternion||new B.Quaternion();B.Quaternion.FromUnitVectorsToRef(B.Axis.Y,d.normalize(),m.rotationQuaternion)}
 function updateModels(){
+ const pulse=.55+.45*Math.sin(performance.now()/280);beacon.emissiveColor.set(.95*pulse,.46*pulse,.08*pulse);
  for(const marker of claimMarkers)marker.root.setEnabled(!!state[marker.key]);rampMarker.setEnabled(!!state.pitRamp?.complete);exitMarker.setEnabled(!!state.pitRamp?.exit);
  for(const marker of claimAccessMarkers){
   const ready=claimOwned(state,marker.key)&&!!claimAccessRecord(state,marker.key)?.complete;

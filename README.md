@@ -58,7 +58,6 @@ CI runs the same command on every push and pull request. See [`.github/workflows
 | `landscape.js` | Terrain survey: elevation, haul roads and surface colours |
 | `terrain.js` | Material grid: dig, rip, grade, stockpile, hopper and selling |
 | `classic.html` | Standalone 2D canvas game, "Starshaft" |
-| `transfer.html` | One-time save transfer page from the old Vercel site to GitHub Pages |
 | `test.cjs` | Automated tests (Node.js) |
 
 ## Third-party code

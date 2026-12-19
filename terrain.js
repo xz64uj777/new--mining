@@ -274,14 +274,23 @@ const Terrain=(()=>{
   // Lower subdivisions (2x instead of 4x) for mobile performance.
   // ~9k vertices vs previous ~36k. Still dense enough for half-metre material grid.
   const mesh=B.MeshBuilder.CreateGround("terrain",{width:halfX*2,height:halfZ*2,subdivisionsX:halfX*2,subdivisionsY:halfZ*2,updatable:true},scene);
-  mesh.material=new B.StandardMaterial("strata",scene);
-  mesh.material.specularColor=B.Color3.Black();
-  Landscape.horizon(B,scene,mesh.material);
+  const ridgeMaterial=new B.StandardMaterial("distant strata",scene);ridgeMaterial.specularColor=B.Color3.Black();
+  Landscape.horizon(B,scene,ridgeMaterial);
+  const groundMaterial=new B.StandardMaterial("strata",scene);
+  groundMaterial.specularColor=new B.Color3(.04,.04,.04);groundMaterial.specularPower=16;
+  const grainTex=new B.DynamicTexture("ground grain",{width:128,height:128},scene,true),grainCtx=grainTex.getContext();
+  grainCtx.fillStyle="#f4f4f2";grainCtx.fillRect(0,0,128,128);
+  let grainSeed=7331;const grainRand=()=>{grainSeed=(Math.imul(grainSeed,1664525)+1013904223)>>>0;return grainSeed/4294967296;};
+  for(let i=0;i<420;i++){grainCtx.globalAlpha=.10+grainRand()*.22;grainCtx.fillStyle=i%3?"#5f5446":"#ffffff";const r=.7+grainRand()*2.1;grainCtx.beginPath();grainCtx.arc(grainRand()*128,grainRand()*128,r,0,6.283);grainCtx.fill();}
+  grainCtx.globalAlpha=1;grainTex.update(true);grainTex.wrapU=B.Texture.WRAP_ADDRESSMODE;grainTex.wrapV=B.Texture.WRAP_ADDRESSMODE;grainTex.uScale=64;grainTex.vScale=40;
+  groundMaterial.diffuseTexture=grainTex;mesh.material=groundMaterial;mesh.receiveShadows=true;
   const pos=mesh.getVerticesData("position"),norm=mesh.getVerticesData("normal"),indices=mesh.getIndices();
   const colors=new Float32Array(pos.length/3*4);
   mesh.setVerticesData("color",colors,true);
   const vertexKeys=new Int32Array(pos.length/3);
   for(let i=0;i<pos.length;i+=3)vertexKeys[i/3]=id(pos[i],pos[i+2]);
+  const mottle=new Float32Array(vertexKeys.length);
+  for(let i=0;i<vertexKeys.length;i++){const p=coords(vertexKeys[i]);mottle[i]=1+.055*Math.sin(p.x*2.7+p.z*1.3)+.045*Math.sin(p.x*.9-p.z*2.1)+.03*Math.cos(p.x*4.3+p.z*4.7);}
 
   // Bake initial heights/colors/normals once so the first frames are not a heavy rebuild.
   function rebuild(){
@@ -291,7 +300,9 @@ const Terrain=(()=>{
     pos[i+1]=elevation[k]+height(c);
     const loose=c&&mass(c)>0;
     const graded=(s.pitRamp&&(rampFootprint(pos[i],pos[i+2])||exitFootprint(pos[i],pos[i+2])&&(s.pitRamp.exit||s.pitRamp.exitSteps>0))&&Math.abs(pos[i+1]-rampLevel(pos[i]))<.16)||claimRoads.some(g=>{if(!g.contains(pos[i],pos[i+2]))return false;const {q,side}=g.local(pos[i],pos[i+2]);return Math.abs(pos[i+1]-g.level(q,side))<.16;});
-    colors.set(graded?[.64,.57,.44,1]:!c||(!loose&&c.base===0)?tint[k]:(loose?(c.gravel||0)>Math.max(c.dirt,c.ore):c.goldBearing&&c.base<=-.4)?[.82,.64,.28,1]:(loose?c.ore>c.dirt:c.iron&&c.base<=-.4)?[.74,.29,.13,1]:loose?[.75,.56,.34,1]:c.base<=-.4?[.44,.43,.4,1]:[.63,.44,.26,1],i/3*4);
+    const col=graded?[.68,.60,.46]:!c||(!loose&&c.base===0)?tint[k]:(loose?(c.gravel||0)>Math.max(c.dirt,c.ore):c.goldBearing&&c.base<=-.4)?[.86,.70,.34]:(loose?c.ore>c.dirt:c.iron&&c.base<=-.4)?[.78,.32,.15]:loose?[.78,.60,.37]:c.base<=-1.2?[.40,.38,.36]:c.base<=-.4?[.49,.46,.42]:[.66,.47,.29];
+    const m=graded?1:mottle[i/3],v=i/3*4;
+    colors[v]=col[0]*m;colors[v+1]=col[1]*m;colors[v+2]=col[2]*m;colors[v+3]=1;
    }
    B.VertexData.ComputeNormals(pos,indices,norm);
    mesh.updateVerticesData("position",pos,true);
