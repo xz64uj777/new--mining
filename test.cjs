@@ -1052,35 +1052,3 @@ new Function('assert',`
  }
  console.log("Equipment tabs separate all controls, preserve transaction feedback, and reset scrolling.");
  `)(assert);
-
-// Terrain rendering must not upload the entire quarry for a small surface edit.
-new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+`
-let now=0;const performance={now:()=>now},chunks=[],writes=[];
-const B={
- MeshBuilder:{CreateGround(name,o){
-  const nx=o.subdivisionsX+1,nz=o.subdivisionsY+1,positions=new Float32Array(nx*nz*3);
-  for(let z=0;z<nz;z++)for(let x=0;x<nx;x++){const i=(z*nx+x)*3;positions[i]=x/2-o.width/2;positions[i+2]=z/2-o.height/2;}
-  const normals=new Float32Array(positions.length);
-  const m={position:{x:0,z:0},positions,normals,getVerticesData:k=>k==="position"?positions:normals,getIndices:()=>[],
-   setVerticesData(){},updateVerticesData(k,a){if(k==="position")writes.push(a.length/3)}};
-  chunks.push(m);return m;
- }},
- StandardMaterial:class {},Color3:{Black:()=>({})},VertexData:class{static ComputeNormals(){} applyToMesh(){}},
- Mesh:class{freezeWorldMatrix(){}}
-};
-const s={surface:{},bucket:{dirt:0},dug:0},refresh=Terrain.render(B,{},s);
-refresh(); writes.length=0;
-now=130;refresh();assert.equal(writes.length,0,"idle quarry should not upload terrain");
-Terrain.deposit(s,{x:0,z:0},1);refresh();
-const updated=writes.reduce((a,b)=>a+b,0);
-assert(updated>0&&updated<7500,"local edit should upload fewer than 7500 vertices, got "+updated);
-const ys=[],norms=[];
-for(const m of chunks)for(let i=0;i<m.positions.length;i+=3){
- if(m.positions[i]+m.position.x===0&&m.positions[i+2]+m.position.z===0){ys.push(m.positions[i+1]);norms.push(Array.from(m.normals.slice(i,i+3)));}
-}
-assert(ys.length>=2,"exercise a shared chunk edge");
-assert(ys.every(y=>Math.abs(y-Terrain.sample(s,0,0))<1e-6),"shared edge must match current terrain");
-for(const n of norms)assert.deepEqual(n,norms[0]);
-writes.length=0;now=260;refresh();assert.equal(writes.length,0,"completed changes should not upload again");
-console.log("Terrain redraw: "+updated+" vertices for a local edit; seams match.");
-`)(assert);

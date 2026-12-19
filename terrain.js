@@ -42,14 +42,11 @@ const Terrain=(()=>{
   });
   for(const [k,w] of weights){
    const c=s.surface[k]??={base:0,dirt:0,ore:0};
-   add(c,{dirt,ore,gravel},w/sum);mark(s,k);
+   add(c,{dirt,ore,gravel},w/sum);
   }
+  revision++;
  }
- // Only rendering subscribes to these changes; no fields are added to saves.
- const pending=new WeakMap();
- function mark(s,k){
-  if(k>=0&&!s.preview)pending.get(s)?.keys.add(k);
- }
+ let revision=0;
  function cut(s,p,limit,allowed){
   let taken=0;
   brush(p,1.25,(k,d)=>{
@@ -63,8 +60,9 @@ const Terrain=(()=>{
    const recycled=Math.min(loose,n),native=n-recycled;
    const part=take(c,recycled);
    add(part,nativeCargo(c,native));c.base-=native/unit;add(s.bucket,part);
-   taken+=n;s.dug+=n;mark(s,k);
+   taken+=n;s.dug+=n;
   });
+  if(taken&&!s.preview)revision++;
   return taken;
  }
 
@@ -207,7 +205,7 @@ const Terrain=(()=>{
     const c=s.surface[id(x,z)];if(c&&mass(c)>1e-9)c.compacted=true;
    }
   }
-  if(pending.has(s))pending.get(s).all=true;return true;
+  revision++;return true;
  }
  // Dozer tools use the same half-metre material grid as the excavator.
  function cells(p,r,allowed){
@@ -229,8 +227,9 @@ const Terrain=(()=>{
    const c=s.surface[k],loose=mass(c);
    const n=Math.max(0,Math.min((c.base+3)*unit,depth*unit-loose,2.8*travel*w/weight));
    if(n<=1e-9)continue;
-   add(c,nativeCargo(c,n));c.base-=n/unit;total+=n;mark(s,k);
+   add(c,nativeCargo(c,n));c.base-=n/unit;total+=n;
   }
+  if(total>0)revision++;
   return total;
  }
  function grade(s,p,dest,level,travel,allowed=()=>true,spread=false){
@@ -255,7 +254,7 @@ const Terrain=(()=>{
    const c=s.surface[k],loose=mass(c);
    const n=Math.min((elevation[k]+height(c)-level)*unit,loose,3.2*travel*w/weight,room);
    if(n<=1e-9)continue;
-   add(cargo,take(c,n));room-=n;mark(s,k);
+   add(cargo,take(c,n));room-=n;
   }
   const total=mass(cargo);
   if(total<=1e-9)return 0;
@@ -266,58 +265,38 @@ const Terrain=(()=>{
    const n=spread?Math.min(q.room,remaining):total*q.w/outWeight;
    if(n<=0)continue;
    const c=s.surface[q.k]??={base:0,dirt:0,ore:0};
-   add(c,cargo,n/total);remaining-=n;mark(s,q.k);
+   add(c,cargo,n/total);remaining-=n;
   }
+  revision++;
   return total;
  }
  function render(B,scene,s){
-  const material=new B.StandardMaterial("strata",scene);
-  material.specularColor=B.Color3.Black();
-  Landscape.horizon(B,scene,material);
-  const changes={keys:new Set(),all:true};pending.set(s,changes);
-  const edges=half=>[-half,...Array.from({length:5},(_,i)=>(i-2)*20).filter(n=>Math.abs(n)<half),half];
-  const xs=edges(halfX),zs=edges(halfZ),chunks=[];
-  for(let ix=1;ix<xs.length;ix++)for(let iz=1;iz<zs.length;iz++){
-   const x0=xs[ix-1],x1=xs[ix],z0=zs[iz-1],z1=zs[iz],cx=(x0+x1)/2,cz=(z0+z1)/2;
-   const mesh=B.MeshBuilder.CreateGround("terrain-"+ix+"-"+iz,{width:x1-x0,height:z1-z0,subdivisionsX:(x1-x0)*2,subdivisionsY:(z1-z0)*2,updatable:true},scene);
-   mesh.material=material;mesh.position.x=cx;mesh.position.z=cz;
-   const pos=mesh.getVerticesData("position"),norm=mesh.getVerticesData("normal");
-   const colors=new Float32Array(pos.length/3*4),keys=new Int32Array(pos.length/3);
-   for(let i=0;i<pos.length;i+=3)keys[i/3]=id(pos[i]+cx,pos[i+2]+cz);
-   mesh.setVerticesData("color",colors,true);
-   chunks.push({mesh,pos,norm,colors,keys,x0,x1,z0,z1,cx,cz});
-  }
-  const heightAt=(x,z)=>{const k=id(x,z);return elevation[k]+height(s.surface[k]);};
-  let nextRefresh=0;
+  const mesh=B.MeshBuilder.CreateGround("terrain",{width:halfX*2,height:halfZ*2,subdivisionsX:halfX*4,subdivisionsY:halfZ*4,updatable:true},scene);
+  mesh.material=new B.StandardMaterial("strata",scene);
+  mesh.material.specularColor=B.Color3.Black();
+  Landscape.horizon(B,scene,mesh.material);
+  const pos=mesh.getVerticesData("position"),norm=mesh.getVerticesData("normal"),indices=mesh.getIndices();
+  const colors=new Float32Array(pos.length/3*4);
+  mesh.setVerticesData("color",colors,true);
+  const vertexKeys=new Int32Array(pos.length/3);
+  for(let i=0;i<pos.length;i+=3)vertexKeys[i/3]=id(pos[i],pos[i+2]);
+  let last=-1,nextRefresh=0;
   return ()=>{
    const now=performance.now();
-   if((!changes.all&&!changes.keys.size)||now<nextRefresh)return;
-   nextRefresh=now+125;
-   const affected=new Set();
-   if(changes.all){for(const chunk of chunks)affected.add(chunk);}
-   else for(const k of changes.keys){
-    const {x,z}=coords(k);
-    // Refresh neighbors at shared edges because their normals also see this height.
-    for(const c of chunks)if(x>=c.x0-.5&&x<=c.x1+.5&&z>=c.z0-.5&&z<=c.z1+.5)affected.add(c);
-   }
-   changes.all=false;changes.keys.clear();
+   if(last===revision||now<nextRefresh)return;
+   last=revision;nextRefresh=now+125;
    const claimRoads=Object.entries(s.claimRamps||{}).filter(([key,r])=>r?.steps>0||r?.complete).map(([key])=>claimRampGeometry(s,key));
-   for(const {mesh,pos,norm,colors,keys,cx,cz} of affected){
-    for(let i=0;i<pos.length;i+=3){
-     const x=pos[i]+cx,z=pos[i+2]+cz,k=keys[i/3],c=s.surface[k],y=elevation[k]+height(c);
-     pos[i+1]=y;
-     // Sample in world space so both copies of a shared vertex have the same normal.
-     const xl=Math.max(-halfX,x-.5),xr=Math.min(halfX,x+.5),zl=Math.max(-halfZ,z-.5),zr=Math.min(halfZ,z+.5);
-     const dx=(heightAt(xl,z)-heightAt(xr,z))/(xr-xl),dz=(heightAt(x,zl)-heightAt(x,zr))/(zr-zl);
-     const inv=1/Math.sqrt(1+dx*dx+dz*dz);norm[i]=dx*inv;norm[i+1]=inv;norm[i+2]=dz*inv;
-     const loose=c&&mass(c)>0;
-     const graded=(s.pitRamp&&(rampFootprint(x,z)||exitFootprint(x,z)&&(s.pitRamp.exit||s.pitRamp.exitSteps>0))&&Math.abs(y-rampLevel(x))<.16)||claimRoads.some(g=>{if(!g.contains(x,z))return false;const {q,side}=g.local(x,z);return Math.abs(y-g.level(q,side))<.16;});
-     colors.set(graded?[.64,.57,.44,1]:!c||(!loose&&c.base===0)?tint[k]:(loose?(c.gravel||0)>Math.max(c.dirt,c.ore):c.goldBearing&&c.base<=-.4)?[.82,.64,.28,1]:(loose?c.ore>c.dirt:c.iron&&c.base<=-.4)?[.74,.29,.13,1]:loose?[.75,.56,.34,1]:c.base<=-.4?[.44,.43,.4,1]:[.63,.44,.26,1],i/3*4);
-    }
-    mesh.updateVerticesData("position",pos,true);
-    mesh.updateVerticesData("normal",norm);
-    mesh.updateVerticesData("color",colors);
+   for(let i=0;i<pos.length;i+=3){
+    const k=vertexKeys[i/3],c=s.surface[k];
+    pos[i+1]=elevation[k]+height(c);
+    const loose=c&&mass(c)>0;
+    const graded=(s.pitRamp&&(rampFootprint(pos[i],pos[i+2])||exitFootprint(pos[i],pos[i+2])&&(s.pitRamp.exit||s.pitRamp.exitSteps>0))&&Math.abs(pos[i+1]-rampLevel(pos[i]))<.16)||claimRoads.some(g=>{if(!g.contains(pos[i],pos[i+2]))return false;const {q,side}=g.local(pos[i],pos[i+2]);return Math.abs(pos[i+1]-g.level(q,side))<.16;});
+    colors.set(graded?[.64,.57,.44,1]:!c||(!loose&&c.base===0)?tint[k]:(loose?(c.gravel||0)>Math.max(c.dirt,c.ore):c.goldBearing&&c.base<=-.4)?[.82,.64,.28,1]:(loose?c.ore>c.dirt:c.iron&&c.base<=-.4)?[.74,.29,.13,1]:loose?[.75,.56,.34,1]:c.base<=-.4?[.44,.43,.4,1]:[.63,.44,.26,1],i/3*4);
    }
+   B.VertexData.ComputeNormals(pos,indices,norm);
+   mesh.updateVerticesData("position",pos,true);
+   mesh.updateVerticesData("normal",norm);
+   mesh.updateVerticesData("color",colors);
   };
  }
  const goldGrade=6,goldPrice=125;
@@ -335,19 +314,20 @@ const Terrain=(()=>{
   // Full speed at the grizzly; slow feed from the receiving apron.
   const throat=[],apron=[];
   for(let i=-49;i<=-33;i++)for(let j=17;j<=27;j++){
-   const k=id(i/2,j/2),c=s.surface[k];if(!c||mass(c)<=0)continue;
+   const c=s.surface[id(i/2,j/2)];if(!c||mass(c)<=0)continue;
    const x=i/2,z=j/2;
-   if(Math.abs(x+23.25)<=1.65&&Math.abs(z-11)<=2.15)throat.push({c,k});
-   else if(x>=-21.5&&x<=-16.5&&Math.abs(z-11)<=2.5)apron.push({c,k});
+   if(Math.abs(x+23.25)<=1.65&&Math.abs(z-11)<=2.15)throat.push(c);
+   else if(x>=-21.5&&x<=-16.5&&Math.abs(z-11)<=2.5)apron.push(c);
   }
   function feed(cells,rate){
-   const total=cells.reduce((sum,{c})=>sum+mass(c),0);
+   const total=cells.reduce((sum,c)=>sum+mass(c),0);
    if(total<=0)return 0;
    const amount=Math.min(total,dt*rate),f=amount/total,cargo={dirt:0,ore:0};
-   for(const {c,k} of cells){add(cargo,take(c,mass(c)*f));mark(s,k);}
+   for(const c of cells)add(cargo,take(c,mass(c)*f));
    receive(s,cargo.dirt,cargo.ore,cargo.gravel);return mass(cargo);
   }
   const n=feed(throat,s.conveyorUpgrade===true?10.5:7)+feed(apron,s.conveyorUpgrade===true?3.6:1.2);
+  if(n>0)revision++;
   return n;
  }
  // Wheel loader recovers loose stock without cutting native ground.
@@ -355,16 +335,17 @@ const Terrain=(()=>{
   const cargo={dirt:0,ore:0};
   if(!(limit>0))return cargo;
   const targets=[];
-  brush(p,r,(k,d)=>{const c=s.surface[k];if(c&&mass(c)>0&&allowed(k))targets.push({c,d,k})});
+  brush(p,r,(k,d)=>{const c=s.surface[k];if(c&&mass(c)>0&&allowed(k))targets.push({c,d})});
   targets.sort((a,b)=>a.d-b.d);
-  for(const {c,k} of targets){
+  for(const {c} of targets){
    const room=limit-mass(cargo);if(room<=1e-10)break;
    const loose=mass(c),n=Math.min(loose,room);
    if(n<=1e-10)continue;
-   add(cargo,take(c,n));mark(s,k);
+   add(cargo,take(c,n));
   }
+  if(mass(cargo)>0)revision++;
   return cargo;
  }
- return {claimRampGeometry,claimRampReady,protectedRamp,rampFootprint,exitFootprint,rampStock,rampLevel,needsAccessRamp,rampGradeReady,validateRampFlags,gradeAccessRamp,onRoad:(x,z)=>road[id(x,z)],init,sample,markSurface:mark,deposit,cut,rip,grade,render,intake,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
+ return {claimRampGeometry,claimRampReady,protectedRamp,rampFootprint,exitFootprint,rampStock,rampLevel,needsAccessRamp,rampGradeReady,validateRampFlags,gradeAccessRamp,onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
 })();
 
