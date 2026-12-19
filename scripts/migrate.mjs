@@ -144,7 +144,7 @@ js = once(js,
   'hud();updateModels();if(!saveWasRestored)openGuide();let lastSceneRender=0;',
   "startup guide");
 fs.writeFileSync("game.js", js + NL);
-html = html.slice(0, open) + OPEN_TAG.replace("<script>", '<script src="game.js?v=76"></script>') + CLOSE_TAG + NL;
+html = html.slice(0, open) + '<script src="https://cdn.babylonjs.com/v9.40.0/babylon.js"></script><script src="landscape.js?v=68"></script><script src="terrain.js?v=76"></script><script src="game.js?v=76"></script>' + CLOSE_TAG + NL;
 
 // Page markup edits.
 html = once(html, "<title>Living Mine | Build 75</title>", "<title>Living Mine | Build 76</title>", "title");
