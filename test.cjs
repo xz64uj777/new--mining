@@ -56,7 +56,8 @@ for(const machine of [state.ex,state.truck,state.dozer,state.loader,...state.par
  assert(!path.length&&ground(machine.x,machine.z)<.6);
  Object.assign(machine,saved);
 }
-assert(Landscape.elevation.every(h=>h>=0&&h<.6));assert(ground(11,-14)>.5&&ground(-19,11)===0);
+assert(Landscape.elevation.every(h=>h>=-1.81&&h<.6));assert(ground(11,-14)>.5&&ground(-19,11)===0);
+assert(ground(13.5,0)<-1.5&&Math.abs(ground(7,0)+.8)<.06&&ground(13.5,8)<-.7&&Math.abs(ground(29,0))<.05);
 const oreTest=createModel();Terrain.init(oreTest);
 const seam=oreTest.tiles.find(t=>t.ore);
 Terrain.cut(oreTest,{...seam,y:-.2},4);
@@ -84,8 +85,9 @@ loader.curl=-.6;operateLoader(loader,.1,0);assert.equal(mass(loader.cargo),0);
 Object.assign(state.dozer,{x:13,z:0,ripper:.5});
 assert(dozerWork(state.dozer,.08)>0);
 state.truck.tip=1;state.load.dirt=4;assert.equal(discharge(state,1),4);
-assert(safeSegment({x:13,z:4},{x:13,z:10},state.truck,state.dozer));
-assert(routeBetween({x:13,z:4},{x:13,z:10},state.truck,state.dozer)?.length===1);
+// The built-in pit floor ramp is flat, so it is a safe short move between benches.
+assert(safeSegment({x:13,z:0},{x:13,z:2},state.truck,state.dozer));
+assert(routeBetween({x:13,z:0},{x:13,z:2},state.truck,state.dozer)?.length===1);
 routingDeadline=performance.now()-1;
 assert.equal(routeBetween(state.ex,{x:7,z:16},state.truck),null);
 console.log('Six vehicles drove level ground. Three haulers turned around on both edges. Claims, tools and routing guards passed.');
@@ -231,7 +233,7 @@ assert.equal(s.tiles.length,old+12);assert(validClaim(JSON.parse(JSON.stringify(
 assert.deepEqual(s.surface[48*161+100],originalCell);
 assert(buyReserve(s));assert(buyReserve(s,true));
 const totalLoose=Object.values(s.surface).reduce((n,c)=>n+c.dirt+c.ore,0);assert(Math.abs(totalLoose-5)<1e-8);
-const positions=[];addReserveStands(positions);assert(positions.some(p=>p.x===32&&p.z===28));assert(positions.some(p=>p.x===32&&p.z===-29));
+const positions=[];addReserveStands(positions);assert(positions.some(p=>p.x===35&&p.z===28));assert(positions.some(p=>p.x===35&&p.z===-29));
 for(const sign of [-1,1]){
  const pad={x:27,z:22*sign},target={x:33,z:22*sign};
  assert(safeSegment(pad,target,s.truck,s.ex));
@@ -417,11 +419,11 @@ for(let z=-37;z<=37;z+=.5)for(let x=-60;x<=60;x+=.5){
  if(Math.abs(x)<=40&&Math.abs(z)<=24)assert.equal(k,Math.round(2*z+48)*161+Math.round(2*x+80));
  else if(Math.abs(x)<=48&&Math.abs(z)<=32)assert.equal(k,161*97+Math.round(2*z+64)*193+Math.round(2*x+96));
 }
-const cell=s.surface[Landscape.id(10,0)];assert(cell);cell.base=-1;
-assert.equal(Terrain.sample(s,10,0),-1);
+const cell=s.surface[Landscape.id(10,0)];assert(cell);const initialHeight=Terrain.sample(s,10,0);cell.base=-1;
+assert(Math.abs(Terrain.sample(s,10,0)-(initialHeight-1))<1e-6);
 Terrain.deposit(s,{x:42,z:25},3,2);
 assert(Math.abs(Object.values(s.surface).reduce((n,c)=>n+mass(c),0)-5)<1e-8);
-const restored=JSON.parse(JSON.stringify(s));assert.equal(Terrain.sample(restored,10,0),-1);
+const restored=JSON.parse(JSON.stringify(s));assert(Math.abs(Terrain.sample(restored,10,0)-(initialHeight-1))<1e-6);
 assert.equal(Terrain.sample(restored,42,25),Terrain.sample(s,42,25));
 assert.equal(Terrain.sample(s,41,-25),0);
 assert(withinTravelBounds(42,-26)&&withinTravelBounds(42,26)&&withinTravelBounds(-36,-24));
@@ -590,12 +592,12 @@ new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('te
  section('function firmTruckPad',' function recoveryPad')+
  section('function dockCandidates',' // Retain active-hauler')+`
 const s=state,loading={x:-3,z:4},approachPad={x:-17,z:11};
-for(let x=3;x<=7;x+=.5)for(let z=-10;z<=10;z+=.5)s.surface[Landscape.id(x,z)].base=-2.1;
+for(let x=3;x<=7;x+=.5)for(let z=-10;z<=10;z+=.5){const c=s.surface[Landscape.id(x,z)];if(c)c.base=-2.1;}
 assert(Terrain.needsAccessRamp(s));
 const inventory=()=>Object.values(s.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(s.bucket));
 const before=inventory();
 s.pitRamp={steps:0,complete:false};
-for(let i=0;i<10;i++){assert(Terrain.gradeAccessRamp(s,1/(10-i)));s.pitRamp.steps++;}
+for(let i=0;i<10;i++){assert(Terrain.gradeAccessRamp(s,1/(10-i),false,true));s.pitRamp.steps++;}
 s.pitRamp.complete=true;
 assert(Math.abs(inventory()-before)<1e-7);
 for(let x=3;x<=21;x+=.5)for(let z=-3;z<=3;z+=.5)assert(Math.abs(ground(x,z)-Terrain.rampLevel(x))<1e-6);
@@ -629,7 +631,7 @@ new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('te
  section('function loaderPose','function updateLoader')+`
 const document={getElementById:()=>({})},fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11},loading={x:-3,z:4};
 let flowTime=0,flowActive=false;const hud=()=>{};
-for(let x=3;x<=7;x+=.5)for(let z=-10;z<=10;z+=.5)state.surface[Landscape.id(x,z)].base=-2.1;
+for(let x=3;x<=7;x+=.5)for(let z=-10;z<=10;z+=.5){const c=state.surface[Landscape.id(x,z)];if(c)c.base=-2.1;}
 state.exHired=state.exAuto=state.hired=state.auto=true;selected="watch";
 let reached=false;
 const before=Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),0);
@@ -652,6 +654,7 @@ new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('te
 const document={getElementById:()=>({})},fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11};
 state.cash=30000;buyLoader(state);
 state.loader.hired=state.loader.auto=true;selected="watch";
+for(let x=3;x<=21;x+=.5)for(let z=-3;z<=3;z+=.5){const c=state.surface[Landscape.id(x,z)];if(c)c.base+=.5;}
 state.pitRamp={steps:10,complete:true};assert(Terrain.gradeAccessRamp(state));
 const stock=Object.entries(state.surface).filter(([k])=>stockCell(+k)).reduce((n,[,c])=>n+mass(c),0);
 assert(stock>10,"Ramp cuts should leave a recoverable spoil stockpile");
@@ -877,7 +880,7 @@ new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('te
 for(let x=3;x<=21;x+=.5)for(let z=-4;z<=4;z+=.5){const k=Landscape.id(x,z);state.surface[k]??={dirt:0,ore:0};state.surface[k].base=-2.6;}
 const inv=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),0);
 assert.equal(Terrain.gradeAccessRamp(state),false,"Without fill, leave terrain unchanged");
-Terrain.deposit(state,{x:-7,z:21},160,0);
+Terrain.deposit(state,{x:-7,z:21},320,0);
 const before=inv();
 assert(Terrain.gradeAccessRamp(state),"Use existing stockpile to meet the fill shortage");
 assert(Math.abs(inv()-before)<1e-7);
@@ -999,18 +1002,20 @@ console.log("Separate claim entrances: all five graded, operator travelled, terr
 
 // Old adjoining claim saves keep their original surveyed tiles; access follows that footprint.
 new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+const originalKeys=new Set(Object.keys(state.surface));
 state.northClaim=true;installClaimTiles(state,claimTiles(state,"northClaim"));
 state.cash=40000;assert.equal(buyReserve(state),null);
 assert.equal(claimBounds(state,"northClaim").z0,-18);
 const inv=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),0);
 const before=inv();
-const old=JSON.stringify(Object.entries(state.surface).filter(([k,c])=>{const p=Landscape.coords(+k);return claimContains(state,"original",p.x,p.z)}));
+const pick=()=>Object.entries(state.surface).filter(([k])=>originalKeys.has(k));
+const old=JSON.stringify(pick());
 for(const key of ["northClaim","neReserve"]){
  for(let i=0;i<10;i++)assert(Terrain.gradeAccessRamp(state,1/(10-i),false,true,key));
  assert(Terrain.claimRampReady(state,key));
  Object.assign(claimAccessRecord(state,key,true),{steps:10,complete:true});
 }
-assert.equal(JSON.stringify(Object.entries(state.surface).filter(([k,c])=>{const p=Landscape.coords(+k);return claimContains(state,"original",p.x,p.z)})),old);
+assert.equal(JSON.stringify(pick()),old);
 assert(Math.abs(inv()-before)<1e-7);
 assert(validClaim(JSON.parse(JSON.stringify(state)),56));
 console.log("Legacy adjoining claims keep their tiles and receive separate access without disturbing the original pit.");
@@ -1088,22 +1093,51 @@ console.log("Goals track delivery, hiring, fleet, claims, plants and gold from e
 // Claim ground identities and old-save migration onto the redesigned map.
 new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
 const clean=createModel();Terrain.init(clean);
-assert.equal(clean.mapRev,2);
-const north=claimTiles(clean,"northClaim"),south=claimTiles(clean,"southClaim"),hardRock=claimTiles(clean,"neReserve");
-assert.equal(north.length,14);assert.equal(south.length,14);assert.equal(hardRock.length,6);
+assert.equal(clean.mapRev,3);
+// Redesigned map: three octagonal bench levels, two graded ramps, and stepped parcels.
+const Lg=(x,z)=>Landscape.elevation[Landscape.id(x,z)];
+assert.equal(clean.tiles.length,56);
+assert.deepEqual([-12,-9,-6,-3,0,3,6,9,12].map(z=>clean.tiles.filter(t=>t.z===z).length),[4,6,6,8,8,8,6,6,4]);
+assert(clean.tiles.every(t=>Lg(t.x,t.z)<=.01&&Lg(t.x,t.z)>=-1.81),"Pit tiles sit on benches, floor or the carved ramp");
+assert(Math.abs(Lg(13.5,6)+1.8)<.05&&Math.abs(Lg(13.5,8)+.9)<.05&&Math.abs(Lg(13.5,12))<.05,"Three bench levels step up to the rim");
+assert(Math.abs(Lg(13.5,0)+1.6)<1e-6&&Math.abs(Lg(7,0)+.8)<1e-6&&Math.abs(Lg(3,0))<1e-6&&Math.abs(Lg(25,0)+.8)<1e-6&&Math.abs(Lg(29,0))<1e-6,"West ramp descends to the pit floor and east ramp climbs out");
+assert.deepEqual(claimBounds(clean,"northClaim"),{x0:3,x1:21,z0:-33,z1:-24});
+assert.deepEqual(claimBounds(clean,"southClaim"),{x0:3,x1:21,z0:24,z1:33});
+assert.deepEqual(claimBounds(clean,"neReserve"),{x0:24,x1:33,z0:-33,z1:-24});
+assert.deepEqual(claimBounds(clean,"seReserve"),{x0:24,x1:33,z0:24,z1:33});
+assert.deepEqual(claimBounds(clean,"goldClaim"),{x0:33,x1:45,z0:-6,z1:6});
+const north=claimTiles(clean,"northClaim"),south=claimTiles(clean,"southClaim"),hardRock=claimTiles(clean,"neReserve"),seRock=claimTiles(clean,"seReserve"),gold=goldClaimTiles();
+assert.equal(north.length,14);assert.equal(south.length,14);assert.equal(hardRock.length,6);assert.equal(seRock.length,6);
+assert(north.every(t=>t.x>3&&t.x<21&&t.z>-33&&t.z<-24)&&!north.some(t=>t.x===4.5&&t.z===-31.5)&&!north.some(t=>t.x===19.5&&t.z===-25.5)&&north.some(t=>t.x===4.5&&t.z===-28.5),"North claim is a stepped parcel with clipped corners");
+assert(south.every(t=>t.x>3&&t.x<21&&t.z>24&&t.z<33)&&!south.some(t=>t.x===4.5&&t.z===31.5)&&!south.some(t=>t.x===19.5&&t.z===25.5)&&south.some(t=>t.x===19.5&&t.z===28.5),"South claim mirrors the northern stepped parcel");
+assert(!hardRock.some(t=>t.x===25.5&&t.z===-31.5)&&!hardRock.some(t=>t.x===31.5&&t.z===-31.5)&&!hardRock.some(t=>t.x===25.5&&t.z===-25.5)&&hardRock.some(t=>t.x===31.5&&t.z===-25.5),"Northeast reserve clips three corners");
+assert(!seRock.some(t=>t.x===25.5&&t.z===25.5)&&!seRock.some(t=>t.x===25.5&&t.z===31.5)&&!seRock.some(t=>t.x===31.5&&t.z===31.5)&&seRock.some(t=>t.x===31.5&&t.z===25.5),"Southeast reserve mirrors the northeast parcel");
+assert(gold.every(t=>t.x>33&&t.x<45&&t.z>-6&&t.z<6)&&!gold.some(t=>t.x===34.5&&t.z===-4.5)&&!gold.some(t=>t.x===43.5&&t.z===4.5)&&gold.some(t=>t.x===37.5&&t.z===4.5),"Gold prospect clips its four corners");
 const northOre=north.filter(t=>t.ore).length;
 assert(northOre>0&&northOre<north.length,"North claim mixes topsoil with a few iron seams");
 assert(south.every(t=>t.ore),"South claim carries iron in every block");
 assert(hardRock.every(t=>t.ore),"Reserves are all hard-rock iron blocks");
 assert(goldClaimTiles().length===12&&goldClaimTiles().every(t=>t.gold));
-const old=clean;old.cash=43210;old.hired=true;old.exHired=true;old.northClaim=true;installClaimTiles(old,claimTiles(old,"northClaim"));
-old.truck.x=-3.5;old.sold=12;delete old.mapRev;
+const old=clean;old.cash=43210;old.hired=true;old.exHired=true;old.exBucketUpgrade=true;old.northClaim=true;installClaimTiles(old,claimTiles(old,"northClaim"));
+old.load={dirt:2,ore:3};old.sold=12;old.truck.x=-3.5;
+old.loader={x:29,z:0,yaw:0,lift:-.48,curl:.1,cargo:{dirt:1,ore:0},hired:true,auto:true,bucketUpgrade:true};
+old.dozer={x:13,z:0,yaw:0,blade:.5,ripper:.2,ripped:9,pushed:8,hired:true,auto:true,completed:[-10]};
+old.parkedHaulers=[{id:2,truck:{x:33,z:15,yaw:0,tip:0},load:{dirt:0,ore:2},hired:true,job:{phase:"toSale"}},{id:3,truck:{x:41,z:0,yaw:0,tip:0,miningTruck:true},load:{dirt:1,ore:0},hired:false}];
+old.haulerId=1;delete old.mapRev;
 const raw=JSON.stringify(old);assert(!raw.includes("mapRev"));
 const restored=parseSave(raw);
-assert.equal(restored.mapRev,2);assert.equal(restored.cash,43210);assert(restored.hired&&restored.exHired);
-assert.equal(restored.tiles.length,70);assert.equal(restored.sold,12);assert.equal(restored.truck.x,-3.5);
-assert.equal(restored.surface[Landscape.id(10,0)].base,0);
-assert.equal(parseSave(JSON.stringify({...createModel(),cash:77})).mapRev,2);
+assert.equal(restored.mapRev,3);assert.equal(restored.cash,43210);assert(restored.hired&&restored.exHired&&restored.exBucketUpgrade);
+assert.equal(restored.tiles.length,70);assert.equal(restored.sold,12);assert.equal(restored.truck.x,-3);assert.equal(restored.truck.z,4);
+assert.equal(mass(restored.load),5);assert.equal(restored.surface[Landscape.id(13.5,0)].base,0);
+assert.equal(claimBounds(restored,"northClaim").z0,-33);assert(!restored.pitRamp&&!restored.claimRamps);
+assert(restored.loader.hired&&restored.loader.cargo.dirt===1&&restored.loader.x<0);
+assert(restored.dozer.hired&&restored.dozer.pushed===8&&restored.dozer.completed.length===0);
+assert.equal(restored.parkedHaulers.length,2);assert(restored.parkedHaulers[0].hired&&restored.parkedHaulers[0].truck.x<0&&!restored.parkedHaulers[0].job);
+assert(restored.parkedHaulers[1].truck.miningTruck===true&&restored.parkedHaulers[1].load.dirt===1);
+assert(validClaim(restored,56));
+const mid=createModel();mid.mapRev=2;mid.cash=25000;mid.exBucketUpgrade=true;const moved=parseSave(JSON.stringify(mid));
+assert.equal(moved.mapRev,3);assert.equal(moved.cash,25000);assert(moved.exBucketUpgrade);
+assert.equal(parseSave(JSON.stringify({...createModel(),cash:77})).mapRev,3);
 console.log("Claim identities (topsoil, iron, hard rock, gold wash) and old-save migration passed.");
 `)(assert);
 
@@ -1112,14 +1146,14 @@ console.log("Claim identities (topsoil, iron, hard rock, gold wash) and old-save
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
  assert.equal(html.split("<script").length-1,4);
- assert(html.includes('<script src="game.js?v=78"></script>'));
- assert(html.includes('<script src="terrain.js?v=78"></script>'));
- assert(html.includes('<script src="landscape.js?v=78"></script>'));
+ assert(html.includes('<script src="game.js?v=79"></script>'));
+ assert(html.includes('<script src="terrain.js?v=79"></script>'));
+ assert(html.includes('<script src="landscape.js?v=79"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
  for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalList","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
- assert(html.includes("BUILD 78"));
+ assert(html.includes("BUILD 79"));
  console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
 }

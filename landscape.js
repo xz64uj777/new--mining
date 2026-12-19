@@ -17,6 +17,18 @@ const Landscape=(()=>{
  }
  const tint=[];
  const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
+ // New pit layout: a chamfered octagonal quarry at (13.5, 0) with three broad benches.
+ // Bench levels step down by 0.9 m: rim 0 m, middle -0.9 m, floor -1.8 m.
+ function pitEdge(x,z,hx,hz,cut){
+  const ax=Math.abs(x-13.5),az=Math.abs(z);
+  return Math.max(ax-hx,az-hz,(ax+az-(hx+hz-cut))*0.70710678);
+ }
+ function rampSurface(x){
+  if(x<=3)return 0;
+  if(x<=21)return -Math.min(1.6,(x-3)*.2);
+  if(x<=29)return Math.min(0,-1.6+(x-21)*.2);
+  return 0;
+ }
  // Low grassy shoulders taper to level haul lanes. Peaks stay outside the grid.
  function survey(x,z){
   const outside=smooth(Math.max((Math.abs(x)-halfX)/10,(Math.abs(z)-halfZ)/10));
@@ -25,8 +37,18 @@ const Landscape=(()=>{
   const foothills=outside*(1.3+.7*Math.sin(.12*x+.17*z)+.45*Math.cos(.24*x-.08*z));
   const mound=(cx,cz,rx,rz)=>smooth(1-Math.hypot((x-cx)/rx,(z-cz)/rz));
   const rolling=.55*mound(11,-14,7,5)+.42*mound(18,14,6,4)+.32*mound(-20,-16,7,3);
-  const h=rolling+foothills+outside*ridge*(1+.07*Math.sin(.6*x+.4*z)+.05*Math.cos(.91*z));
-  const haul=(x>=-30&&x<=7&&Math.abs(z-11)<=2.25)||(x>=5&&x<=22&&Math.abs(z)<=2)||
+  let h=rolling+foothills+outside*ridge*(1+.07*Math.sin(.6*x+.4*z)+.05*Math.cos(.91*z));
+  // Carve the terraced pit shell into the survey. Saved material stays at base 0 on each bench.
+  const dOuter=pitEdge(x,z,12.0,13.5,8.0),dMiddle=pitEdge(x,z,9.0,10.5,5.8),dFloor=pitEdge(x,z,5.0,6.5,3.2);
+  const tier=(d,w=.6)=>1-smooth((d+w)/(w*2));
+  const inner=tier(dFloor),middle=tier(dMiddle);
+  const pitH=-.9*middle-.9*inner;
+  const pitW=1-smooth((dOuter+.35)/.7);
+  h=h*(1-pitW)+pitH*pitW;
+  // Two 8 m graded haul ramps share the central floor: west entry and east exit.
+  const rampW=(x>=1.5&&x<=29.5)?1-smooth((Math.abs(z)-4.0)/1.4):0;
+  if(rampW>0)h=h*(1-rampW)+rampSurface(x)*rampW;
+  const haul=(x>=-30&&x<=7&&Math.abs(z-11)<=2.25)||(x>=5&&x<=22&&Math.abs(z)<=2)||(x>=1.5&&x<=29.5&&Math.abs(z)<=3.2)||
    (x>=-39&&x<=57&&Math.abs(z)>=20&&Math.abs(z)<=23)||(x>=-39&&x<=57&&Math.abs(z)>=30&&Math.abs(z)<=34&&(x<3||x>30))||(x>=-39&&x<3&&Math.abs(z)>=21&&Math.abs(z)<=34)||
    (x>=40&&x<=57&&Math.abs(z)<=34)||(x>=34&&x<40&&Math.abs(z)<=27);
   // Broad compacted dirt shoulders and staging aprons beside, not inside, claims.
@@ -34,21 +56,32 @@ const Landscape=(()=>{
   const staging=x<0&&z<-17||x>30||Math.abs(z)>21;
   const grain=.022*Math.sin(x*13.57+z*9.31)*Math.cos(z*3.14-x*1.71);
   const blend=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
-  const edge=Math.min(x-3,24-x,18-Math.abs(z))+.8*Math.sin(z*.6+x*.35);
+  const edge=Math.min(x-1.5,25.5-x,15-Math.abs(z))+.8*Math.sin(z*.6+x*.35);
   const soil=blend([.56,.43,.30],[.65,.48,.33],smooth((edge+3)/5));
   const grass=smooth((Math.max(Math.abs(z)-17,Math.abs(x)-29)+Math.sin(.34*x+.53*z))/5);
   const patch=.5+.5*Math.sin(x*.31+z*.17)*Math.cos(x*.11-z*.27);
   let terrain=blend(blend(blend(soil,[.55,.50,.31],smooth(rolling/.38)),[.40,.50,.30],grass),[.52,.48,.32],patch*.22);
-  // Claim parcels carry soft ground colours: pit rim, topsoil, iron, hard rock and gold wash.
+  // Claim parcels carry soft ground colours: topsoil north, iron south, hard rock reserves and gold wash east.
   const zone=(x0,x1,z0,z1,b)=>smooth((Math.min(x-x0,x1-x,z-z0,z1-z)+b/2)/b);
-  const inPit=zone(3,24,-12,12,2),north=zone(3,24,-30,-12,3),south=zone(3,24,12,34,3),hard=Math.max(zone(24,30,-33,-12,3),zone(24,30,12,33,3)),gold=zone(33,39,-9,9,2.5);
-  if(inPit>0){const rim=Math.min(x-3,24-x,12-Math.abs(z));terrain=blend(terrain,blend([.69,.54,.36],[.80,.72,.57],smooth(1-rim/1.8)),inPit);terrain=blend(terrain,[.60,.46,.30],inPit*smooth(1-Math.abs(x-13.5)/9)*smooth(1-Math.abs(z)/8)*.35);}
-  if(north>0){terrain=blend(terrain,blend([.39,.34,.25],[.40,.45,.29],patch*.35),north*.55);}
-  if(south>0){terrain=blend(terrain,blend([.66,.41,.28],[.74,.48,.31],patch*.3),south*.55);}
-  if(hard>0){terrain=blend(terrain,blend([.47,.50,.55],[.58,.60,.62],smooth(Math.sin(x*1.7+z*.9))*.3),hard*.62);}
-  if(gold>0){terrain=blend(terrain,blend([.66,.63,.56],[.80,.68,.40],Math.max(0,Math.sin(x*2.3+z*1.9))*.22),gold*.65);}
+  // Parcel tints follow the exact stepped block footprints (clipped corners stay as open ground).
+  const north=Math.max(zone(6,18,-33,-24,2.2),zone(3,6,-30,-27,2.2),zone(18,21,-30,-27,2.2));
+  const south=Math.max(zone(6,18,24,33,2.2),zone(3,6,27,30,2.2),zone(18,21,27,30,2.2));
+  const hard=Math.max(zone(27,30,-33,-24,2.2),zone(24,33,-30,-27,2.2),zone(30,33,-27,-24,2.2),zone(27,30,24,33,2.2),zone(24,33,27,30,2.2),zone(30,33,24,27,2.2));
+  const gold=Math.max(zone(36,42,-6,6,2.2),zone(33,45,-3,3,2.2));
+  if(pitW>0){
+   const rim=[.79,.72,.59],mid=[.68,.52,.35],floor=[.52,.36,.23];
+   let tone=mid.map((v,i)=>v+(rim[i]-v)*(1-middle));
+   tone=tone.map((v,i)=>v+(floor[i]-v)*inner);
+   const strata=1+.06*Math.sin(h*11.5)+.025*Math.cos(x*.35+z*.27);
+   terrain=blend(terrain,tone.map(v=>v*strata),pitW);
+  }
+  if(north>0)terrain=blend(terrain,blend([.43,.39,.27],[.46,.50,.31],patch*.35),north*.64);
+  if(south>0)terrain=blend(terrain,blend([.67,.37,.24],[.77,.47,.29],patch*.32),south*.68);
+  if(hard>0)terrain=blend(terrain,blend([.46,.50,.56],[.61,.63,.66],smooth(Math.sin(x*1.7+z*.9))*.35),hard*.72);
+  if(gold>0)terrain=blend(terrain,blend([.77,.71,.51],[.88,.76,.41],Math.max(0,Math.sin(x*2.3+z*1.9))*.28),gold*.72);
   let color=terrain;
-  if(haul)color=blend(color,[.78,.71,.57],.3+.08*Math.sin(Math.abs(z)*1.4));
+  if(rampW>.35)color=blend(color,[.80,.72,.57],Math.min(1,rampW)*.72);
+  if(haul&&rampW<.5)color=blend(color,[.78,.71,.57],.3+.08*Math.sin(Math.abs(z)*1.4));
   if(staging&&north+hard+gold+south<.5)color=blend(color,[.66,.54,.39],yard*.45);
   // Pale dry creek bed curls through the western meadow.
   const creek=zone(-halfX,-42,-24,24,2)*smooth(1-Math.abs(x+49+2.4*Math.sin(z*.42))/.95);

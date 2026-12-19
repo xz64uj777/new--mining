@@ -1,18 +1,25 @@
 "use strict";
-function createModel(){
+function originalClaimTiles(){
+ // Octagonal terraced pit: 56 blocks in nine rows. Rim rows are narrow, the central rows are wide.
+ const rows=[[-12,[9,12,15,18]],[-9,[6,9,12,15,18,21]],[-6,[6,9,12,15,18,21]],[-3,[3,6,9,12,15,18,21,24]],[0,[3,6,9,12,15,18,21,24]],[3,[3,6,9,12,15,18,21,24]],[6,[6,9,12,15,18,21]],[9,[6,9,12,15,18,21]],[12,[9,12,15,18]]];
  const tiles=[];
- for(let x=4.5;x<=22.5;x+=3)for(let z=-10.5;z<=10.5;z+=3)tiles.push({x,z,h:0,ore:((Math.round(x/3)+Math.round(z/3))%3!==0)});
- return {v:1,mapRev:2,cash:12000,sold:0,dug:0,tiles,bucket:{dirt:0,ore:0},load:{dirt:0,ore:0},ex:{x:0,z:0,yaw:Math.PI/2,slew:0,lift:.1,reach:4.5,curl:0,bucketPose:2},truck:{x:-3,z:4,yaw:0,tip:0},auto:false};
+ for(const [z,xs] of rows)for(const x of xs){const i=Math.round(x/3),j=Math.round(z/3);tiles.push({x,z,h:0,ore:(i+j)%3!==0});}
+ return tiles;
+}
+function createModel(){
+ const tiles=originalClaimTiles();
+ return {v:1,mapRev:3,cash:12000,sold:0,dug:0,tiles,bucket:{dirt:0,ore:0},load:{dirt:0,ore:0},ex:{x:0,z:0,yaw:Math.PI/2,slew:0,lift:.1,reach:4.5,curl:0,bucketPose:2},truck:{x:-3,z:4,yaw:0,tip:0},auto:false};
 }
 const NORTH_CLAIM_PRICE=6500;
 const CLAIM_NAMES={original:"Quarry floor",northClaim:"North topsoil claim",southClaim:"South iron claim",neReserve:"Northeast hard rock",seReserve:"Southeast hard rock",goldClaim:"Gold prospect"};
 function claimBounds(s,key){
- if(key==="original")return {x0:3,x1:24,z0:-12,z1:12};
- if(key==="goldClaim")return {x0:33,x1:39,z0:-9,z1:9};
+ if(key==="original")return {x0:1.5,x1:25.5,z0:-13.5,z1:13.5};
+ if(key==="goldClaim")return {x0:33,x1:45,z0:-6,z1:6};
  const south=key==="southClaim"||key==="seReserve",reserve=key==="neReserve"||key==="seReserve",parent=south?"southClaim":"northClaim";
  const separate=reserve?(s[key]?!!s.separateClaims?.[key]:!!s.separateClaims?.[parent]||!s[parent]):!s[key]||!!s.separateClaims?.[key];
- const lo=separate?24:12,hi=lo+(reserve?9:6);
- return {x0:reserve?24:3,x1:reserve?30:24,z0:south?lo:-hi,z1:south?hi:-lo};
+ // New parcels are stepped blocks. Legacy adjoining saves keep their old rectangular footprint.
+ if(reserve)return separate?{x0:24,x1:33,z0:south?24:-33,z1:south?33:-24}:{x0:24,x1:30,z0:south?12:-21,z1:south?21:-12};
+ return separate?{x0:3,x1:21,z0:south?24:-33,z1:south?33:-24}:{x0:3,x1:24,z0:south?12:-18,z1:south?18:-12};
 }
 function inClaimBounds(b,x,z){return x>=b.x0&&x<b.x1&&z>=b.z0&&z<b.z1;}
 function claimContains(s,key,x,z){return inClaimBounds(claimBounds(s,key),x,z);}
@@ -45,18 +52,31 @@ function recordHaulDelivery(s,id,tons,cash){
  (s.haulLedger??={})[id]={tons:old.tons+tons,cash:old.cash+cash};
 }
 function claimTiles(s,key){
+ if(key==="original")return originalClaimTiles();
  const b=claimBounds(s,key),tiles=[],reserve=key==="neReserve"||key==="seReserve";
+ const cols=Math.max(1,Math.round((b.x1-b.x0)/3)),rows=Math.max(1,Math.round((b.z1-b.z0)/3));
  // Claim identity: north is shallow topsoil with sparse iron, south is rich iron, reserves are hard rock.
- for(let x=b.x0+1.5;x<b.x1;x+=3)for(let z=b.z0+1.5;z<b.z1;z+=3){
-  const i=Math.round(x/3),j=Math.round(z/3);
-  const ore=reserve||key==="southClaim"||(key==="northClaim"?(i+j)%3===0:((i+j)%3!==0));
+ // New parcels clip their corners into stepped shapes; legacy adjoining rectangles stay full.
+ for(let ix=0;ix<cols;ix++)for(let iz=0;iz<rows;iz++){
+  let keep=true;
+  if(key==="northClaim"||key==="southClaim"){
+   if(cols===6&&rows===3)keep=!(ix===0||ix===cols-1)||iz===1;
+  }else if(reserve){
+   if(cols===3&&rows===3){
+    if(key==="neReserve")keep=!((iz===0&&(ix===0||ix===2))||(iz===2&&ix===0));
+    else keep=!((iz===0&&ix===0)||(iz===2&&(ix===0||ix===2)));
+   }
+  }else if(key==="goldClaim")keep=!((ix===0||ix===3)&&(iz===0||iz===3));
+  if(!keep)continue;
+  const x=b.x0+1.5+ix*3,z=b.z0+1.5+iz*3,i=Math.round(x/3),j=Math.round(z/3);
+  const ore=reserve||key==="southClaim"||(key==="northClaim"?(i+j)%3===0:false);
   tiles.push({x,z,h:0,ore});
  }
  return tiles;
 }
 const RESERVE_PRICE=9000,CONVEYOR_PRICE=9500,WASH_PLANT_PRICE=18000;
 const GOLD_PLANT_PRICE=16000,GOLD_CLAIM_PRICE=20000,GOLD_SLUICE_PRICE=12000;
-function goldClaimTiles(){const tiles=[];for(const x of [34.5,37.5])for(let z=-7.5;z<=7.5;z+=3)tiles.push({x,z,h:0,ore:false,gold:true});return tiles;}
+function goldClaimTiles(){return claimTiles({},"goldClaim").map(t=>({...t,ore:false,gold:true}));}
 function buyGoldPlant(s){if(s.goldPlant)return "Gold plant already installed.";if(s.cash<GOLD_PLANT_PRICE)return "Not enough cash.";s.cash-=GOLD_PLANT_PRICE;s.goldPlant=true;return null;}
 function buyGoldClaim(s){if(s.goldClaim)return "Gold prospect already owned.";if(!s.goldPlant)return "Build the gold plant first.";if(s.cash<GOLD_CLAIM_PRICE)return "Not enough cash.";installClaimTiles(s,goldClaimTiles());s.cash-=GOLD_CLAIM_PRICE;s.goldClaim=true;s.goldFocus=true;return null;}
 function buyGoldSluice(s){if(s.goldSluice)return "Sluice already upgraded.";if(!s.goldPlant)return "Build the gold plant first.";if(s.cash<GOLD_SLUICE_PRICE)return "Not enough cash.";s.cash-=GOLD_SLUICE_PRICE;s.goldSluice=true;return null;}
@@ -330,12 +350,35 @@ function discharge(s,dt,auto=false){
  return amount;
 }
 function save(show=true){try{localStorage.setItem(key,JSON.stringify(state));dirty=false;if(show)say("Quarry saved on this device.")}catch(e){if(show)say("Browser storage unavailable.")}}
-const MAP_REV=2;
+const MAP_REV=3;
 function migrateSave(saved){
- // Old saves keep their cash, fleet, claims and dug ground. Mark the new map and fill any missing base cells.
+ // Old saves move to the new terraced map with cash, fleet, upgrades, cargo, claims and progress intact.
  if((saved.mapRev||1)>=MAP_REV)return saved;
- saved.mapRev=MAP_REV;
+ const claims=["northClaim","southClaim","neReserve","seReserve","goldClaim"].filter(k=>saved[k]===true);
+ saved.separateClaims=saved.separateClaims||{};
+ saved.separateClaims.northClaim=!!saved.northClaim;saved.separateClaims.southClaim=!!saved.southClaim;
+ saved.separateClaims.neReserve=!!saved.neReserve;saved.separateClaims.seReserve=!!saved.seReserve;
+ const tiles=originalClaimTiles();
+ for(const key of claims)tiles.push(...(key==="goldClaim"?goldClaimTiles():claimTiles(saved,key)));
+ saved.tiles=tiles;
+ // The new map has its own shape, so rebuild the material grid and re-grade access ramps.
+ delete saved.surface;
  Terrain.init(saved);
+ delete saved.pitRamp;delete saved.claimRamps;saved.rampRequested=false;
+ // Keep every machine and upgrade, and park the fleet on firm pads clear of the new pit.
+ saved.auto=false;saved.exAuto=false;
+ Object.assign(saved.ex,{x:0,z:0,yaw:Math.PI/2,slew:0,lift:.1,reach:4.5,curl:0,bucketPose:2});
+ Object.assign(saved.truck,{x:-3,z:4,yaw:0,tip:0});
+ if(saved.dozer){Object.assign(saved.dozer,{x:-8,z:-11,yaw:Math.PI/2,blade:.7,ripper:0});saved.dozer.auto=false;saved.dozer.completed=[];delete saved.dozer.job;}
+ if(saved.loader){Object.assign(saved.loader,{x:-14,z:-12,yaw:Math.PI/2,lift:-.48,curl:.1});saved.loader.auto=false;}
+ const haulerBays=[{x:-34,z:-18},{x:-26,z:-18},{x:-18,z:-18},{x:-10,z:-18}];
+ if(Array.isArray(saved.parkedHaulers))saved.parkedHaulers.forEach((v,i)=>{
+  if(!v)return;delete v.job;
+  if(v.truck)Object.assign(v.truck,haulerBays[i%haulerBays.length],{yaw:Math.PI/2,tip:0});
+ });
+ if(saved.workClaim&&!claims.includes(saved.workClaim))saved.workClaim="original";
+ if(!saved.goldClaim)saved.goldFocus=false;
+ saved.mapRev=MAP_REV;
  return saved;
 }
 function parseSave(raw){
@@ -489,9 +532,14 @@ const signMat=new B.StandardMaterial("receiving label",scene);signMat.diffuseTex
 const sign=B.MeshBuilder.CreatePlane("hopper instructions",{width:3.1,height:1.2,sideOrientation:B.Mesh.DOUBLESIDE},scene);sign.position=V(-25.3,1.85,13.8);sign.rotation.y=Math.PI/2;sign.material=signMat;
 
 for(let i=0;i<7;i++)box("road mark",1.4,.025,.15,-5-i*4,.09,11,white);
+// Paired edge markers make the built-in pit entry and exit ramps easy to read.
+for(let x=4;x<=28;x+=3)for(const z of [-3.8,3.8]){
+ const y=Terrain.sample(state,x,z,true);
+ box("ramp edge marker",.95,.03,.15,x,y+.05,z,white).isPickable=false;
+}
 // Claim ends before x=24. Mark the separate east-side spoil collection area.
-for(const z of [-11.8,11.8])box("stockpile end marker",4,.035,.13,26,.03,z,gold);
-for(const x of [24.1,28])for(let z=-10;z<=10;z+=2)box("stockpile side marker",.13,.035,.65,x,.03,z,gold);
+for(const z of [-13.1,13.1])box("stockpile end marker",4,.035,.13,26,.03,z,gold);
+for(const x of [24.1,28])for(let z=-13;z<=13;z+=2)box("stockpile side marker",.13,.035,.65,x,.03,z,gold);
 // Surveyed claim corners are markers, not physical barriers. Place signs at the actual parcel edges.
 const claimSpecs=Object.keys(CLAIM_NAMES).filter(k=>k!=="original").map(key=>({key,label:CLAIM_NAMES[key].toUpperCase(),...claimBounds(state,key),color:key==="goldClaim"?"#ffd05a":key.includes("Reserve")?"#a9c7e8":key==="southClaim"?"#ff8a5c":"#9fd07a"}));
 const claimMarkers=claimSpecs.map(spec=>{
@@ -559,7 +607,7 @@ let propSeed=20261219;const propRand=()=>{propSeed=(Math.imul(propSeed,1664525)+
 const usedSpots=[];
 function spotFree(x,z){
  const k=Landscape.id(x,z);if(k<0||Landscape.road[k])return false;
- if(x>-2&&x<41&&z>-32&&z<32)return false;
+ if(x>0&&x<47&&Math.abs(z)<35)return false;
  if(x>-40&&x<-12&&z>5&&z<20)return false;
  if(x>-40&&x<-4&&z>-25&&z<2)return false;
  if(x>=-14&&x<=-1&&z>5&&z<19)return false;
@@ -801,9 +849,9 @@ function watchView(){
  view=0;watchTop=false;orbitHeading=null;orbit.detachControl();scene.activeCamera=orbit;orbit.attachControl(canvas,true);
  const e=state.ex,t=state.truck;
  const fleet=[...allHaulers(state).map(v=>v.truck),...(state.dozer?[state.dozer]:[]),...(state.loader?[state.loader]:[])];
- const minX=Math.min(e.x,sales.x,...fleet.map(v=>v.x)),maxX=Math.max(e.x,sales.x,10,...fleet.map(v=>v.x)),minZ=Math.min(e.z,sales.z,-6,...fleet.map(v=>v.z)),maxZ=Math.max(e.z,sales.z,...fleet.map(v=>v.z));
+ const minX=Math.min(e.x,sales.x,...fleet.map(v=>v.x),-4),maxX=Math.max(e.x,sales.x,...fleet.map(v=>v.x),28),minZ=Math.min(e.z,sales.z,...fleet.map(v=>v.z),-16),maxZ=Math.max(e.z,sales.z,...fleet.map(v=>v.z),16);
  orbit.target.copyFromFloats((minX+maxX)/2,0,(minZ+maxZ)/2);
- orbit.radius=Math.min(74,Math.max(42,Math.hypot(maxX-minX,maxZ-minZ)*1.6));orbit.beta=.8;applyCameraSensitivity();
+ orbit.radius=Math.min(86,Math.max(48,Math.hypot(maxX-minX,maxZ-minZ)*1.55));orbit.beta=.8;applyCameraSensitivity();
  $("camera").textContent="Camera: overview";
 }
 function choose(s){
@@ -1218,16 +1266,17 @@ function routeBetween(start,end,other,mover=start,extra=[]){
    if(path.every((p,i)=>clear(i?path[i-1]:start,p)))return path;
   }
  }
-  // Fast perimeter detours bypass long dug faces instead of repeatedly searching through them.
-  if(Math.max(start.x,end.x)>24&&dist(start,end)>12){
-   const outer=[46,51,55].sort((a,b)=>Math.abs(start.x-a)+Math.abs(end.x-a)-Math.abs(start.x-b)-Math.abs(end.x-b));
-   for(const x of outer){if(performance.now()>=deadline)break;const path=[{x,z:start.z},{x,z:end.z},{x:end.x,z:end.z}];if(path.every((p,i)=>clear(i?path[i-1]:start,p)))return path;}
-   const candidates=[-24,24,-30,30].sort((a,b)=>Math.abs(start.z-a)+Math.abs(end.z-a)-Math.abs(start.z-b)-Math.abs(end.z-b));
+  // Fast perimeter detours bypass long dug faces and steep bench risers instead of searching through them.
+  // Short cross-country lanes are tried before the long outer ring.
+  if(Math.max(start.x,end.x)>18&&dist(start,end)>12){
+   const candidates=[-24,24,-30,30,-32,32].sort((a,b)=>Math.abs(start.z-a)+Math.abs(end.z-a)-Math.abs(start.z-b)-Math.abs(end.z-b));
    for(const z of candidates){
     if(performance.now()>=deadline)break;
     const path=[{x:start.x,z},{x:end.x,z},{x:end.x,z:end.z}];
     if(path.every((p,i)=>clear(i?path[i-1]:start,p)))return path;
    }
+   const outer=[46,51,55].sort((a,b)=>Math.abs(start.x-a)+Math.abs(end.x-a)-Math.abs(start.x-b)-Math.abs(end.x-b));
+   for(const x of outer){if(performance.now()>=deadline)break;const path=[{x,z:start.z},{x,z:end.z},{x:end.x,z:end.z}];if(path.every((p,i)=>clear(i?path[i-1]:start,p)))return path;}
   }
  const key=(x,z)=>x+","+z,open=[],seen=new Map(),closed=new Set();
  const less=(a,b)=>a.f<b.f||(a.f===b.f&&a.h<b.h);

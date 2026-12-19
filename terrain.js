@@ -144,12 +144,14 @@ const Terrain=(()=>{
    const g=claimRampGeometry(s,key);
    for(let q=0;q<=9;q+=.5)for(let side=-2.5;side<=2.5;side+=.5)points.push({...g.point(q,side),target:g.level(q,side)});
   }
+  // Ignore float32 survey rounding (below 0.1 mm of ground height) so an already graded ramp needs no fill.
+  const eps=1e-5;
   for(const {x,z,target} of points){
    const k=id(x,z),c=s.surface[k],delta=(elevation[k]+height(c)-target)*unit;
-   if(delta>1e-9){
+   if(delta>eps){
     const n=Math.min(delta,mass(c)+(c?.iron===undefined&&!exitOnly&&key==="original"?0:Math.max(0,(c?.base||0)+3)*unit));
-    if(n>1e-9){cuts.push({k,c,n});supply+=n;}
-   }else if(delta< -1e-9){fills.push({k,n:-delta});demand-=delta;}
+    if(n>eps){cuts.push({k,c,n});supply+=n;}
+   }else if(delta< -eps){fills.push({k,n:-delta});demand-=delta;}
   }
   // If previous excavation left a cut/fill deficit, reuse real loose spoil.
   // The two stockyards are outside the grading footprint; never create material.
