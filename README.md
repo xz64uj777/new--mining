@@ -1,1 +1,65 @@
-# new--mining
+# Living Mine
+
+A browser-based 3D open-pit mining game, built with Babylon.js. You run a small quarry: dig topsoil, iron ore and gold-bearing gravel with an excavator, haul it to the hopper with trucks, and spend the cash on more machines, claims and processing plants.
+
+Play online: <https://xz64uj777.github.io/new--mining/>
+
+## Run locally
+
+There is no build step. The game is plain HTML, CSS and JavaScript. Serve the folder with any static file server:
+
+```sh
+python3 -m http.server 8000
+# or
+npx serve .
+```
+
+Then open <http://localhost:8000/>.
+
+An internet connection is needed for Babylon.js. The version is pinned (see [Third-party code](#third-party-code)).
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| `W` `A` `S` `D` | Drive / steer |
+| `Q` / `E` | Swing arm left / right (excavator) |
+| `R` / `F` | Raise / lower boom, blade or loader lift |
+| `Z` / `X` | Retract / extend arm |
+| `J` / `K` | Curl / dump bucket, or lower / raise ripper |
+| `U` / `I` | Raise / lower truck bed |
+| `1` / `2` | Switch between excavator and hauler |
+| `3` | Watch all machines |
+| `C` | Cycle camera mode |
+| Mouse drag / scroll | Orbit / zoom the camera |
+
+On touch screens, use the on-screen joysticks, track levers and buttons.
+
+Hired operators can drive machines for you. Open **Equipment** to buy machines, upgrades, claims and plants. Open **Crews** to assign claims and check production. Open **Options** to change control sensitivity, recover stuck vehicles, prepare a pit access ramp, save, or reset the quarry.
+
+Progress is saved in the browser's local storage. It stays on that device and browser.
+
+## Tests
+
+```sh
+node test.cjs
+```
+
+Requires Node.js 18 or newer. There are no npm packages to install. The test file loads `landscape.js`, `terrain.js` and the game script from `index.html`, then checks material balance, digging, grading, ramps, haul routes, claims, loading, saving and the menus.
+
+CI runs the same command on every push and pull request. See [`.github/workflows/test.yml`](.github/workflows/test.yml).
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| `index.html` | Main game: page structure, styles and game script |
+| `landscape.js` | Terrain survey: elevation, haul roads and surface colours |
+| `terrain.js` | Material grid: dig, rip, grade, stockpile, hopper and selling |
+| `classic.html` | Standalone 2D canvas game, "Starshaft" |
+| `transfer.html` | One-time save transfer page from the old Vercel site to GitHub Pages |
+| `test.cjs` | Automated tests (Node.js) |
+
+## Third-party code
+
+- [Babylon.js](https://www.babylonjs.com/) version **9.40.0**, loaded from `https://cdn.babylonjs.com/v9.40.0/babylon.js`. Apache License 2.0. The version is pinned in the URL so a new Babylon release cannot break the game without warning. To upgrade, change the version in that URL in `index.html` and run the tests.
