@@ -16,6 +16,26 @@ assert(s.bucket.ore>0);assert(Math.abs(inventory()-16)<1e-8);
 console.log("Passed",job,s.bucket);
 `)(assert);
 
+// A near-miss manual dump still lands in the hauler bed; clear misses still drop on the ground.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+const s=createModel();Terrain.init(s);
+Object.assign(s.truck,{x:0,z:0,yaw:0,tip:0});
+Object.assign(s.ex,{x:4.6,z:.8,yaw:-Math.PI/2,slew:0,reach:3.5,lift:2.2,curl:1.12});
+s.bucket={dirt:4,ore:0};s.load={dirt:0,ore:0};
+const held=()=>mass(s.bucket)+mass(s.load)+Object.values(s.surface).reduce((n,c)=>n+Terrain.mass(c),0);
+const before=held(),outlet=bucketPose(s.ex,0,1.12).outlet;
+assert(!aboveBed(outlet,s.truck,0),"near miss is outside the strict bed box");
+assert(aboveBed(outlet,s.truck,0,true),"near miss is inside the forgiving manual dump box");
+const res=dumpArc(s,0,0,1.12,0,false);
+assert(res.tons>3.99);assert(mass(s.load)>3.99);assert(mass(s.bucket)<1e-7);assert(Math.abs(held()-before)<1e-8);
+// A clear miss still drops the bucket load on the ground and keeps the same total material.
+const away=createModel();Terrain.init(away);away.bucket={dirt:4,ore:0};away.load={dirt:0,ore:0};
+const heldAway=()=>mass(away.bucket)+mass(away.load)+Object.values(away.surface).reduce((n,c)=>n+Terrain.mass(c),0);
+const beforeAway=heldAway();const missed=dumpArc(away,0,0,2.2,0,false);
+assert.equal(missed.tons,0);assert(mass(away.bucket)<1e-7);assert(mass(away.load)===0);assert.match(missed.reason,/missed the hauler/);assert(Math.abs(heldAway()-beforeAway)<1e-8);
+console.log("Near-miss manual dumps land in the hauler; clear misses still drop on the ground with a clear message.");
+`)(assert);
+
 // Follow chassis height with the blade held fully down, as in manual drive.
 new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+`
 for(const ripped of [false,true]){
@@ -567,8 +587,8 @@ assert.equal(diagnosticRefreshes,1);
 console.log("Four independent settings pages switch and refresh diagnostics correctly.");
 `)(assert);
 new Function('assert',`
-const panel={open:false},$=()=>panel;
-let ticks=0,modelUpdates=0,renders=0,otherMenu=false;const materialFx={update:()=>{}};
+const panel={open:false,textContent:"",classList:{toggle(){},contains(){return false}},setAttribute(){}},$=()=>panel;
+let ticks=0,modelUpdates=0,renders=0,otherMenu=false;const materialFx={update:()=>{}},say=()=>{};
 const tick=dt=>{assert(dt<=.05);ticks++};
 const engine={getDeltaTime:()=>16},scene={render:()=>renders++},updateModels=()=>modelUpdates++;
 const menuOpen=()=>panel.open||otherMenu;
@@ -583,7 +603,10 @@ renderFrame();
 assert.equal(ticks,2);assert.equal(renders,2);assert.equal(modelUpdates,2);
 otherMenu=true;
 renderFrame();assert.equal(ticks,3);
-console.log("Options suspends tick and render, closes without catch-up, and dealership/market continue simulation.");
+panel.onclick();renderFrame();assert.equal(ticks,5);assert.equal(panel.textContent,"Speed 2×");
+panel.onclick();renderFrame();assert.equal(ticks,9);assert.equal(panel.textContent,"Speed 4×");
+otherMenu=false;panel.onclick();renderFrame();assert.equal(ticks,10);assert.equal(panel.textContent,"Speed 1×");
+console.log("Options suspends tick and render, closes without catch-up, and dealership/market continue simulation. Speed cycles 1x, 2x and 4x through bounded substeps.");
 `)(assert);
 
 // A trench around the quarry must not isolate the interior from excavator and truck.
@@ -1154,7 +1177,7 @@ assert.equal(h.key,"truckPaused");assert.equal(h.action,"options");assert.equal(
 s.auto=true;s.exAuto=false;h=run({exAuto:false});
 assert.equal(h.key,"exPaused");assert.equal(h.action,"options");assert.equal(h.target,"resumeFleet");
 s.exAuto=true;h=run({});
-assert.equal(h.key,"steady");assert.equal(h.status,"Income is steady");assert.equal(h.tab,"Plants");assert.equal(h.target,"buyOreSorter");assert.equal(h.label,"Install ore sorter · $4,500");
+assert.equal(h.key,"noFreeTruck");assert.equal(h.status,"No free truck");assert.equal(h.tab,"Buy");assert.equal(h.target,"buyHauler");assert.equal(h.label,"Buy hauler · $4,500");
 s.goldFeed=2;h=run({});
 assert.equal(h.key,"goldStuck");assert.equal(h.tab,"Plants");assert.equal(h.target,"buyGoldPlant");assert.equal(h.label,"Build gold plant · $16,000");
 s.goldPlant=true;s.goldFeed=20;h=run({});
@@ -1178,6 +1201,16 @@ h=run({exStatus:"No safe face in Quarry floor — clear access or assign another
 assert.equal(h.key,"noFace");assert.equal(h.tab,"Claims");assert.equal(h.target,"buyGoldClaim");assert.equal(h.label,"Open the gold prospect · $20,000");
 s.oreSorter=s.washPlant=s.goldClaim=s.exBucketUpgrade=s.northClaim=s.southClaim=s.neReserve=s.seReserve=true;
 h=run({});assert.equal(h.key,"complete");assert.equal(h.action,null);assert.equal(h.label,"");
+// One hired truck keeps the second-hauler advice between haul cycles; two hired trucks then show the next upgrade.
+const fresh=createModel();Terrain.init(fresh);initFleet(fresh);fresh.hired=fresh.exHired=true;fresh.auto=fresh.exAuto=true;
+let fh=productionHint(fresh,{selected:"watch",exAuto:true,truckAuto:true});
+assert.equal(fh.key,"noFreeTruck");assert.equal(fh.target,"buyHauler");assert.equal(fh.label,"Buy hauler · $4,500");
+assert.equal(purchaseHauler(fresh),null);
+fh=productionHint(fresh,{selected:"watch",exAuto:true,truckAuto:true});
+assert.equal(fh.key,"parkedNoDriver");assert.equal(fh.status,"Hauler 02 has no driver");assert.equal(fh.label,"Hire driver · $500");
+fresh.parkedHaulers[0].hired=true;
+fh=productionHint(fresh,{selected:"watch",exAuto:true,truckAuto:true});
+assert.equal(fh.key,"steady");assert.equal(fh.status,"Income is steady");assert.equal(fh.tab,"Plants");assert.equal(fh.target,"buyOreSorter");assert.equal(fh.label,"Install ore sorter · $4,500");
 console.log("Production check names missing operators, hopper backlogs, idle excavators and no free truck, and points to the next purchase.");
 `)(assert);
 
@@ -1186,15 +1219,16 @@ console.log("Production check names missing operators, hopper backlogs, idle exc
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
  assert.equal(html.split("<script").length-1,4);
- assert(html.includes('<script src="game.js?v=81"></script>'));
- assert(html.includes('<script src="terrain.js?v=81"></script>'));
- assert(html.includes('<script src="landscape.js?v=81"></script>'));
+ assert(html.includes('<script src="game.js?v=82"></script>'));
+ assert(html.includes('<script src="terrain.js?v=82"></script>'));
+ assert(html.includes('<script src="landscape.js?v=82"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
- for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalList","productionNow","prodStatus","prodDetail","prodAction","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
+ for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalList","productionNow","prodStatus","prodDetail","prodAction","sitePanel","panelToggle","panelMain","speed","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
  assert(html.includes("PRODUCTION CHECK"));
+ assert.match(html,/\.panel\{max-width:248px/);assert.match(html,/\.panel\.collapsed #panelMain\{display:none\}/);
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
- assert(html.includes("BUILD 81"));
+ assert(html.includes("BUILD 82"));
  console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
 }

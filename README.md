@@ -39,7 +39,7 @@ An internet connection is needed for Babylon.js. The version is pinned (see [Thi
 
 On touch screens, use the on-screen joysticks, track levers and buttons.
 
-Hired operators can drive machines for you. A short **Production check** in the main panel names what is slowing income down, such as a full hopper, an idle excavator or no free truck, and its button opens the matching purchase. Open **Equipment** to buy machines, upgrades, claims and plants. Open **Crews** to assign claims and check production. Open **Options** to change control sensitivity, recover stuck vehicles, prepare a pit access ramp, save, or reset the quarry.
+Hired operators can drive machines for you. A short **Production check** in the main panel names what is slowing income down, such as a full hopper, an idle excavator or no free truck, and its button opens the matching purchase. The panel has a **Hide / Show** button so it does not block the view. Use **Speed** in the footer to cycle game speed between 1×, 2× and 4×. A manual bucket dump close to the hauler bed still lands in the truck. Open **Equipment** to buy machines, upgrades, claims and plants. Open **Crews** to assign claims and check production. Open **Options** to change control sensitivity, recover stuck vehicles, prepare a pit access ramp, save, or reset the quarry.
 
 Progress is saved in the browser's local storage. It stays on that device and browser. Open **Options → Career** to export the save as text, or to load a saved copy from another browser. A first-day guide opens on a new quarry. Open **Guide** at any time to read the steps and the goal list.
 
