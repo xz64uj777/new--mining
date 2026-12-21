@@ -1141,19 +1141,60 @@ assert.equal(parseSave(JSON.stringify({...createModel(),cash:77})).mapRev,3);
 console.log("Claim identities (topsoil, iron, hard rock, gold wash) and old-save migration passed.");
 `)(assert);
 
+// Production check names the current slowdown and points to the next purchase.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+const s=createModel();Terrain.init(s);initFleet(s);
+const run=rt=>productionHint(s,{selected:"watch",exAuto:true,truckAuto:true,...rt});
+let h=run({selected:"ex"});
+assert.equal(h.key,"noDriver");assert.equal(h.action,"dealer");assert.equal(h.tab,"Fleet");assert.equal(h.target,"fleetList");assert.equal(h.label,"Hire driver · $500");assert.equal(h.status,"Hauler has no driver");
+s.hired=true;h=run({});
+assert.equal(h.key,"noOperator");assert.equal(h.tab,"Fleet");assert.equal(h.target,"hireFleetEx");assert.equal(h.label,"Hire excavator operator · $750");
+s.exHired=true;s.auto=false;h=run({truckAuto:false});
+assert.equal(h.key,"truckPaused");assert.equal(h.action,"options");assert.equal(h.tab,"Fleet");assert.equal(h.target,"resumeFleet");
+s.auto=true;s.exAuto=false;h=run({exAuto:false});
+assert.equal(h.key,"exPaused");assert.equal(h.action,"options");assert.equal(h.target,"resumeFleet");
+s.exAuto=true;h=run({});
+assert.equal(h.key,"steady");assert.equal(h.status,"Income is steady");assert.equal(h.tab,"Plants");assert.equal(h.target,"buyOreSorter");assert.equal(h.label,"Install ore sorter · $4,500");
+s.goldFeed=2;h=run({});
+assert.equal(h.key,"goldStuck");assert.equal(h.tab,"Plants");assert.equal(h.target,"buyGoldPlant");assert.equal(h.label,"Build gold plant · $16,000");
+s.goldPlant=true;s.goldFeed=20;h=run({});
+assert.equal(h.key,"goldSlow");assert.equal(h.tab,"Plants");assert.equal(h.target,"buyGoldSluice");assert.equal(h.label,"Upgrade sluice · $12,000");
+s.goldFeed=0;s.goldSluice=true;
+Terrain.deposit(s,{x:-23.25,z:11},10,0,0);assert(hopperBacklog(s)>=6);
+h=run({});assert.equal(h.key,"hopperFull");assert.equal(h.tab,"Plants");assert.equal(h.target,"buyConveyor");assert.equal(h.label,"Install conveyor · $9,500");
+s.conveyorUpgrade=true;h=run({exPhase:"waitTruck",exStatus:"Waiting for hauler"});
+assert.equal(h.key,"noFreeTruck");assert.equal(h.tab,"Buy");assert.equal(h.target,"buyHauler");assert.equal(h.label,"Buy hauler · $4,500");
+s.cash=100000;assert.equal(purchaseHauler(s),null);h=run({exPhase:"waitTruck",exStatus:"Waiting for hauler"});
+assert.equal(h.key,"parkedNoDriver");assert.equal(h.status,"Hauler 02 has no driver");assert.equal(h.tab,"Fleet");assert.equal(h.target,"fleetList");assert.equal(h.label,"Hire driver · $500");
+s.parkedHaulers[0].hired=true;h=run({exPhase:"waitTruck",exStatus:"Waiting for hauler"});
+assert.equal(h.key,"noFreeTruck");assert.equal(h.target,"buyHauler");
+assert.equal(purchaseHauler(s),null);for(const v of s.parkedHaulers)v.hired=true;
+h=run({exPhase:"waitTruck",exStatus:"Waiting for hauler"});
+assert.equal(h.key,"noFreeTruck");assert.equal(h.tab,"Upgrades");assert.equal(h.target,"buyHaulFleet");assert.equal(h.label,"Upgrade haul fleet · $24,000");
+s.haulFleetUpgrade=true;h=run({exPhase:"waitTruck",exStatus:"Waiting for hauler"});
+assert.equal(h.key,"noFreeTruck");assert.equal(h.tab,"Buy");assert.equal(h.target,"buyMineTruck");assert.equal(h.label,"Buy mining truck · $35,000");
+assert.equal(purchaseMineTruck(s),null);for(const v of s.parkedHaulers)v.hired=true;
+h=run({exStatus:"No safe face in Quarry floor — clear access or assign another claim"});
+assert.equal(h.key,"noFace");assert.equal(h.tab,"Claims");assert.equal(h.target,"buyGoldClaim");assert.equal(h.label,"Open the gold prospect · $20,000");
+s.oreSorter=s.washPlant=s.goldClaim=s.exBucketUpgrade=s.northClaim=s.southClaim=s.neReserve=s.seReserve=true;
+h=run({});assert.equal(h.key,"complete");assert.equal(h.action,null);assert.equal(h.label,"");
+console.log("Production check names missing operators, hopper backlogs, idle excavators and no free truck, and points to the next purchase.");
+`)(assert);
+
 // Game code lives in game.js; the page carries the guide, goal and backup controls.
 {
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
  assert.equal(html.split("<script").length-1,4);
- assert(html.includes('<script src="game.js?v=80"></script>'));
- assert(html.includes('<script src="terrain.js?v=80"></script>'));
- assert(html.includes('<script src="landscape.js?v=80"></script>'));
+ assert(html.includes('<script src="game.js?v=81"></script>'));
+ assert(html.includes('<script src="terrain.js?v=81"></script>'));
+ assert(html.includes('<script src="landscape.js?v=81"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
- for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalList","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
+ for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalList","productionNow","prodStatus","prodDetail","prodAction","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
+ assert(html.includes("PRODUCTION CHECK"));
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
- assert(html.includes("BUILD 80"));
+ assert(html.includes("BUILD 81"));
  console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
 }
