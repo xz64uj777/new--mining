@@ -385,7 +385,21 @@ function discharge(s,dt,auto=false){
  }
  return amount;
 }
-function save(show=true){try{localStorage.setItem(key,JSON.stringify(state));dirty=false;if(show)say("Quarry saved on this device.")}catch(e){if(show)say("Browser storage unavailable.")}}
+// Never let the departing page autosave over a reset or an imported career.
+let replacingCareer=false;
+function replaceCareer(saved=null){
+ try{
+  if(saved===null)localStorage.removeItem(key);
+  else localStorage.setItem(key,JSON.stringify(saved));
+ }catch(e){
+  $("optionsMessage").textContent="Browser storage unavailable. Your current quarry is unchanged.";
+  return;
+ }
+ replacingCareer=true;
+ dirty=false;
+ location.reload();
+}
+function save(show=true){if(replacingCareer)return;try{localStorage.setItem(key,JSON.stringify(state));dirty=false;if(show)say("Quarry saved on this device.")}catch(e){if(show)say("Browser storage unavailable.")}}
 function migrateSave(saved){
  // Old saves move to the new terraced map with cash, fleet, upgrades, cargo, claims and progress intact.
  if((saved.mapRev||1)>=MAP_REV)return saved;
@@ -1260,7 +1274,7 @@ $("buyDozer").onclick=()=>{const error=buyDozer(state,deliveryBayClear);if(error
 $("loaderSelect").onclick=()=>{if(state.loader)choose("loader");else $("dealer").click()};$("buyLoader").onclick=()=>{const error=buyLoader(state,deliveryBayClear);if(error){dealerStatus(error);return}dirty=true;save(false);dealerStatus("Loader delivered. Choose Loader 01 to drive.");$("dealerPanel").close();choose("loader");say("Loader delivered. Drive with the left joystick; lift and curl with the right.")};
  $("buyMineTruck").onclick=()=>{const error=purchaseMineTruck(state,deliveryBayClear);if(error){dealerStatus(error);return;}dirty=true;dockCheck=0;routeRetry=0;crewIdle=0;crewCooldown=0;crewSnapshot="";save(false);dealerStatus("32-tonne mining truck delivered. Hire its driver below or drive it yourself.");selectDealerTab("Fleet");hud();};
  $("buyHauler").onclick=()=>{const error=purchaseHauler(state,deliveryBayClear);if(error){dealerStatus(error);return}dirty=true;dockCheck=0;routeRetry=0;crewIdle=0;crewCooldown=0;crewSnapshot="";save(false);dealerStatus("Truck delivered to a safe parking bay. Current operators continue working. Hire its own driver below.");selectDealerTab("Fleet");hud()};
-$("exSelect").onclick=()=>choose("ex");$("truckSelect").onclick=()=>selectManualHauler(state.haulerId);for(let i=1;i<MAX_HAULERS;i++){$("truckSelectAlt"+i).onclick=()=>selectManualHauler(Number($("truckSelectAlt"+i).dataset.haulerId));}$("watchSelect").onclick=()=>choose("watch");$("resumeFleet").onclick=()=>{if(state.exHired)state.exAuto=true;if(state.hired)state.auto=true;if(state.dozer?.hired){state.dozer.auto=true;dozerJob=null;dozerRetry=0;}if(state.loader?.hired){state.loader.auto=true;loaderJob=null;loaderRetry=0;}exPhase="plan";exJob=null;exDelay=0;exRoute=null;autoPhase="wait";dockTarget=null;dockCheck=0;truckRoute=null;sendRequested=false;routeRetry=0;crewIdle=0;crewCooldown=0;crewSnapshot="";dirty=true;choose("watch");$("optionsPanel").close();save(false);};$("sendTruck").onclick=()=>{if(state.auto&&autoPhase==="wait"&&mass(state.load)>.01){sendRequested=true;say("Partial load dispatch requested; waiting for bucket to clear.");}};$("camera").onclick=toggleCamera;$("auto").onclick=autoToggle;$("autoEx").onclick=toggleEx;$("autoDozer").onclick=toggleDozer;$("autoLoader").onclick=toggleLoader;$("hireLoader").onclick=()=>{toggleLoader();dealerStatus()};$("hireDozer").onclick=()=>{toggleDozer();dealerStatus()};for(const id of ["sensitivity","cameraSensitivity"]){const slider=$(id);slider.oninput=()=>{state[id]=Number(slider.value);$(id+"Value").textContent=state[id]+"%";dirty=true;if(id==="cameraSensitivity")applyCameraSensitivity();};slider.onchange=()=>save(false);}$("save").onclick=()=>{save();$("optionsMessage").textContent=$("message").textContent};$("reset").onclick=()=>{if(confirm("Reset this quarry and all progress?")){try{localStorage.removeItem(key)}catch(e){}location.reload()}};
+$("exSelect").onclick=()=>choose("ex");$("truckSelect").onclick=()=>selectManualHauler(state.haulerId);for(let i=1;i<MAX_HAULERS;i++){$("truckSelectAlt"+i).onclick=()=>selectManualHauler(Number($("truckSelectAlt"+i).dataset.haulerId));}$("watchSelect").onclick=()=>choose("watch");$("resumeFleet").onclick=()=>{if(state.exHired)state.exAuto=true;if(state.hired)state.auto=true;if(state.dozer?.hired){state.dozer.auto=true;dozerJob=null;dozerRetry=0;}if(state.loader?.hired){state.loader.auto=true;loaderJob=null;loaderRetry=0;}exPhase="plan";exJob=null;exDelay=0;exRoute=null;autoPhase="wait";dockTarget=null;dockCheck=0;truckRoute=null;sendRequested=false;routeRetry=0;crewIdle=0;crewCooldown=0;crewSnapshot="";dirty=true;choose("watch");$("optionsPanel").close();save(false);};$("sendTruck").onclick=()=>{if(state.auto&&autoPhase==="wait"&&mass(state.load)>.01){sendRequested=true;say("Partial load dispatch requested; waiting for bucket to clear.");}};$("camera").onclick=toggleCamera;$("auto").onclick=autoToggle;$("autoEx").onclick=toggleEx;$("autoDozer").onclick=toggleDozer;$("autoLoader").onclick=toggleLoader;$("hireLoader").onclick=()=>{toggleLoader();dealerStatus()};$("hireDozer").onclick=()=>{toggleDozer();dealerStatus()};for(const id of ["sensitivity","cameraSensitivity"]){const slider=$(id);slider.oninput=()=>{state[id]=Number(slider.value);$(id+"Value").textContent=state[id]+"%";dirty=true;if(id==="cameraSensitivity")applyCameraSensitivity();};slider.onchange=()=>save(false);}$("save").onclick=()=>{save();$("optionsMessage").textContent=$("message").textContent};$("reset").onclick=()=>{if(confirm("Reset this quarry and all progress?"))replaceCareer();};
 function refreshGoals(){
  const goals=goalsFor(state),rows=goals.map(g=>{
   const li=document.createElement("li"),info=document.createElement("div"),title=document.createElement("b"),text=document.createElement("span");
@@ -1315,8 +1329,7 @@ $("loadSave").onclick=()=>{
  let saved;
  try{saved=parseSave($("saveText").value)}catch(e){$("optionsMessage").textContent=e.message;return;}
  if(!confirm("Load this save? It replaces your current quarry."))return;
- try{localStorage.setItem(key,JSON.stringify(saved))}catch(e){$("optionsMessage").textContent="Browser storage unavailable. The save was not loaded.";return;}
- location.reload();
+ replaceCareer(saved);
 };
 // Shared travel limits leave a usable bypass around both pit edges and the stockpile.
 function withinTravelBounds(x,z){return x>=-39&&x<=56&&Math.abs(z)<=33&&!(x<-29&&z>5&&z<18);}

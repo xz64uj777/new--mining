@@ -1252,9 +1252,9 @@ console.log("Production check names missing operators, hopper backlogs, idle exc
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
  assert.equal(html.split("<script").length-1,4);
- assert(html.includes('<script src="game.js?v=84"></script>'));
- assert(html.includes('<script src="terrain.js?v=84"></script>'));
- assert(html.includes('<script src="landscape.js?v=84"></script>'));
+ assert(html.includes('<script src="game.js?v=85"></script>'));
+ assert(html.includes('<script src="terrain.js?v=85"></script>'));
+ assert(html.includes('<script src="landscape.js?v=85"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
  for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalList","productionNow","prodStatus","prodDetail","prodAction","sitePanel","panelToggle","panelMain","speed","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
@@ -1262,7 +1262,7 @@ console.log("Production check names missing operators, hopper backlogs, idle exc
  assert.match(html,/\.panel\{max-width:248px/);assert.match(html,/\.panel\.collapsed #panelMain\{display:none\}/);
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
- assert(html.includes("BUILD 84"));
+ assert(html.includes("BUILD 85"));
  console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
 }
 
@@ -1279,3 +1279,20 @@ for(const worked of [false,true]){
  assert(Math.abs(restored[1]-(worked?-.8:natural))<.01&&Math.abs(restored[2])<.01);
 }
 console.log("Old saves retain worked access and discard unbuilt road flags.");
+
+// A dirty departing page must not overwrite a reset or backup during pagehide.
+for(const action of ['cancel','reset','import']){
+ const storage=new Map();
+ const run=new Function('assert','localStorage','action',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+ const location={reload(){dirty=true;save(false)}};
+ const nodes={reset:{}},document={getElementById:id=>nodes[id]},confirm=()=>action!=='cancel';
+ state.cash=91234;save(false);dirty=true;
+ `+game.slice(game.indexOf('$("reset").onclick='),game.indexOf('\n',game.indexOf('$("reset").onclick=')))+`
+ if(action==='import')replaceCareer({...state,cash:44444});
+ else nodes.reset.onclick();
+ if(action==='reset')assert.equal(localStorage.getItem(key),null);
+ else assert.equal(JSON.parse(localStorage.getItem(key)).cash,action==='cancel'?91234:44444);
+ `);
+ run(assert,{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},action);
+}
+console.log('Reset, cancel and import survive departing-page autosave.');
