@@ -1252,9 +1252,9 @@ console.log("Production check names missing operators, hopper backlogs, idle exc
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
  assert.equal(html.split("<script").length-1,4);
- assert(html.includes('<script src="game.js?v=85"></script>'));
- assert(html.includes('<script src="terrain.js?v=85"></script>'));
- assert(html.includes('<script src="landscape.js?v=85"></script>'));
+ assert(html.includes('<script src="game.js?v=86"></script>'));
+ assert(html.includes('<script src="terrain.js?v=86"></script>'));
+ assert(html.includes('<script src="landscape.js?v=86"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
  for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalList","productionNow","prodStatus","prodDetail","prodAction","sitePanel","panelToggle","panelMain","speed","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
@@ -1262,7 +1262,7 @@ console.log("Production check names missing operators, hopper backlogs, idle exc
  assert.match(html,/\.panel\{max-width:248px/);assert.match(html,/\.panel\.collapsed #panelMain\{display:none\}/);
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
- assert(html.includes("BUILD 85"));
+ assert(html.includes("BUILD 86"));
  console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
 }
 
@@ -1280,19 +1280,61 @@ for(const worked of [false,true]){
 }
 console.log("Old saves retain worked access and discard unbuilt road flags.");
 
-// A dirty departing page must not overwrite a reset or backup during pagehide.
-for(const action of ['cancel','reset','import']){
- const storage=new Map();
- const run=new Function('assert','localStorage','action',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
- const location={reload(){dirty=true;save(false)}};
- const nodes={reset:{}},document={getElementById:id=>nodes[id]},confirm=()=>action!=='cancel';
- state.cash=91234;save(false);dirty=true;
- `+game.slice(game.indexOf('$("reset").onclick='),game.indexOf('\n',game.indexOf('$("reset").onclick=')))+`
- if(action==='import')replaceCareer({...state,cash:44444});
- else nodes.reset.onclick();
- if(action==='reset')assert.equal(localStorage.getItem(key),null);
- else assert.equal(JSON.parse(localStorage.getItem(key)).cash,action==='cancel'?91234:44444);
- `);
- run(assert,{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},action);
+// Reset/import isolate their active storage slot from both old and stale tabs.
+{
+ const source=fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script;
+ for(const action of ['cancel','reset','import']){
+  const storage=new Map(),local={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+  const open=()=>new Function('localStorage',source+';return {state,save,careerStorageKey,careerGeneration}') (local);
+  const stale=open();
+  stale.state.cash=91234;stale.save(false);
+  const run=new Function('assert','localStorage','action',source+`
+   const location={reload(){dirty=true;save(false)}};
+   const nodes={reset:{}},document={getElementById:id=>nodes[id]},confirm=()=>action!=='cancel';
+   dirty=true;
+   `+game.slice(game.indexOf('$("reset").onclick='),game.indexOf('\n',game.indexOf('$("reset").onclick=')))+`
+   if(action==='import')replaceCareer({...state,cash:44444});else nodes.reset.onclick();
+   if(action==='cancel')assert.equal(localStorage.getItem(careerPointerKey),null);
+   else assert(localStorage.getItem(careerPointerKey));
+   `);
+  run(assert,local,action);
+  if(action!=='cancel'){
+   stale.state.cash=77777;stale.save(false); // stale Build 86 tab
+   local.setItem('living-mine-v1',JSON.stringify({...stale.state,cash:99999})); // earlier Build 85 tab
+  }
+  const newCareer=open();
+  assert.equal(newCareer.state.cash,action==='cancel'?91234:action==='import'?44444:12000);
+  newCareer.state.cash+=100;newCareer.save(false);
+  assert.equal(open().state.cash,newCareer.state.cash);
+ }
 }
-console.log('Reset, cancel and import survive departing-page autosave.');
+console.log('Reset, cancel, import and new career autosaves survive old and stale tabs.');
+
+
+// Multiple hired trucks can move concurrently, but only one receives the hopper.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function withinTravelBounds','const PRODUCTIVE_SCOOP')+
+ section('function firmTruckPad',' function recoverHauler')+
+ section('function loaderHaulerPhase',' function backgroundDrive')+
+ section('function backgroundDrive',' function driveAI')+`
+const document={getElementById:()=>({})},fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11};
+state.cash=50000;assert.equal(purchaseHauler(state),null);assert.equal(purchaseHauler(state),null);
+state.hired=state.auto=true;
+const [first,second]=state.parkedHaulers;
+first.hired=second.hired=true;first.load={dirt:16,ore:0};second.load={dirt:16,ore:0};
+assert(dispatchParkedFull());assert(dispatchParkedFull());
+assert.equal(first.job.phase,"toSale");assert.equal(second.job.phase,"haulQueue");
+let concurrent=false;
+for(let i=0;i<6000;i++){
+ routingDeadline=performance.now()+8;
+ const a={...first.truck},b={...second.truck};
+ backgroundDrive(.05);
+ if(dist(a,first.truck)>.005&&dist(b,second.truck)>.005)concurrent=true;
+ assert(state.parkedHaulers.filter(v=>["toSale","align","reverse","tip","lower"].includes(v.job?.phase)).length<=1);
+ if(!first.job&&!second.job)break;
+}
+assert(concurrent,"Two background haulers should move in the same tick");
+assert(!first.job&&!second.job,"Both haulers complete their deliveries");
+assert(Math.abs(state.sold-32)<1e-6);
+console.log("Three-truck fleet: simultaneous hauling and staging, exclusive hopper, both loads sold.");
+`)(assert);
