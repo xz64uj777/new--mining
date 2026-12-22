@@ -102,9 +102,28 @@ const Terrain=(()=>{
   }
   return false;
  }
+ // Survey half-metre wheel tracks independently of traffic and pathfinding timeouts.
+ function passable(s,key="original",east=false){
+  const g=key==="original"?null:claimRampGeometry(s,key);
+  const length=g?9:east?8:18;
+  const point=g?g.point:(q,side)=>({x:(east?21:3)+q,z:side});
+  for(const offset of (g?[0,-1,1]:[0,-2,2])){
+   let clear=true;
+   for(let side=-1.5;side<=1.5&&clear;side+=.5){
+    let last,prior;
+    for(let q=0;q<=length;q+=.5){
+     const {x,z}=point(q,side+offset),h=sample(s,x,z);
+     if(h<=-3||Math.abs(h-last)>=.45||Math.abs(h-prior)>=.75){clear=false;break;}
+     prior=last;last=h;
+    }
+   }
+   if(clear)return true;
+  }
+  return false;
+ }
  function needsAccessRamp(s){
   // A steep lip across the central entrance while native material remains inside.
-  const blocked=[-1.5,0,1.5].filter(z=>[4,4.5,5,5.5,6,6.5].some(x=>sample(s,x,z,true)<-.8)).length>=2;
+  const blocked=[-1.5,0,1.5].filter(z=>[4,4.5,5,5.5,6,6.5].some(x=>(s.surface[id(x,z)]?.base??0)<-.8)).length>=2;
   // Survey the whole original pit, not just the west lip. Side-first excavation
   // is common with an automatic dozer or a relocated excavator.
   let deep=0,remaining=false;
@@ -114,7 +133,7 @@ const Terrain=(()=>{
    if(c.base<-.8)deep++;
    if(c.base>-2.6)remaining=true;
   }
-  return remaining&&(blocked||deep>=8);
+  return remaining&&(blocked||deep>=8)&&!passable(s);
  }
  function rampGradeReady(s,east=false){
   // Verify the actual running surface, including any loose/compacted fill.
@@ -368,6 +387,6 @@ const Terrain=(()=>{
   if(mass(cargo)>0)revision++;
   return cargo;
  }
- return {claimRampGeometry,claimRampReady,protectedRamp,rampFootprint,exitFootprint,rampStock,rampLevel,needsAccessRamp,rampGradeReady,validateRampFlags,gradeAccessRamp,onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
+ return {passable,claimRampGeometry,claimRampReady,protectedRamp,rampFootprint,exitFootprint,rampStock,rampLevel,needsAccessRamp,rampGradeReady,validateRampFlags,gradeAccessRamp,onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
 })();
 

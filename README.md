@@ -4,9 +4,11 @@ A browser-based 3D open-pit mining game, built with Babylon.js. You run a small 
 
 Play online: <https://xz64uj777.github.io/new--mining/>
 
-The first map is a terraced open pit. A chamfered octagonal quarry steps down through three 0.9 m benches to a warm floor, with 8 m built-in west entry and east exit ramps. Five stepped ground parcels mark the claims: dark topsoil north, red iron south, grey hard-rock reserves east and a pale gold gravel wash farther east. Strong colour contrast, shaded bench faces, pale ramp lanes and light parcel outlines make the layout easy to read from above.
+The first map is a terraced open pit. A chamfered octagonal quarry steps down through three 0.9 m benches to a warm floor, with no prebuilt ramps. Five stepped ground parcels mark the claims: dark topsoil north, red iron south, grey hard-rock reserves east and a pale gold gravel wash farther east. Strong colour contrast, shaded bench faces, pale ramp lanes and light parcel outlines make the layout easy to read from above.
 
-Old saves move to the new map with their cash, fleet, upgrades, cargo, claims and progress. The new layout regrades the ground, so old excavation is reset.
+The hired excavator checks access as mining deepens. It grades a blocked west approach in stages and checks the east exit separately for automatic hauling. On expansion claims the crew surveys the assigned entrance every two simulated seconds. A driveable approach needs no construction. Options lets you request a check earlier. Grading uses cut material, stockpiled spoil and the borrow bank.
+
+Old saves move to the new map with their cash, fleet, upgrades, cargo, claims and progress. Careers from the terraced map keep excavation depths and previously constructed ramps. Earlier map layouts require a terrain reset.
 
 ## Run locally
 

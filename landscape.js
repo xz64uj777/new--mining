@@ -23,12 +23,6 @@ const Landscape=(()=>{
   const ax=Math.abs(x-13.5),az=Math.abs(z);
   return Math.max(ax-hx,az-hz,(ax+az-(hx+hz-cut))*0.70710678);
  }
- function rampSurface(x){
-  if(x<=3)return 0;
-  if(x<=21)return -Math.min(1.6,(x-3)*.2);
-  if(x<=29)return Math.min(0,-1.6+(x-21)*.2);
-  return 0;
- }
  // Low grassy shoulders taper to level haul lanes. Peaks stay outside the grid.
  function survey(x,z){
   const outside=smooth(Math.max((Math.abs(x)-halfX)/10,(Math.abs(z)-halfZ)/10));
@@ -45,10 +39,7 @@ const Landscape=(()=>{
   const pitH=-.9*middle-.9*inner;
   const pitW=1-smooth((dOuter+.35)/.7);
   h=h*(1-pitW)+pitH*pitW;
-  // Two 8 m graded haul ramps share the central floor: west entry and east exit.
-  const rampW=(x>=1.5&&x<=29.5)?1-smooth((Math.abs(z)-4.0)/1.4):0;
-  if(rampW>0)h=h*(1-rampW)+rampSurface(x)*rampW;
-  const haul=(x>=-30&&x<=7&&Math.abs(z-11)<=2.25)||(x>=5&&x<=22&&Math.abs(z)<=2)||(x>=1.5&&x<=29.5&&Math.abs(z)<=3.2)||
+  const haul=(x>=-30&&x<=7&&Math.abs(z-11)<=2.25)||
    (x>=-39&&x<=57&&Math.abs(z)>=20&&Math.abs(z)<=23)||(x>=-39&&x<=57&&Math.abs(z)>=30&&Math.abs(z)<=34&&(x<3||x>30))||(x>=-39&&x<3&&Math.abs(z)>=21&&Math.abs(z)<=34)||
    (x>=40&&x<=57&&Math.abs(z)<=34)||(x>=34&&x<40&&Math.abs(z)<=27);
   // Broad compacted dirt shoulders and staging aprons beside, not inside, claims.
@@ -98,13 +89,7 @@ const Landscape=(()=>{
   halo(hard,hardEdge,[.90,.93,.97],.85);
   halo(gold,goldEdge,[.99,.94,.68],.85);
   let color=terrain;
-  if(rampW>0){
-   // Pale compacted ramp surface with darker wheel lanes and cut shoulders.
-   const shoulder=rampW*(1-rampW)*4,lane=Math.exp(-Math.pow((Math.abs(z)-2.2)/.75,2));
-   const surf=[.90,.82,.66].map(v=>clamp01(v-.10*lane-.18*shoulder+.035*Math.sin(x*2.1+z*.7)));
-   color=blend(color,surf,Math.min(1,rampW*1.25));
-  }
-  if(haul&&rampW<.5)color=blend(color,[.83,.75,.59],.34+.07*Math.sin(Math.abs(z)*1.4));
+  if(haul)color=blend(color,[.83,.75,.59],.34+.07*Math.sin(Math.abs(z)*1.4));
   if(staging&&north+hard+gold+south<.5)color=blend(color,[.66,.54,.39],yard*.45);
   // Pale dry creek bed curls through the western meadow.
   const creek=zone(-halfX,-42,-24,24,2)*smooth(1-Math.abs(x+49+2.4*Math.sin(z*.42))/.95);

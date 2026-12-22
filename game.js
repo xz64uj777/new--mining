@@ -8,7 +8,7 @@ function originalClaimTiles(){
 }
 function createModel(){
  const tiles=originalClaimTiles();
- return {v:1,mapRev:3,cash:12000,sold:0,dug:0,tiles,bucket:{dirt:0,ore:0},load:{dirt:0,ore:0},ex:{x:0,z:0,yaw:Math.PI/2,slew:0,lift:.1,reach:4.5,curl:0,bucketPose:2},truck:{x:-3,z:4,yaw:0,tip:0},auto:false};
+ return {v:1,mapRev:3,earthworks:true,cash:12000,sold:0,dug:0,tiles,bucket:{dirt:0,ore:0},load:{dirt:0,ore:0},ex:{x:0,z:0,yaw:Math.PI/2,slew:0,lift:.1,reach:4.5,curl:0,bucketPose:2},truck:{x:-3,z:4,yaw:0,tip:0},auto:false};
 }
 const NORTH_CLAIM_PRICE=6500;
 const CLAIM_NAMES={original:"Quarry floor",northClaim:"North topsoil claim",southClaim:"South iron claim",neReserve:"Northeast hard rock",seReserve:"Southeast hard rock",goldClaim:"Gold prospect"};
@@ -180,9 +180,35 @@ const $=id=>document.getElementById(id),say=m=>{$("message").textContent=m},clam
 let recoveryNeeded=false,recoveryCooldown=0,routeRetry=0,crewIdle=0,crewCooldown=0,crewSnapshot="";
 let state=createModel(),selected="ex",view=0,dirty=false,autoPhase="wait",lastSave=0,exPhase="plan",exJob=null,exStatus="",exDelay=0,sendRequested=false,watchTop=false,dockTarget=null,dockCheck=0,driveBlocked=0,exRoute=null,truckRoute=null,truckRouteKey="",relocations=0;
 const key="living-mine-v1";
+const MAP_REV=3;
 let saveWasRestored=false;
 try{state=parseSave(localStorage.getItem(key));saveWasRestored=true;say("Previous quarry restored.")}catch(e){}
 Terrain.init(state);
+// Preserve the original survey under existing player-built or partially graded roads.
+if(!state.earthworks){
+ // Build 82 could mark a factory-graded road complete without moving any material.
+ // Retain only sections where an operator actually cut or compacted the road.
+ const worked=(start,end)=>{
+  for(let x=start;x<=end;x+=.5)for(let z=-4;z<=4;z+=.5){
+   const c=state.surface[Landscape.id(x,z)];
+   if(c?.compacted||c?.base<-.001)return true;
+  }
+  return false;
+ };
+ const r=state.pitRamp;
+ state.legacyGrade=!!(r?.steps&&worked(3,21));
+ state.legacyExit=!!(r?.exitSteps&&worked(21.5,29));
+ if(!state.legacyGrade)delete state.pitRamp;
+ else if(!state.legacyExit){r.exit=false;r.exitSteps=0;}
+ state.earthworks=true;dirty=true;
+}
+if(state.legacyGrade||state.legacyExit){
+ for(let x=3;x<=29;x+=.5)for(let z=-5;z<=5;z+=.5){
+  if(x<=21?!state.legacyGrade:!state.legacyExit)continue;
+  const k=Landscape.id(x,z),t=Math.max(0,(Math.abs(z)-4)/1.4),w=t*t*(3-2*t);
+  Landscape.elevation[k]=Terrain.rampLevel(x)*(1-w)+Landscape.elevation[k]*w;
+ }
+}
 if(Terrain.validateRampFlags(state))dirty=true;
  const DOZER_PRICE=6500,DOZER_HIRE=750,LOADER_PRICE=5000,LOADER_HIRE=750;
  const LOADER_BUCKET_PRICE=3200,ORE_SORTER_PRICE=4500;
@@ -353,7 +379,6 @@ function discharge(s,dt,auto=false){
  return amount;
 }
 function save(show=true){try{localStorage.setItem(key,JSON.stringify(state));dirty=false;if(show)say("Quarry saved on this device.")}catch(e){if(show)say("Browser storage unavailable.")}}
-const MAP_REV=3;
 function migrateSave(saved){
  // Old saves move to the new terraced map with cash, fleet, upgrades, cargo, claims and progress intact.
  if((saved.mapRev||1)>=MAP_REV)return saved;
@@ -601,11 +626,6 @@ const signMat=new B.StandardMaterial("receiving label",scene);signMat.diffuseTex
 const sign=B.MeshBuilder.CreatePlane("hopper instructions",{width:3.1,height:1.2,sideOrientation:B.Mesh.DOUBLESIDE},scene);sign.position=V(-25.3,1.85,13.8);sign.rotation.y=Math.PI/2;sign.material=signMat;
 
 for(let i=0;i<7;i++)box("road mark",1.4,.025,.15,-5-i*4,.09,11,white);
-// Paired edge markers make the built-in pit entry and exit ramps easy to read.
-for(let x=4;x<=28;x+=2)for(const z of [-3.8,3.8]){
- const y=Terrain.sample(state,x,z,true);
- box("ramp edge marker",1.15,.03,.16,x,y+.05,z,white).isPickable=false;
-}
 // Claim ends before x=24. Mark the separate east-side spoil collection area.
 for(const z of [-13.1,13.1])box("stockpile end marker",4,.035,.13,26,.03,z,gold);
 for(const x of [24.1,28])for(let z=-13;z<=13;z+=2)box("stockpile side marker",.13,.035,.65,x,.03,z,gold);
@@ -1529,8 +1549,11 @@ function firmTruckPad(p){
  }else if(claimAccessRecord(state,key)?.complete&&Terrain.claimRampReady(state,key)){
   $("optionsMessage").textContent=CLAIM_NAMES[key]+" entrance ready.";return;
  }
+ if(Terrain.passable(state,key,key==="original"&&!!state.pitRamp?.complete)){
+  $("optionsMessage").textContent="The approach is already driveable. No grading needed.";return;
+ }
  if(!state.exHired){$("optionsMessage").textContent="Hire an excavator operator first.";return;}
- if(key==="original")state.rampRequested=true;else {const r=claimAccessRecord(state,key,true);r.complete=false;r.steps=0;}state.exAuto=true;exPhase="plan";exJob=null;exFaceSearch=null;exRoute=null;exDelay=0;rampRetry=0;rampClearJob=null;dirty=true;choose("watch");
+ if(key==="original")state.rampRequested=true;else {const r=claimAccessRecord(state,key,true);r.complete=false;r.steps=0;r.requested=true;}state.exAuto=true;exPhase="plan";exJob=null;exFaceSearch=null;exRoute=null;exDelay=0;rampRetry=0;rampClearJob=null;dirty=true;choose("watch");
  $("optionsPanel").close();say("Ramp crew assigned — clearing the site and grading actual terrain.");save(false);
 };
 $("recoverTruck").onclick=requestRecovery;$("quickRecover").onclick=requestRecovery;
@@ -1872,7 +1895,7 @@ function serviceClaimRampWork(dt,key){
  if(!Terrain.gradeAccessRamp(state,1/Math.max(1,10-r.steps),false,true,key)){rampRetry=60;claimRampTravel=null;exPhase="plan";exStatus="Claim access needs more fill";return;}
  r.steps++;
  if(r.steps>=10){
-  r.complete=Terrain.claimRampReady(state,key);if(!r.complete){r.steps=0;rampRetry=15;}
+  r.requested=false;r.blocked=false;r.complete=Terrain.claimRampReady(state,key);if(!r.complete){r.steps=0;rampRetry=15;}
   exPhase="plan";exDelay=.2;exJob=null;exWeakScoops=0;claimRampTravel=null;exStatus=r.complete?CLAIM_NAMES[key]+" access ready — resuming mining":"Claim access needs further grading";
  }
 }
@@ -1893,15 +1916,19 @@ function serviceRampPriority(dt){
   rampSurveyClock=2;
   const r=claimAccessRecord(state,key,true);
   if(r.complete&&!Terrain.claimRampReady(state,key)){r.complete=false;r.steps=0;dirty=true;}
+  if(!r.complete&&!r.steps&&!r.requested)r.blocked=!Terrain.passable(state,key);
  }
 
  if(original&&rampSurveyClock<=0){
   rampSurveyClock=2;
   if(Terrain.validateRampFlags(state)){dirty=true;rampRetry=0;rampClearJob=null;exPhase="plan";}
+  if(state.pitRamp?.complete&&!state.pitRamp.exit)state.pitRamp.exitNeeded=state.auto&&!Terrain.passable(state,"original",true);
   if(!state.pitRamp?.complete&&!state.rampRequested&&Terrain.needsAccessRamp(state)){state.rampRequested=true;dirty=true;}
  }
  const east=original&&!!state.pitRamp?.complete;
- const wanted=original&&!state.pitRamp?.exit&&(state.rampRequested||state.pitRamp)||expanded&&!claimAccessRecord(state,key)?.complete;
+ const record=claimAccessRecord(state,key);
+ const wanted=original&&!record?.exit&&(state.rampRequested||record&&(!east||record.exitSteps||record.exitNeeded))||
+  expanded&&!record?.complete&&(record?.requested||record?.blocked||record?.steps);
  if(!wanted||rampRetry>0||mass(state.bucket)>.001){
   rampClearJob=null;rampPriorityActive=false;claimRampTravel=null;if(exPhase==="clearRamp"||expanded&&exPhase==="gradeRamp")exPhase="plan";return false;
  }
@@ -1982,7 +2009,7 @@ function excavatorAI(dt,truckMoving){
  rampRetry=Math.max(0,rampRetry-dt);
  if(exDelay>0){exDelay-=dt;return}
  if(exPhase==="plan"){
-  if(empty&&rampRetry<=0&&activeClaim(state)==="original"&&state.pitRamp?.complete&&!state.pitRamp.exit&&exitSiteClear()){
+  if(empty&&rampRetry<=0&&activeClaim(state)==="original"&&state.pitRamp?.complete&&!state.pitRamp.exit&&(state.rampRequested||state.pitRamp.exitNeeded||state.pitRamp.exitSteps)&&exitSiteClear()){
    state.pitRamp.exitSteps??=0;exPhase="gradeExit";rampWorkClock=0;dirty=true;status("Preparing separate east exit ramp");return;
   }
   if(empty&&rampRetry<=0&&activeClaim(state)==="original"&&!state.pitRamp?.complete&&rampSiteClear()&&(state.rampRequested||state.pitRamp||Terrain.needsAccessRamp(state))){
@@ -2024,7 +2051,7 @@ function excavatorAI(dt,truckMoving){
    }
    state.pitRamp.steps++;dirty=true;
    if(state.pitRamp.steps>=10&&!Terrain.rampGradeReady(state)){state.pitRamp.steps=0;rampRetry=15;exPhase="plan";status("West access needs further grading");break;}
-   if(state.pitRamp.steps>=10){state.pitRamp.complete=true;state.rampRequested=false;exJob=null;exWeakScoops=0;if(exitSiteClear()){state.pitRamp.exitSteps??=0;exPhase="gradeExit";rampWorkClock=0;status("West entrance ready — grading east exit");}else{startFreshFace(0);exPhase="freshSearch";status("Ramp ready — seeking an interior loading bench");}}
+   if(state.pitRamp.steps>=10){state.pitRamp.complete=true;state.pitRamp.exit=Terrain.rampGradeReady(state,true);state.rampRequested=false;exJob=null;exWeakScoops=0;state.pitRamp.exitNeeded=state.auto&&!Terrain.passable(state,"original",true);if(state.pitRamp.exitNeeded&&exitSiteClear()){state.pitRamp.exitSteps??=0;exPhase="gradeExit";rampWorkClock=0;status("West entrance ready — grading east exit");}else{startFreshFace(0);exPhase="freshSearch";status("Ramp ready — seeking an interior loading bench");}}
    break;
   }
   case "freshSearch":{
@@ -2352,7 +2379,7 @@ const workingRamp=serviceRampPriority(dt);if(!workingRamp){const loaderFirst=sta
 function refreshFleetDiagnostics(){const panel=$("optionsPanel"),diag=$("fleetDiagnostics");if(!panel.open||$("optionDiagnostics").hidden)return;let info=state.parkedHaulers.map(v=>haulerName(v.id)+": "+(v.job?v.job.phase:v.hired?"queued":"parked")+" / "+fmtT(mass(v.load))+" t").join("\n")+"\n"+"Excavator: "+(state.exAuto?"AUTO":"MANUAL")+" / "+exPhase+"\nHauler "+state.haulerId+": "+(state.auto?"AUTO":"MANUAL")+" / "+autoPhase+"\nBucket: "+fmtT(mass(state.bucket))+" t | Cargo: "+fmtT(mass(state.load))+" t\nExcavator position: "+state.ex.x.toFixed(1)+", "+state.ex.z.toFixed(1)+" | Ground "+ground(state.ex.x,state.ex.z).toFixed(1)+" m\nHauler position: "+state.truck.x.toFixed(1)+", "+state.truck.z.toFixed(1)+" | Ground "+ground(state.truck.x,state.truck.z).toFixed(1)+" m\n"+exStatus;const l=state.loader,d=state.dozer;if(l)info+="\nLoader: "+(l.auto?"AUTO / "+loaderStatus:"MANUAL")+" / "+fmtT(mass(l.cargo))+" t";if(d)info+="\nDozer: "+(d.auto?"AUTO / "+dozerStatus:"MANUAL")+" / ripped "+fmtT(d.ripped||0)+" t / pushed "+fmtT(d.pushed||0)+" t";if(diag.textContent!==info)diag.textContent=info;}
  function baseHud(){$("truckSelect").textContent=haulerLabel(state.haulerId,state.truck);updateHaulerSelectors();$("resumeFleet").hidden=false;$("resumeFleet").disabled=!(state.hired||state.exHired||state.dozer?.hired||state.loader?.hired);$("resumeFleet").textContent=state.auto&&state.exAuto?"Restart operators":"Resume operators";for(const id of ["sensitivity","cameraSensitivity"]){const slider=$(id),readout=$(id+"Value"),value=String(state[id]);if(slider.value!==value)slider.value=value;if(readout.textContent!==value+"%")readout.textContent=value+"%";}$("quickRecover").hidden=!recoveryNeeded;$("hud").classList.toggle("watching",selected==="watch");$("watchSelect").classList.toggle("active",selected==="watch");$("sendTruck").hidden=!(state.auto&&autoPhase==="wait"&&mass(state.load)>.01&&mass(state.load)<haulerCapacity(state)-1e-6);$("sendTruck").disabled=sendRequested;$("sendTruck").textContent=sendRequested?"Dispatch queued":"Send partial load";$("mobileControls").classList.toggle("truck",selected==="truck");$("leftTitle").textContent=selected==="ex"?"Left joystick":"Drive joystick";$("leftHelp").textContent=selected==="ex"?"Swing · stick in/out":"Forward/reverse · steer";$("leftStick").setAttribute("aria-label",selected==="ex"?"Left joystick: swing and reach":"Truck drive and steering");$("rightTitle").textContent=selected==="truck"?"Dump bed":"Right joystick";$("rightHelp").textContent=selected==="truck"?"↑ Raise · ↓ Lower":"Boom · left curl / right dump";$("rightStick").setAttribute("aria-label",selected==="truck"?"Dump bed: push up to raise, down to lower":"Right joystick: boom and bucket curl");$("cash").textContent="$"+Math.floor(state.cash).toLocaleString();$("bucket").textContent=fmtT(mass(state.bucket))+"/"+excavatorCapacity(state)+" t";$("cargo").textContent=fmtT(mass(state.load))+"/"+haulerCapacity(state)+" t";$("sold").textContent=fmtT(state.sold)+" t";$("exSelect").classList.toggle("active",selected==="ex");$("truckSelect").classList.toggle("active",selected==="truck");$("auto").textContent=!state.hired?"Hire truck driver $500":state.auto?"Truck driver: active":"Truck driver: paused";$("autoEx").textContent=!state.exHired?"Hire excavator $750":state.exAuto?"Excavator: auto":"Excavator: paused";$("autoEx").classList.toggle("active",!!state.exAuto);$("auto").classList.toggle("active",state.auto);$("tipUp").hidden=selected!=="truck"||touchMode.matches;$("tipDown").hidden=selected!=="truck"||touchMode.matches;$("tipUp").disabled=(state.truck.tip||0)>=1.019;$("tipDown").disabled=(state.truck.tip||0)<=.001;$("arm").style.opacity=selected==="ex"?"1":".45";$("arm").querySelectorAll("button").forEach(b=>b.disabled=selected!=="ex");$("objective").textContent=state.sold?"Quarry operating · expand production":"Deliver your first load";const e=state.ex,pose=bucketPose(e,ground(e.x,e.z)),t=tileAt(pose.tooth.x,pose.tooth.z),aligned=aboveBed(pose.outlet,state.truck,ground(state.truck.x,state.truck.z),true);$("detail").textContent=selected!=="truck"&&state.exAuto?"Operator: "+(exStatus||"Starting")+(state.auto?" · Truck: "+(autoPhase==="wait"?"waiting for full load "+fmtT(mass(state.load))+"/"+haulerCapacity(state)+" t":autoPhase==="return"?"returning":autoPhase==="tip"?"tipping":autoPhase==="lower"?"lowering bed":autoPhase==="align"||autoPhase==="reverse"?"backing into hopper":"hauling"):""):selected==="ex"?(aligned?"Over truck bed · uncurl right":"Teeth "+pose.tooth.y.toFixed(1)+" m · "+(t?"ground "+t.h.toFixed(1)+" m":"outside dig area")):selected==="watch"?"Watching all machines · "+(state.auto?(autoPhase==="wait"?"Truck waiting: "+fmtT(mass(state.load))+"/"+haulerCapacity(state)+" t":autoPhase==="return"?"Truck returning":autoPhase==="tip"?"Truck unloading":autoPhase==="lower"?"Truck lowering bed":autoPhase==="align"||autoPhase==="reverse"?"Truck backing into hopper":"Truck hauling"):"Truck operator paused"):"Bed "+Math.round((state.truck.tip||0)*180/Math.PI)+"° · "+(rearOverHopper(state.truck)?"Aligned — raise bed":"Reverse onto hopper facing east · "+dist(state.truck,sales).toFixed(1)+" m")}
 function fleetLoadHud(){const l=state.loader;$("loaderLoadStat").hidden=!l;$("loaderLoad").textContent=l?fmtT(mass(l.cargo))+"/"+loaderCapacity(state)+" t":"";$("cargoLabel").textContent=haulerLabel(state.haulerId,state.truck);const others=state.parkedHaulers.slice().sort((a,b)=>a.id-b.id);for(let i=1;i<MAX_HAULERS;i++){const v=others[i-1];$("extraLoadStat"+i).hidden=!v;$("extraLoadLabel"+i).textContent=v?haulerLabel(v.id,v.truck):"";$("extraLoad"+i).textContent=v?fmtT(mass(v.load))+"/"+haulerCapacity(state,v.truck)+" t":"";}}
-function hud(){baseHud();const claimKey=activeClaim(state),ramp=claimAccessRecord(state,claimKey);const rampText=claimKey!=="original"?(ramp?.complete?CLAIM_NAMES[claimKey]+" access ready":rampRetry>0?"Claim access retry in "+Math.ceil(rampRetry)+"s":exPhase==="clearRamp"||exPhase==="gradeRamp"?exStatus:CLAIM_NAMES[claimKey]+" access queued"):ramp?.exit?"Both ramps ready":rampRetry>0?"Insufficient fill · retry in "+Math.ceil(rampRetry)+"s":state.rampRequested||ramp?((exStatus&&["clearRamp","gradeRamp","gradeExit"].includes(exPhase))?exStatus:(ramp?.complete?"West ready · east queued":"West ramp queued")):"Grade a west entrance and interior loading bench";if($("rampStatus").textContent!==rampText)$("rampStatus").textContent=rampText;fleetLoadHud();refreshFleetDiagnostics();refreshCrews();$("goldStat").hidden=!state.goldPlant;$("goldLegend").hidden=!state.goldClaim;$("goldRecovered").textContent=fmtT(state.goldRecovered||0)+" g";$("objective").textContent="Claim · "+CLAIM_NAMES[activeClaim(state)];refreshGoalHud();refreshProduction();if($("marketPanel").open)marketStatus();refreshDealerIfOpen();const l=state.loader;$("autoLoader").hidden=!l;$("loaderHireRow").hidden=!l;$("autoLoader").textContent=!l?.hired?"Hire loader operator $750":l.auto?"Loader: auto":"Loader: paused";$("autoLoader").classList.toggle("active",!!l?.auto);$("hireLoader").disabled=!l||(!l.hired&&state.cash<LOADER_HIRE);$("hireLoader").textContent=!l?.hired?"Hire operator · $750":l.auto?"Pause operator":"Resume operator";$("loaderOperatorStatus").textContent=!l?.hired?"Not hired":l.auto?loaderStatus:"Paused";if(l&&selected==="watch")$("detail").textContent+=" · Loader: "+(l.auto?loaderStatus:"Paused");const loading=selected==="loader";$("loaderSelect").hidden=false;$("loaderSelect").textContent=state.loader?"Loader 01":"Buy loader";$("loaderSelect").classList.toggle("active",loading);$("loaderTools").hidden=!loading;$("mobileControls").classList.toggle("loader",loading);const active=selected==="dozer",d=state.dozer;$("dozerSelect").hidden=!d;$("autoDozer").hidden=!d;$("autoDozer").textContent=!d?.hired?"Hire dozer operator $750":d.auto?"Dozer: auto":"Dozer: paused";$("autoDozer").classList.toggle("active",!!d?.auto);$("dozerHireRow").hidden=!d;$("hireDozer").disabled=!d||(!d.hired&&state.cash<DOZER_HIRE);$("hireDozer").textContent=!d?.hired?"Hire operator · $750":d.auto?"Pause operator":"Resume operator";$("dozerOperatorStatus").textContent=!d?.hired?"Not hired":d.auto?dozerStatus:"Paused";$("dozerSelect").classList.toggle("active",active);$("dozerTools").hidden=!active;$("arm").style.display=active?"none":"";$("mobileControls").classList.toggle("dozer",active);if(loading){const o=state.loader;$("arm").style.display="none";$("mobileControls").classList.add("truck");$("leftTitle").textContent="Loader drive";$("leftHelp").textContent="Forward / reverse · steer";$("rightTitle").textContent="Lift / bucket";$("rightHelp").textContent="↑↓ Lift · ← curl / → dump";$("rightStick").setAttribute("aria-label","Loader lift and curl");$("detail").textContent="Loader bucket: "+fmtT(mass(o.cargo))+" / "+loaderCapacity(state)+" t · recover loose material";}if(d&&!active&&selected==="watch")$("detail").textContent+=" · Dozer: "+(d.auto?dozerStatus:"Paused");if(active){$("mobileControls").classList.add("truck");$("leftTitle").textContent="Dozer drive";$("leftHelp").textContent="Forward / reverse · steer";$("rightTitle").textContent="Blade / ripper";$("rightHelp").textContent="↑↓ Blade · ← lower / → raise ripper";$("leftStick").setAttribute("aria-label","Dozer drive and steering");$("rightStick").setAttribute("aria-label","Up down blade; left lowers ripper, right raises ripper");$("detail").textContent="Blade "+d.blade.toFixed(2)+" m · Ripper "+d.ripper.toFixed(2)+" m · Pushed "+fmtT(d.pushed||0)+" t · Ripped "+fmtT(d.ripped||0)+" t";}}
+function hud(){baseHud();const claimKey=activeClaim(state),ramp=claimAccessRecord(state,claimKey);const rampText=claimKey!=="original"?(ramp?.complete?CLAIM_NAMES[claimKey]+" access ready":rampRetry>0?"Claim access retry in "+Math.ceil(rampRetry)+"s":exPhase==="clearRamp"||exPhase==="gradeRamp"?exStatus:CLAIM_NAMES[claimKey]+(ramp?.blocked||ramp?.requested||ramp?.steps?" access queued":" · monitoring access")):ramp?.exit?"Both ramps ready":rampRetry>0?"Insufficient fill · retry in "+Math.ceil(rampRetry)+"s":state.rampRequested||ramp?((exStatus&&["clearRamp","gradeRamp","gradeExit"].includes(exPhase))?exStatus:(ramp?.complete?"West access ready":"West ramp queued")):"Grade a west entrance and interior loading bench";if($("rampStatus").textContent!==rampText)$("rampStatus").textContent=rampText;fleetLoadHud();refreshFleetDiagnostics();refreshCrews();$("goldStat").hidden=!state.goldPlant;$("goldLegend").hidden=!state.goldClaim;$("goldRecovered").textContent=fmtT(state.goldRecovered||0)+" g";$("objective").textContent="Claim · "+CLAIM_NAMES[activeClaim(state)];refreshGoalHud();refreshProduction();if($("marketPanel").open)marketStatus();refreshDealerIfOpen();const l=state.loader;$("autoLoader").hidden=!l;$("loaderHireRow").hidden=!l;$("autoLoader").textContent=!l?.hired?"Hire loader operator $750":l.auto?"Loader: auto":"Loader: paused";$("autoLoader").classList.toggle("active",!!l?.auto);$("hireLoader").disabled=!l||(!l.hired&&state.cash<LOADER_HIRE);$("hireLoader").textContent=!l?.hired?"Hire operator · $750":l.auto?"Pause operator":"Resume operator";$("loaderOperatorStatus").textContent=!l?.hired?"Not hired":l.auto?loaderStatus:"Paused";if(l&&selected==="watch")$("detail").textContent+=" · Loader: "+(l.auto?loaderStatus:"Paused");const loading=selected==="loader";$("loaderSelect").hidden=false;$("loaderSelect").textContent=state.loader?"Loader 01":"Buy loader";$("loaderSelect").classList.toggle("active",loading);$("loaderTools").hidden=!loading;$("mobileControls").classList.toggle("loader",loading);const active=selected==="dozer",d=state.dozer;$("dozerSelect").hidden=!d;$("autoDozer").hidden=!d;$("autoDozer").textContent=!d?.hired?"Hire dozer operator $750":d.auto?"Dozer: auto":"Dozer: paused";$("autoDozer").classList.toggle("active",!!d?.auto);$("dozerHireRow").hidden=!d;$("hireDozer").disabled=!d||(!d.hired&&state.cash<DOZER_HIRE);$("hireDozer").textContent=!d?.hired?"Hire operator · $750":d.auto?"Pause operator":"Resume operator";$("dozerOperatorStatus").textContent=!d?.hired?"Not hired":d.auto?dozerStatus:"Paused";$("dozerSelect").classList.toggle("active",active);$("dozerTools").hidden=!active;$("arm").style.display=active?"none":"";$("mobileControls").classList.toggle("dozer",active);if(loading){const o=state.loader;$("arm").style.display="none";$("mobileControls").classList.add("truck");$("leftTitle").textContent="Loader drive";$("leftHelp").textContent="Forward / reverse · steer";$("rightTitle").textContent="Lift / bucket";$("rightHelp").textContent="↑↓ Lift · ← curl / → dump";$("rightStick").setAttribute("aria-label","Loader lift and curl");$("detail").textContent="Loader bucket: "+fmtT(mass(o.cargo))+" / "+loaderCapacity(state)+" t · recover loose material";}if(d&&!active&&selected==="watch")$("detail").textContent+=" · Dozer: "+(d.auto?dozerStatus:"Paused");if(active){$("mobileControls").classList.add("truck");$("leftTitle").textContent="Dozer drive";$("leftHelp").textContent="Forward / reverse · steer";$("rightTitle").textContent="Blade / ripper";$("rightHelp").textContent="↑↓ Blade · ← lower / → raise ripper";$("leftStick").setAttribute("aria-label","Dozer drive and steering");$("rightStick").setAttribute("aria-label","Up down blade; left lowers ripper, right raises ripper");$("detail").textContent="Blade "+d.blade.toFixed(2)+" m · Ripper "+d.ripper.toFixed(2)+" m · Pushed "+fmtT(d.pushed||0)+" t · Ripped "+fmtT(d.ripped||0)+" t";}}
 if((state.auto&&state.exAuto)||state.dozer?.auto||state.loader?.auto)choose("watch");else manualOrbit();hud();updateModels();if(!saveWasRestored)openGuide();let lastSceneRender=0;
 let gameSpeed=1;
 $("speed").onclick=()=>{gameSpeed=gameSpeed===1?2:gameSpeed===2?4:1;const b=$("speed");b.textContent="Speed "+gameSpeed+"×";b.classList.toggle("active",gameSpeed>1);b.setAttribute("aria-label","Game speed "+gameSpeed+" times");say("Game speed "+gameSpeed+"×. Machines and controls run faster.");};
