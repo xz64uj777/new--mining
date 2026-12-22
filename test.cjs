@@ -77,12 +77,12 @@ for(const machine of [state.ex,state.truck,state.dozer,state.loader,...state.par
  Object.assign(machine,saved);
 }
 assert(Landscape.elevation.every(h=>h>=-1.81&&h<.6));assert(ground(11,-14)>.5&&ground(-19,11)===0);
-assert(ground(13.5,0)<-1.5&&Math.abs(ground(7,0)+.9)<.06&&ground(13.5,8)<-.7&&Math.abs(ground(29,0))<.05);
+assert(Math.abs(ground(13.5,0))<.3&&Math.abs(ground(29,0))<.05);
 const oreTest=createModel();Terrain.init(oreTest);
 const seam=oreTest.tiles.find(t=>t.ore);
-Terrain.cut(oreTest,{...seam,y:-.2},4);
+Terrain.cut(oreTest,{...seam,y:ground(seam.x,seam.z)-.18},4);
 assert(oreTest.bucket.dirt>0&&oreTest.bucket.ore===0);
-Terrain.cut(oreTest,{...seam,y:-1},4);
+Terrain.cut(oreTest,{...seam,y:ground(seam.x,seam.z)-1},4);
 assert(oreTest.bucket.ore>0);
 for(const t of [state.truck,...state.parkedHaulers.map(v=>v.truck)]){
  const saved={...t};
@@ -921,7 +921,7 @@ new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('te
 const document={getElementById:()=>({})},fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11},loading={x:-3,z:4};
 let flowTime=0,flowActive=false;const hud=()=>{};
 state.exHired=state.exAuto=state.hired=state.auto=true; selected="watch";
-for(let x=10;x<=19;x+=.5)for(let z=-9;z<=-4;z+=.5)state.surface[Landscape.id(x,z)].base=-1.6;
+for(let x=10;x<=19;x+=.5)for(let z=-9;z<=4;z+=.5)state.surface[Landscape.id(x,z)].base=-1.6;
 const inv=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(state.bucket)+mass(state.load)+state.sold);
 const before=inv();
 for(let i=0;i<1000&&!state.pitRamp?.exit;i++){routingDeadline=performance.now()+8;serviceRampPriority(.05);}
@@ -963,6 +963,9 @@ let rampRetry=0,rampClearJob=null,exFaceSearch=null;
 const choose=s=>{selected=s};
 state.exHired=true;
 `+section('function requestRecovery',' function dockCandidates')+`
+nodes.requestRamp.onclick();
+assert(!state.rampRequested);
+for(let z=-4;z<=4;z+=.5)state.surface[Landscape.id(5,z)].base=-2;
 nodes.requestRamp.onclick();
 assert(state.rampRequested&&state.exAuto&&selected==="watch");
 assert.equal(nodes.optionsPanel.open,false,"Prepare ramp must close paused Options and let the crew grade");
@@ -1128,13 +1131,24 @@ console.log("Goals track delivery, hiring, fleet, claims, plants and gold from e
 new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
 const clean=createModel();Terrain.init(clean);
 assert.equal(clean.mapRev,3);
-// Redesigned map: three octagonal bench levels, no prebuilt ramps, and stepped parcels.
+// Redesigned map: natural uncut ground, no prebuilt ramps, and stepped parcels.
 const Lg=(x,z)=>Landscape.elevation[Landscape.id(x,z)];
 assert.equal(clean.tiles.length,56);
 assert.deepEqual([-12,-9,-6,-3,0,3,6,9,12].map(z=>clean.tiles.filter(t=>t.z===z).length),[4,6,6,8,8,8,6,6,4]);
-assert(clean.tiles.every(t=>Lg(t.x,t.z)<=.01&&Lg(t.x,t.z)>=-1.81),"Pit tiles sit on benches or the floor");
-assert(Math.abs(Lg(13.5,6)+1.8)<.05&&Math.abs(Lg(13.5,8)+.9)<.05&&Math.abs(Lg(13.5,12))<.05,"Three bench levels step up to the rim");
-assert(Math.abs(Lg(13.5,0)+1.8)<1e-6&&Math.abs(Lg(7,0)+.9)<1e-6&&Math.abs(Lg(25,0))<1e-6);
+assert(clean.tiles.every(t=>Math.abs(Lg(t.x,t.z))<.6));
+assert(Math.abs(Lg(13.5,0)-Lg(9,5))>.02);
+assert(Terrain.passable(clean));
+for(const c of [{iron:true},{goldBearing:true},{}]){
+ const k=Landscape.id(13,0),cell={...c,base:0,dirt:0,ore:0};
+ assert.equal(Terrain.surfaceColor(k,cell),Landscape.tint[k]);
+ cell.base=-.2;const shallow=Terrain.surfaceColor(k,cell);
+ assert.notEqual(shallow,Landscape.tint[k]);
+ cell.base=-.5;const exposed=Terrain.surfaceColor(k,cell);
+ assert.notEqual(exposed,shallow);
+ if(c.iron)assert(exposed[0]>2*exposed[1]);
+ if(c.goldBearing)assert(exposed[1]>.6);
+ cell.dirt=1;assert.notEqual(Terrain.surfaceColor(k,cell),exposed);
+}
 assert(!Terrain.rampGradeReady(clean)&&!Terrain.rampGradeReady(clean,true));
 assert(!Terrain.needsAccessRamp(clean),"A fresh quarry starts without ramp work");
 const accessible=createModel();Terrain.init(accessible);
@@ -1238,9 +1252,9 @@ console.log("Production check names missing operators, hopper backlogs, idle exc
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
  assert.equal(html.split("<script").length-1,4);
- assert(html.includes('<script src="game.js?v=83"></script>'));
- assert(html.includes('<script src="terrain.js?v=83"></script>'));
- assert(html.includes('<script src="landscape.js?v=83"></script>'));
+ assert(html.includes('<script src="game.js?v=84"></script>'));
+ assert(html.includes('<script src="terrain.js?v=84"></script>'));
+ assert(html.includes('<script src="landscape.js?v=84"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
  for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalList","productionNow","prodStatus","prodDetail","prodAction","sitePanel","panelToggle","panelMain","speed","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
@@ -1248,7 +1262,7 @@ console.log("Production check names missing operators, hopper backlogs, idle exc
  assert.match(html,/\.panel\{max-width:248px/);assert.match(html,/\.panel\.collapsed #panelMain\{display:none\}/);
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
- assert(html.includes("BUILD 83"));
+ assert(html.includes("BUILD 84"));
  console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
 }
 
@@ -1256,12 +1270,12 @@ console.log("Production check names missing operators, hopper backlogs, idle exc
 // A Build 82 completion flag alone must not resurrect an untouched factory road.
 for(const worked of [false,true]){
  const source=fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script;
- const saved=new Function(source+';return state')();
- delete saved.earthworks;saved.cash=45678;
+ const [saved,natural]=new Function(source+';return [state,Terrain.sample(state,7,0)]')();
+ delete saved.naturalGround;delete saved.earthworks;saved.cash=45678;
  saved.pitRamp={steps:10,complete:true,exitSteps:10,exit:true};
  if(worked)saved.surface[48*161+80+24].compacted=true;
  const restored=new Function('localStorage',source+';return [state,Terrain.sample(state,7,0),Terrain.sample(state,25,0)]')({getItem:()=>JSON.stringify(saved)});
  assert.equal(restored[0].cash,45678);assert.equal(!!restored[0].pitRamp,worked);
- assert(Math.abs(restored[1]+(worked?.8:.9))<.01&&Math.abs(restored[2])<.01);
+ assert(Math.abs(restored[1]-(worked?-.8:natural))<.01&&Math.abs(restored[2])<.01);
 }
 console.log("Old saves retain worked access and discard unbuilt road flags.");

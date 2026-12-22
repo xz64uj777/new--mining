@@ -1,6 +1,6 @@
 "use strict";
 function originalClaimTiles(){
- // Octagonal terraced pit: 56 blocks in nine rows. Rim rows are narrow, the central rows are wide.
+ // Retain the 56 underground resource blocks for save compatibility.
  const rows=[[-12,[9,12,15,18]],[-9,[6,9,12,15,18,21]],[-6,[6,9,12,15,18,21]],[-3,[3,6,9,12,15,18,21,24]],[0,[3,6,9,12,15,18,21,24]],[3,[3,6,9,12,15,18,21,24]],[6,[6,9,12,15,18,21]],[9,[6,9,12,15,18,21]],[12,[9,12,15,18]]];
  const tiles=[];
  for(const [z,xs] of rows)for(const x of xs){const i=Math.round(x/3),j=Math.round(z/3);tiles.push({x,z,h:0,ore:(i+j)%3!==0});}
@@ -8,7 +8,7 @@ function originalClaimTiles(){
 }
 function createModel(){
  const tiles=originalClaimTiles();
- return {v:1,mapRev:3,earthworks:true,cash:12000,sold:0,dug:0,tiles,bucket:{dirt:0,ore:0},load:{dirt:0,ore:0},ex:{x:0,z:0,yaw:Math.PI/2,slew:0,lift:.1,reach:4.5,curl:0,bucketPose:2},truck:{x:-3,z:4,yaw:0,tip:0},auto:false};
+ return {v:1,mapRev:3,naturalGround:true,earthworks:true,cash:12000,sold:0,dug:0,tiles,bucket:{dirt:0,ore:0},load:{dirt:0,ore:0},ex:{x:0,z:0,yaw:Math.PI/2,slew:0,lift:.1,reach:4.5,curl:0,bucketPose:2},truck:{x:-3,z:4,yaw:0,tip:0},auto:false};
 }
 const NORTH_CLAIM_PRICE=6500;
 const CLAIM_NAMES={original:"Quarry floor",northClaim:"North topsoil claim",southClaim:"South iron claim",neReserve:"Northeast hard rock",seReserve:"Southeast hard rock",goldClaim:"Gold prospect"};
@@ -202,11 +202,18 @@ if(!state.earthworks){
  else if(!state.legacyExit){r.exit=false;r.exitSteps=0;}
  state.earthworks=true;dirty=true;
 }
-if(state.legacyGrade||state.legacyExit){
+if(!state.naturalGround){
+ state.oldWest=!!state.pitRamp?.steps;
+ state.oldEast=!!state.pitRamp?.exitSteps;
+ state.naturalGround=true;dirty=true;
+}
+if(state.oldWest||state.oldEast){
  for(let x=3;x<=29;x+=.5)for(let z=-5;z<=5;z+=.5){
-  if(x<=21?!state.legacyGrade:!state.legacyExit)continue;
+  if(x<=21?!state.oldWest:!state.oldEast)continue;
   const k=Landscape.id(x,z),t=Math.max(0,(Math.abs(z)-4)/1.4),w=t*t*(3-2*t);
-  Landscape.elevation[k]=Terrain.rampLevel(x)*(1-w)+Landscape.elevation[k]*w;
+  const datum=Landscape.oldRoadDatum(x,z);
+  const legacy=x<=21?state.legacyGrade:state.legacyExit;
+  Landscape.elevation[k]=legacy?Terrain.rampLevel(x)*(1-w)+datum*w:datum;
  }
 }
 if(Terrain.validateRampFlags(state))dirty=true;

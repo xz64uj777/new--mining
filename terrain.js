@@ -291,6 +291,22 @@ const Terrain=(()=>{
   revision++;
   return total;
  }
+ // Shared colours avoid allocating a new array for each changed vertex.
+ const layers={road:[.68,.60,.46],soil:[.40,.27,.18],stone:[.50,.47,.43],
+  deep:[.34,.34,.35],iron:[.76,.31,.15],gravel:[.84,.68,.36],spoil:[.71,.54,.36]};
+ function surfaceColor(k,c,graded=false){
+  if(graded)return layers.road;
+  if(!c)return tint[k];
+  if(mass(c)>1e-8){
+   if(c.gravel>Math.max(c.dirt,c.ore))return layers.gravel;
+   return c.ore>c.dirt?layers.iron:layers.spoil;
+  }
+  if(c.base>=-1e-6)return tint[k];
+  if(c.base>-.4)return layers.soil;
+  if(c.goldBearing)return layers.gravel;
+  if(c.iron)return layers.iron;
+  return c.base<=-1.2?layers.deep:layers.stone;
+ }
  function render(B,scene,s){
   // Lower subdivisions (2x instead of 4x) for mobile performance.
   // ~9k vertices vs previous ~36k. Still dense enough for half-metre material grid.
@@ -319,9 +335,8 @@ const Terrain=(()=>{
    for(let i=0;i<pos.length;i+=3){
     const k=vertexKeys[i/3],c=s.surface[k];
     pos[i+1]=elevation[k]+height(c);
-    const loose=c&&mass(c)>0;
     const graded=(s.pitRamp&&(rampFootprint(pos[i],pos[i+2])||exitFootprint(pos[i],pos[i+2])&&(s.pitRamp.exit||s.pitRamp.exitSteps>0))&&Math.abs(pos[i+1]-rampLevel(pos[i]))<.16)||claimRoads.some(g=>{if(!g.contains(pos[i],pos[i+2]))return false;const {q,side}=g.local(pos[i],pos[i+2]);return Math.abs(pos[i+1]-g.level(q,side))<.16;});
-    const col=graded?[.68,.60,.46]:!c||(!loose&&c.base===0)?tint[k]:(loose?(c.gravel||0)>Math.max(c.dirt,c.ore):c.goldBearing&&c.base<=-.4)?[.86,.70,.34]:(loose?c.ore>c.dirt:c.iron&&c.base<=-.4)?[.78,.32,.15]:loose?[.78,.60,.37]:c.base<=-1.2?[.40,.38,.36]:c.base<=-.4?[.49,.46,.42]:[.66,.47,.29];
+    const col=surfaceColor(k,c,graded);
     const m=graded?1:mottle[i/3],v=i/3*4;
     colors[v]=col[0]*m;colors[v+1]=col[1]*m;colors[v+2]=col[2]*m;colors[v+3]=1;
    }
@@ -387,6 +402,6 @@ const Terrain=(()=>{
   if(mass(cargo)>0)revision++;
   return cargo;
  }
- return {passable,claimRampGeometry,claimRampReady,protectedRamp,rampFootprint,exitFootprint,rampStock,rampLevel,needsAccessRamp,rampGradeReady,validateRampFlags,gradeAccessRamp,onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
+ return {surfaceColor,passable,claimRampGeometry,claimRampReady,protectedRamp,rampFootprint,exitFootprint,rampStock,rampLevel,needsAccessRamp,rampGradeReady,validateRampFlags,gradeAccessRamp,onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
 })();
 
