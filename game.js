@@ -179,10 +179,15 @@ function sell(s){const n=mass(s.load);if(!n)return 0;const before=s.cash;Terrain
 const $=id=>document.getElementById(id),say=m=>{$("message").textContent=m},clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 let recoveryNeeded=false,recoveryCooldown=0,routeRetry=0,crewIdle=0,crewCooldown=0,crewSnapshot="";
 let state=createModel(),selected="ex",view=0,dirty=false,autoPhase="wait",lastSave=0,exPhase="plan",exJob=null,exStatus="",exDelay=0,sendRequested=false,watchTop=false,dockTarget=null,dockCheck=0,driveBlocked=0,exRoute=null,truckRoute=null,truckRouteKey="",relocations=0;
-const key="living-mine-v1";
+const key="living-mine-v1",careerPointerKey=key+"-active";
+function activeCareerGeneration(){
+ const value=localStorage.getItem?.(careerPointerKey);
+ return typeof value==="string"&&/^[a-z0-9]+-[a-z0-9]+$/.test(value)?value:"";
+}
 const MAP_REV=3;
-let saveWasRestored=false;
-try{state=parseSave(localStorage.getItem(key));saveWasRestored=true;say("Previous quarry restored.")}catch(e){}
+let careerGeneration="",saveWasRestored=false;
+const careerStorageKey=(generation=careerGeneration)=>generation?key+"-"+generation:key;
+try{careerGeneration=activeCareerGeneration();state=parseSave(localStorage.getItem(careerStorageKey()));saveWasRestored=true;say("Previous quarry restored.")}catch(e){}
 Terrain.init(state);
 // Preserve the original survey under existing player-built or partially graded roads.
 if(!state.earthworks){
@@ -385,21 +390,32 @@ function discharge(s,dt,auto=false){
  }
  return amount;
 }
-// Never let the departing page autosave over a reset or an imported career.
+// Reset/import activates a different storage slot; old tabs may write only their obsolete slot.
 let replacingCareer=false;
 function replaceCareer(saved=null){
+ const generation=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2),oldKey=careerStorageKey(),newKey=careerStorageKey(generation);
  try{
-  if(saved===null)localStorage.removeItem(key);
-  else localStorage.setItem(key,JSON.stringify(saved));
+  // Write any imported data before switching the active pointer. A reset has no saved data.
+  if(saved!==null)localStorage.setItem(newKey,JSON.stringify(saved));
+  localStorage.setItem(careerPointerKey,generation);
  }catch(e){
+  try{localStorage.removeItem(newKey)}catch(_){}
   $("optionsMessage").textContent="Browser storage unavailable. Your current quarry is unchanged.";
   return;
  }
  replacingCareer=true;
  dirty=false;
+ try{localStorage.removeItem(oldKey)}catch(e){}
  location.reload();
 }
-function save(show=true){if(replacingCareer)return;try{localStorage.setItem(key,JSON.stringify(state));dirty=false;if(show)say("Quarry saved on this device.")}catch(e){if(show)say("Browser storage unavailable.")}}
+function save(show=true){
+ if(replacingCareer)return;
+ try{
+  if(activeCareerGeneration()!==careerGeneration){if(show)say("This quarry was replaced in another tab. Reload to continue.");return;}
+  localStorage.setItem(careerStorageKey(),JSON.stringify(state));dirty=false;
+  if(show)say("Quarry saved on this device.");
+ }catch(e){if(show)say("Browser storage unavailable.")}
+}
 function migrateSave(saved){
  // Old saves move to the new terraced map with cash, fleet, upgrades, cargo, claims and progress intact.
  if((saved.mapRev||1)>=MAP_REV)return saved;
@@ -1210,7 +1226,7 @@ $("dealerClose").onclick=()=>$("dealerPanel").close();
  $("activeClaim").onchange=()=>changeWorkClaim($("activeClaim").value);
  let crewRefreshAt=0,crewSnapshotKey="",crewClaimLayout="";const crewClaimCards=new Map();
  const crewMoney=n=>"$"+Math.floor(n).toLocaleString();
- const phaseLabel=phase=>({wait:"Awaiting load",toSale:"Hauling to plant",align:"Aligning at hopper",reverse:"Reversing into hopper",tip:"Unloading",lower:"Lowering bed",return:"Returning to loading bay",dockAlign:"Aligning for loading",loaderTravel:"Travelling to loader",loaderAlign:"Aligning at stockpile",loaderWait:"Waiting for loader",loaderReady:"Stockpile load ready",park:"Returning to staging"})[phase]||"Planning route";
+ const phaseLabel=phase=>({wait:"Awaiting load",toSale:"Hauling to plant",align:"Aligning at hopper",reverse:"Reversing into hopper",tip:"Unloading",lower:"Lowering bed",return:"Returning to loading bay",dockAlign:"Aligning for loading",loaderTravel:"Travelling to loader",loaderAlign:"Aligning at stockpile",loaderWait:"Waiting for loader",loaderReady:"Stockpile load ready",haulQueue:"Travelling / waiting for hopper",park:"Returning to staging"})[phase]||"Planning route";
  function crewCard(name,status,detail,active=false){
   const card=document.createElement("div");card.className="crew-card";
   const row=document.createElement("div");row.className="crew-row";
@@ -1635,10 +1651,10 @@ function recoverCrew(){
 }
 function crewWatchdog(dt){
  if(!state.auto||!state.exAuto||["freshSearch","gradeRamp","gradeExit","clearRamp"].includes(exPhase)){crewIdle=0;crewSnapshot="";return}
- const background=backgroundHauler();
+ const backgrounds=state.parkedHaulers.filter(v=>v.job);
  crewCooldown=Math.max(0,crewCooldown-dt);
  const e=state.ex,t=state.truck;
- const snapshot=[e.x,e.z,e.slew,e.lift,e.reach,e.curl,t.x,t.z,t.yaw,t.tip,mass(state.bucket),mass(state.load),state.sold,background?.truck.x,background?.truck.z,background?.truck.yaw,background?.truck.tip,background?mass(background.load):0].map(v=>Math.round((v||0)*100)).join(",");
+ const snapshot=[e.x,e.z,e.slew,e.lift,e.reach,e.curl,t.x,t.z,t.yaw,t.tip,mass(state.bucket),mass(state.load),state.sold,...backgrounds.flatMap(v=>[v.truck.x,v.truck.z,v.truck.yaw,v.truck.tip,mass(v.load)])].map(v=>Math.round((v||0)*100)).join(",");
  if(snapshot!==crewSnapshot){crewIdle=0;crewSnapshot=snapshot;return}
  crewIdle+=dt;
  if(crewIdle>18&&crewCooldown<=0){
@@ -1656,6 +1672,15 @@ $("recoverCrew").onclick=requestCrewRecovery;
  function loaderHaulerPhase(phase){return ["loaderTravel","loaderAlign","loaderWait","loaderReady"].includes(phase);}
  function backgroundHauler(){return state.parkedHaulers.find(v=>v.job&&!loaderHaulerPhase(v.job.phase))}
  function loaderHauler(){return state.parkedHaulers.find(v=>v.job?.loaderService);}
+ function hopperExitClear(t){return dist(t,sales)>7&&dist(t,approachPad)>5;}
+ function hopperBusy(except=null){
+  if(state.auto&&["toSale","align","reverse","tip","lower"].includes(autoPhase))return true;
+  return state.parkedHaulers.some(v=>v!==except&&v.job&&(["toSale","align","reverse","tip","lower"].includes(v.job.phase)||(v.job.phase==="park"&&!hopperExitClear(v.truck))));
+ }
+ function queueDelivery(v){
+  v.job={...(v.job?.loaderService?{loaderService:true}:{}),phase:hopperBusy(v)?"haulQueue":manualHopper(v.truck)?"tip":"toSale"};
+  fleetRoutes.delete(v.id);dirty=true;
+ }
  function loaderTruckStand(t){
   const lift=.85,curl=-.65,yaw=Math.PI/2,reach=.65+2.35*Math.cos(lift)+.8*Math.cos(curl);
   return {x:t.x-1.5-reach,z:t.z,yaw,lift,curl};
@@ -1666,8 +1691,8 @@ $("recoverCrew").onclick=requestCrewRecovery;
  function scheduleLoaderHauler(){
   const existing=loaderHauler();
   if(existing){
-   if(existing.job.phase==="loaderReady"&&!backgroundHauler()&&(!state.auto||autoPhase==="wait")&&!manualHopper(state.truck)&&!(state.auto&&dispatchDecision(mass(state.load),exPhase,state.exAuto,sendRequested,haulerCapacity(state)))){
-    existing.job.phase="toSale";fleetRoutes.delete(existing.id);dirty=true;
+   if(existing.job.phase==="loaderReady"&&!manualHopper(state.truck)){
+    queueDelivery(existing);
    }
    return;
   }
@@ -1677,23 +1702,23 @@ $("recoverCrew").onclick=requestCrewRecovery;
   v.job={loaderService:true,phase:mass(v.load)>=haulerCapacity(state,v.truck)-1e-6?"loaderReady":"loaderTravel",bayIndex:0,idle:0};dirty=true;
  }
  function dispatchParkedFull(){
-  if(!state.auto||backgroundHauler()||["toSale","align","reverse","tip","lower"].includes(autoPhase))return false;
-  if(autoPhase==="wait"&&mass(state.load)>=haulerCapacity(state)-1e-6)return false;
+  if(!state.auto)return false;
   const v=state.parkedHaulers.find(v=>v.hired&&!v.job&&mass(v.load)>=haulerCapacity(state,v.truck)-1e-6);
   if(!v)return false;
-  v.job={phase:manualHopper(v.truck)?"tip":"toSale"};dirty=true;
+  queueDelivery(v);
   say(haulerName(v.id)+" dispatched to receiving hopper");return true;
  }
  function rotateLoadingQueue(){
-  if(!state.auto||!state.exAuto||(selected!=="watch"&&selected!=="dozer"&&selected!=="loader")||backgroundHauler()||exPhase==="dump"||exPhase==="aimDump"||autoPhase!=="wait"||!dispatchDecision(mass(state.load),exPhase,true,sendRequested,haulerCapacity(state))||(state.truck.tip||0)>.001)return false;
-  const candidates=state.parkedHaulers.filter(v=>v.hired&&!v.job&&mass(v.load)<haulerCapacity(state,v.truck)-1e-6&&(v.truck.tip||0)<.01).sort((a,b)=>(a.lastServed||0)-(b.lastServed||0)||a.id-b.id);
+  if(!state.auto||!state.exAuto||(selected!=="watch"&&selected!=="dozer"&&selected!=="loader")||exPhase==="dump"||exPhase==="aimDump"||autoPhase!=="wait"||!dispatchDecision(mass(state.load),exPhase,true,sendRequested,haulerCapacity(state))||(state.truck.tip||0)>.001)return false;
+  const candidates=state.parkedHaulers.filter(v=>v.hired&&(!v.job||(v.job.phase==="park"&&hopperExitClear(v.truck)))&&mass(v.load)<haulerCapacity(state,v.truck)-1e-6&&(v.truck.tip||0)<.01).sort((a,b)=>(a.lastServed||0)-(b.lastServed||0)||dist(a.truck,state.ex)-dist(b.truck,state.ex)||a.id-b.id);
   if(!candidates.length)return false;
   // Validate the outgoing truck can reach the receiving approach before transferring the dock.
-  if(!routeBetween(state.truck,approachPad,state.ex))return false;
+  if(!hopperBusy()&&!routeBetween(state.truck,approachPad,state.ex))return false;
   const next=candidates[0],oldId=state.haulerId;
+  if(next.job){delete next.job;fleetRoutes.delete(next.id);}
   if(assignHauler(state,next.id))return false;
   const outgoing=state.parkedHaulers.find(v=>v.id===oldId);
-  outgoing.job={phase:"toSale"};
+  queueDelivery(outgoing);
   state.fleetTurn=(state.fleetTurn||0)+1;outgoing.lastServed=state.fleetTurn;
   state.auto=true;autoPhase="wait";dockTarget=null;dockCheck=0;driveBlocked=0;truckRoute=null;routeRetry=0;recoveryNeeded=false;sendRequested=false;flowActive=false;
   if(mass(state.bucket)>.001&&exPhase!=="relocate"){exPhase="raiseLoaded";exJob=null;exDelay=0}
@@ -1702,7 +1727,12 @@ $("recoverCrew").onclick=requestCrewRecovery;
   save(false);return true;
  }
  function backgroundDrive(dt){
-  const v=backgroundHauler()||loaderHauler();if(!v)return;
+  const jobs=state.parkedHaulers.filter(v=>v.job);
+  if(!jobs.length)return;
+  const offset=(backgroundDrive.cursor||0)%jobs.length;backgroundDrive.cursor=offset+1;
+  for(let i=0;i<jobs.length;i++){const v=jobs[(i+offset)%jobs.length];if(v.job)driveBackgroundHauler(dt,v);}
+ }
+ function driveBackgroundHauler(dt,v){
   const t=v.truck,j=v.job,e=state.ex;
   // Include the loading truck as an obstacle, excluding the vehicle currently being routed.
   const original=state.parkedHaulers;
@@ -1784,7 +1814,18 @@ $("recoverCrew").onclick=requestCrewRecovery;
       return;
      }
     }
-    if(j.phase==="toSale"){if(!tipTo(0))return;if(travel(approachPad))change("align");return}
+    if(j.phase==="haulQueue"){
+   if(!tipTo(0))return;
+   if(!hopperBusy(v)){delete j.bay;change("toSale");return;}
+   if(!j.bay&&runtime.retry<=0){
+    const bays=[{x:-8,z:10},{x:-9,z:17},{x:-5,z:15},{x:-10,z:3},{x:-14,z:19},{x:-7,z:22},{x:-14,z:3},{x:-11,z:-6}].sort((a,b)=>dist(t,a)-dist(t,b));
+    j.bay=bays.find(p=>firmTruckPad({...p,yaw:Math.PI/2})&&[e,...parkedEquipment(state)].every(o=>dist(o,p)>=5)&&state.parkedHaulers.every(w=>!w.job?.bay||dist(w.job.bay,p)>=5)&&routeBetween(t,p,e));
+    if(!j.bay){runtime.retry=2;return;}
+   }
+   if(j.bay&&dist(t,j.bay)>.06&&!travel(j.bay)&&!runtime.route&&runtime.retry>0)delete j.bay;
+   return;
+  }
+  if(j.phase==="toSale"){if(!tipTo(0))return;if(travel(approachPad))change("align");return}
    if(j.phase==="align"){if(turnTo(Math.PI/2))change("reverse");return}
    if(j.phase==="reverse"){
     if(dist(t,sales)<.06||manualHopper(t)){change("tip");return}
@@ -1807,7 +1848,7 @@ $("recoverCrew").onclick=requestCrewRecovery;
     if(!j.bay){
      if(runtime.retry>0)return;
      const bays=[{x:-34,z:-18},{x:-26,z:-18},{x:-18,z:-18},{x:-10,z:-18},{x:-26,z:-10},{x:-20,z:-10},{x:-26,z:-4},{x:-20,z:-4},{x:-14,z:-10},{x:-10,z:-10},{x:-26,z:3},{x:-26,z:-16},{x:-14,z:-16},{x:-8,z:-16}];
-     j.bay=bays.find(p=>firmTruckPad({...p,yaw:Math.PI/2})&&[e,...parkedEquipment(state)].every(o=>dist(o,p)>=5)&&routeBetween(t,p,e));
+     j.bay=bays.sort((a,b)=>dist(a,e)+.5*dist(a,t)-dist(b,e)-.5*dist(b,t)).find(p=>firmTruckPad({...p,yaw:Math.PI/2})&&[e,...parkedEquipment(state)].every(o=>dist(o,p)>=5)&&state.parkedHaulers.every(w=>!w.job?.bay||dist(w.job.bay,p)>=5)&&routeBetween(t,p,e));
      if(!j.bay){runtime.retry=2;return}
     }
     if(travel(j.bay)){delete v.job;fleetRoutes.delete(v.id);dirty=true;say(haulerName(v.id)+" empty and ready for the next load");}
@@ -1826,9 +1867,9 @@ $("recoverCrew").onclick=requestCrewRecovery;
   else{truckRoute=null;return}
  }
  if(autoPhase==="wait"){
-   if(cargo>.001&&manualHopper(t)&&!backgroundHauler()){autoPhase="tip";sendRequested=false;return}
+   if(cargo>.001&&manualHopper(t)&&!hopperBusy()){autoPhase="tip";sendRequested=false;return}
    if((t.tip||0)>.001){tipTruck(dt,-1);return}
-  if(dispatchDecision(cargo,exPhase,state.exAuto,sendRequested,haulerCapacity(state))){if(backgroundHauler())return;if(rotateLoadingQueue())return;autoPhase="toSale";sendRequested=false;dockTarget=null}
+  if(dispatchDecision(cargo,exPhase,state.exAuto,sendRequested,haulerCapacity(state))){if(rotateLoadingQueue())return;if(hopperBusy())return;autoPhase="toSale";sendRequested=false;dockTarget=null}
   else if(!relocating&&state.exAuto&&exPhase!=="dump"&&exPhase!=="aimDump"&&dockCheck<=0){
    dockCheck=1;
    if(!firmTruckPad(t)||!planDump(state,ground(e.x,e.z),ground(t.x,t.z))){
