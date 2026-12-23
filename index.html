@@ -250,14 +250,26 @@ html.high-contrast #worldStatus{color:#ffe08a}
 @media(max-width:340px){#minimapBox{width:98px;padding:3px 4px}#minimap{width:88px;height:64px}#sitePanel{max-width:calc(100vw - 124px)}}
 /* Keep the phone HUD usable in short landscape windows with large text or many machines. */
 @media(pointer:coarse) and (hover:none) and (max-height:430px){
- #hud footer{gap:3px;padding-bottom:0}
+ #hud footer{gap:2px;padding-bottom:0}
  #hud footer .wide{gap:3px}
  #hud footer .mainbar{gap:3px}
- #hud .mainbar button{min-height:28px;padding:3px 7px;font-size:11px}
+ #hud footer button{min-height:26px;padding:3px 7px;font-size:11px}
  #hud .control-group{gap:2px;padding:1px 2px}
  #hud .mobile-controls{gap:4px;padding-inline:2px}
- #hud .mobile-controls .joystick{width:60px}
- #hud .mobile-controls .track-lever{width:30px;height:58px}
+ #hud .mobile-controls .joystick{width:54px}
+ #hud .mobile-controls .track-lever{width:28px;height:52px}
+ #hud .stick-title,#hud .track-title,#hud .stick-help,#hud .track-channel{font-size:8px;line-height:1.05}
+}
+/* Keep the Send partial load row on screen in short portrait windows. */
+@media(pointer:coarse) and (hover:none) and (max-width:440px) and (max-height:620px) and (min-height:431px){
+ #hud footer{gap:4px;padding-bottom:0}
+ #hud footer .wide{gap:3px}
+ #hud footer .mainbar{gap:3px}
+ #hud footer button{min-height:31px;padding:4px 7px;font-size:11px}
+ #hud .control-group{gap:2px;padding:1px 2px}
+ #hud .mobile-controls{gap:4px;padding-inline:2px}
+ #hud .mobile-controls .joystick{width:66px}
+ #hud .mobile-controls .track-lever{width:30px;height:84px}
  #hud .stick-title,#hud .track-title,#hud .stick-help,#hud .track-channel{font-size:8px;line-height:1.05}
 }
 @media(pointer:coarse) and (hover:none) and (max-height:560px){
