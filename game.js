@@ -126,8 +126,26 @@ function emitMaterial(kind,cargo,p,yaw,floor){
 }
 function cargoGain(after,before){return {dirt:Math.max(0,(after.dirt||0)-(before.dirt||0)),ore:Math.max(0,(after.ore||0)-(before.ore||0)),gravel:Math.max(0,(after.gravel||0)-(before.gravel||0))};}
 
+// Fixed pin-to-pin dimensions in metres. Keep the linkage short of dead centre.
+const boomLength=4.15,stickLength=2.75,shoulderOffset=.65,shoulderHeight=1.7;
+const maxSpanSq=boomLength**2+stickLength**2+2*boomLength*stickLength*Math.cos(20*Math.PI/180);
+function pinReach(e){
+ const dy=e.lift+.45-shoulderHeight;
+ return Math.min(Math.max(2.7,e.reach),7,shoulderOffset+Math.sqrt(Math.max(0,maxSpanSq-dy*dy)));
+}
+function excavatorArm(e,baseY){
+ const dx=pinReach(e)-shoulderOffset,dy=e.lift+.45-shoulderHeight;
+ const span=Math.hypot(dx,dy);
+ const along=(boomLength**2-stickLength**2+span*span)/(2*span);
+ const rise=Math.sqrt(Math.max(0,boomLength**2-along*along));
+ const yaw=e.yaw+e.slew;
+ function pin(r,h){
+  return {x:e.x+Math.sin(yaw)*(shoulderOffset+r),y:baseY+shoulderHeight+h,z:e.z+Math.cos(yaw)*(shoulderOffset+r)};
+ }
+ return {base:pin(0,0),joint:pin((dx*along-dy*rise)/span,(dy*along+dx*rise)/span)};
+}
 function bucketPose(e,baseY,angle=e.curl||0){
- const yaw=e.yaw+e.slew,px=e.x+Math.sin(yaw)*e.reach,pz=e.z+Math.cos(yaw)*e.reach,py=baseY+e.lift+.45;
+ const yaw=e.yaw+e.slew,reach=pinReach(e),px=e.x+Math.sin(yaw)*reach,pz=e.z+Math.cos(yaw)*reach,py=baseY+e.lift+.45;
  const c=Math.cos(angle),s=Math.sin(angle);
  const point=(y,z)=>({x:px+Math.sin(yaw)*(y*s+z*c),y:py+y*c-z*s,z:pz+Math.cos(yaw)*(y*s+z*c)});
  return {pivot:{x:px,y:py,z:pz},tooth:point(-.53,.9),outlet:point(-.46,.19)};
@@ -1358,7 +1376,9 @@ const sales={x:-21,z:11},approachPad={x:-17,z:11},loading={x:-3,z:4};
 function ground(x,z){return Terrain.sample(state,x,z)}
 function tileAt(x,z){return {h:ground(x,z)}}
 
-function tip(){const e=state.ex,a=e.yaw+e.slew;return {x:e.x+Math.sin(a)*e.reach,z:e.z+Math.cos(a)*e.reach,y:ground(e.x,e.z)+e.lift}}
+const boomPin=cyl("stick hinge",.43,.58,0,0,0,steel);
+boomPin.rotation.z=Math.PI/2;
+const boomFoot=box("boom foot",.39,1,.48,0,0,0,gold);
 function beam(m,a,b){const d=b.subtract(a);m.position=a.add(b).scale(.5);m.scaling.y=Math.max(.01,d.length());m.rotationQuaternion=m.rotationQuaternion||new B.Quaternion();B.Quaternion.FromUnitVectorsToRef(B.Axis.Y,d.normalize(),m.rotationQuaternion)}
 const mapCanvas=$("minimap"),mapCtx=mapCanvas&&typeof mapCanvas.getContext==="function"?mapCanvas.getContext("2d"):null;
 let mapNext=0;
@@ -1428,12 +1448,17 @@ function updateModels(){
  if(goal){const gy=ground(goal.x,goal.z),t=performance.now(),still=state.access?.reduceMotion===true;goalBeacon.position.copyFromFloats(goal.x,gy,goal.z);goalRing.rotation.y=still?0:t/700;goalArrow.position.y=still?5.1:5.1+.3*Math.sin(t/320);goalArrow.rotation.y=still?0:t/900;}
  drawMinimap();
 refreshTerrain();
-const e=state.ex,t=state.truck,p=tip(),a=e.yaw+e.slew,y=ground(e.x,e.z);
+const e=state.ex,t=state.truck,a=e.yaw+e.slew,y=ground(e.x,e.z);
 
 exRoot.position=V(e.x,y,e.z);exRoot.rotation.y=e.yaw;upper.rotation.y=e.slew;
-const base=V(e.x+Math.sin(a)*.65,y+1.7,e.z+Math.cos(a)*.65),joint=V(e.x+Math.sin(a)*e.reach*.58,y+Math.max(2.5,e.lift+1.5),e.z+Math.cos(a)*e.reach*.58),end=V(p.x,p.y+.45,p.z);
-beam(boom,base,joint);beam(stick,joint,end);beam(ram,base.add(V(0,-.25,0)),joint.add(V(0,-.3,0)));
-const pose=bucketPose(e,y);bucketYaw.position=V(pose.pivot.x,pose.pivot.y,pose.pivot.z);bucketYaw.rotation.y=a;bucket.rotation.x=e.curl||0;bucketOre.isVisible=mass(state.bucket)>.01;bucketOre.scaling.y=Math.max(.03,mass(state.bucket)/excavatorCapacity(state));bucketOre.material=cargoMaterial(state.bucket);
+const arm=excavatorArm(e,y),pose=bucketPose(e,y),vec=p=>V(p.x,p.y,p.z);
+const base=vec(arm.base),joint=vec(arm.joint),end=vec(pose.pivot);
+const axisBoom=joint.subtract(base),up=V(-Math.sin(a)*axisBoom.y,Math.sin(a)*axisBoom.x+Math.cos(a)*axisBoom.z,-Math.cos(a)*axisBoom.y).normalize();
+const bend=base.add(axisBoom.scale(.4)).add(up.scale(.53));
+beam(boomFoot,base,bend);beam(boom,bend,joint);beam(stick,joint,end);
+beam(ram,base.add(V(Math.sin(a)*.5,-.48,Math.cos(a)*.5)),bend.subtract(up.scale(.16)));
+boomPin.position=joint;boomPin.rotation.y=a;
+bucketYaw.position=V(pose.pivot.x,pose.pivot.y,pose.pivot.z);bucketYaw.rotation.y=a;bucket.rotation.x=e.curl||0;bucketOre.isVisible=mass(state.bucket)>.01;bucketOre.scaling.y=Math.max(.03,mass(state.bucket)/excavatorCapacity(state));bucketOre.material=cargoMaterial(state.bucket);
 for(const vehicle of allHaulers(state))updateHaulerModel(vehicle);updateDozerModel();updateLoader();
 stock.scaling.y=1+Math.min(10,state.sold/20);stock.position.y=.1*stock.scaling.y;
 const target=tileAt(pose.tooth.x,pose.tooth.z);marker.isVisible=selected==="ex"&&!!target;marker.position=V(pose.tooth.x,(target?target.h:0)+.06,pose.tooth.z);
@@ -2455,7 +2480,7 @@ $("recoverCrew").onclick=requestCrewRecovery;
  }
  function rotateLoadingQueue(){
   if(!state.auto||!state.exAuto||(selected!=="watch"&&selected!=="dozer"&&selected!=="loader")||exPhase==="dump"||exPhase==="aimDump"||autoPhase!=="wait"||!dispatchDecision(mass(state.load),exPhase,true,sendRequested,haulerCapacity(state))||(state.truck.tip||0)>.001)return false;
-  const candidates=state.parkedHaulers.filter(v=>v.hired&&(!v.job||(v.job.phase==="park"&&hopperExitClear(v.truck)))&&mass(v.load)<haulerCapacity(state,v.truck)-1e-6&&(v.truck.tip||0)<.01).sort((a,b)=>(a.lastServed||0)-(b.lastServed||0)||dist(a.truck,state.ex)-dist(b.truck,state.ex)||a.id-b.id);
+  const candidates=state.parkedHaulers.filter(v=>v.hired&&(!v.job||(v.job.phase==="park"&&hopperExitClear(v.truck)))&&mass(v.load)<haulerCapacity(state,v.truck)-1e-6&&(v.truck.tip||0)<.01).sort((a,b)=>dist(a.truck,state.truck)-dist(b.truck,state.truck)||(a.lastServed||0)-(b.lastServed||0)||a.id-b.id);
   if(!candidates.length)return false;
   // Validate the outgoing truck can reach the receiving approach before transferring the dock.
   if(!hopperBusy()&&!routeBetween(state.truck,approachPad,state.ex))return false;
@@ -2472,10 +2497,38 @@ $("recoverCrew").onclick=requestCrewRecovery;
   save(false);return true;
  }
  function backgroundDrive(dt){
+  stageNextHauler(dt);
   const jobs=state.parkedHaulers.filter(v=>v.job);
   if(!jobs.length)return;
   const offset=(backgroundDrive.cursor||0)%jobs.length;backgroundDrive.cursor=offset+1;
   for(let i=0;i<jobs.length;i++){const v=jobs[(i+offset)%jobs.length];if(v.job)driveBackgroundHauler(dt,v);}
+ }
+ // Stage one relief driver beside the live loading point. Keep the outbound
+ // path to receiving clear and leave all other trucks available for the loader.
+ function stageNextHauler(dt){
+  stageNextHauler.delay=Math.max(0,(stageNextHauler.delay||0)-dt);
+  if(stageNextHauler.delay||!state.auto||!state.exAuto||autoPhase!=="wait"||routeBudgetExhausted())return;
+  stageNextHauler.delay=1.5;
+  const dock=state.truck,e=state.ex;
+  if(dist(dock,e)>8||state.parkedHaulers.some(v=>v.job?.standby))return;
+  const candidates=state.parkedHaulers.filter(v=>v.hired&&(!v.job||v.job.phase==="park"&&hopperExitClear(v.truck))&&mass(v.load)<.01&&!(v.truck.tip>.01));
+  const v=candidates.sort((a,b)=>dist(a.truck,dock)-dist(b.truck,dock))[0];
+  if(!v||dist(v.truck,dock)<8)return;
+  const heading=Math.atan2(approachPad.x-dock.x,approachPad.z-dock.z);
+  const pads=[];
+  for(const side of [-1,1])for(const angle of [1.45,1.95,2.45,2.95]){
+   const yaw=heading+side*angle;
+   const p={x:dock.x+6.5*Math.sin(yaw),z:dock.z+6.5*Math.cos(yaw),yaw:yaw+Math.PI};
+   if(dist(p,e)<7||!hopperExitClear(p)||!firmTruckPad(p))continue;
+   if(parkedEquipment(state).some(o=>o!==v.truck&&dist(p,o)<5))continue;
+   if(!safeSegment(p,dock,e,v.truck))continue;
+   pads.push(p);
+  }
+  for(const bay of pads.sort((a,b)=>dist(a,v.truck)-dist(b,v.truck))){
+   if(routeBudgetExhausted())break;
+   if(!routeBetween(v.truck,bay,e,v.truck,[dock]))continue;
+   v.job={phase:"park",bay,standby:true};fleetRoutes.delete(v.id);dirty=true;break;
+  }
  }
  function driveBackgroundHauler(dt,v){
   const t=v.truck,j=v.job,e=state.ex;
@@ -2590,13 +2643,16 @@ $("recoverCrew").onclick=requestCrewRecovery;
      else{delete j.loaderService;change("park");}
     }return}
    if(j.phase==="park"){
+    if(j.standby&&(!j.bay||!state.auto||!state.exAuto||dist(j.bay,e)>17)){
+     delete v.job;fleetRoutes.delete(v.id);dirty=true;return;
+    }
     if(!j.bay){
      if(runtime.retry>0)return;
      const bays=[{x:-34,z:-18},{x:-26,z:-18},{x:-18,z:-18},{x:-10,z:-18},{x:-26,z:-10},{x:-20,z:-10},{x:-26,z:-4},{x:-20,z:-4},{x:-14,z:-10},{x:-10,z:-10},{x:-26,z:3},{x:-26,z:-16},{x:-14,z:-16},{x:-8,z:-16}];
      j.bay=bays.sort((a,b)=>dist(a,e)+.5*dist(a,t)-dist(b,e)-.5*dist(b,t)).find(p=>firmTruckPad({...p,yaw:Math.PI/2})&&[e,...parkedEquipment(state)].every(o=>dist(o,p)>=5)&&state.parkedHaulers.every(w=>!w.job?.bay||dist(w.job.bay,p)>=5)&&routeBetween(t,p,e));
      if(!j.bay){runtime.retry=2;return}
     }
-    if(travel(j.bay)){delete v.job;fleetRoutes.delete(v.id);dirty=true;say(haulerName(v.id)+" empty and ready for the next load");}
+    if(travel(j.bay)){if(j.standby&&!turnTo(j.bay.yaw))return;delete v.job;fleetRoutes.delete(v.id);dirty=true;say(haulerName(v.id)+" empty and ready for the next load");}
     else if(!runtime.route&&runtime.retry>0){delete j.bay}
    }
   }finally{state.parkedHaulers=original}
@@ -3288,7 +3344,7 @@ function menuOpen(){return $("dealerPanel").open||$("optionsPanel").open||$("mar
  routingDeadline=performance.now()+8;
  try{
 let turn=0,speed=0;if(selected!=="watch"&&!menuOpen()){const o=state[selected];turn=axis("d","a");speed=axis("w","s");if(touchMode.matches){const m=selected==="ex"?trackMix(-touch.trackL.y,-touch.trackR.y):{speed:-touch.left.y,turn:touch.left.x};turn=clamp(turn+m.turn,-1,1);speed=clamp(speed+m.speed,-1,1)}if(selected==="ex"&&state.exAuto&&(Math.abs(turn)+Math.abs(speed)+Math.abs(axis("e","q"))+Math.abs(axis("r","f"))+Math.abs(axis("x","z"))+Math.abs(axis("j","k"))+(touchMode.matches?Math.abs(touch.left.x)+Math.abs(touch.left.y)+Math.abs(touch.right.x)+Math.abs(touch.right.y):0)>.01)){state.exAuto=false;exPhase="plan";exJob=null;dirty=true;say("Manual excavator control — operator paused.")}if(selected==="truck"){const bedCommand=clamp(axis("u","i")+(touchMode.matches?-touch.right.y:0),-1,1);if(bedCommand)tipTruck(dt*state.sensitivity/100,bedCommand);if((o.tip||0)>.12){if(Math.abs(turn)+Math.abs(speed)>.01)say("Lower the dump bed before driving.");turn=0;speed=0}}const manualGain=state.sensitivity/100;turn*=manualGain;speed*=manualGain;o.yaw+=turn*dt*1.45;if(turn)dirty=true;if(selected==="dozer"){const blade=clamp(axis("r","f")+(touchMode.matches?-touch.right.y:0),-1,1),rip=clamp(axis("j","k")+(touchMode.matches?-touch.right.x:0),-1,1);o.blade=clamp(o.blade+blade*dt*.7*manualGain,-.45,.95);o.ripper=clamp(o.ripper+rip*dt*.65*manualGain,0,.8);if(blade||rip)dirty=true;if(speed){const travel=speed*dt*((o.blade<.15||o.ripper>.03)?1.6:2.8);if(advance(o,Math.sin(o.yaw)*travel,Math.cos(o.yaw)*travel)&&travel>0)dozerWork(o,travel)}}else if(selected==="loader"){if(speed)advance(o,Math.sin(o.yaw)*speed*dt*3.4,Math.cos(o.yaw)*speed*dt*3.4);operateLoader(o,dt,speed)}else if(speed)advance(o,Math.sin(o.yaw)*speed*dt*(selected==="ex"?2.6:haulerDriveSpeed(state,o,state.load)),Math.cos(o.yaw)*speed*dt*(selected==="ex"?2.6:haulerDriveSpeed(state,o,state.load)));
-if(selected==="ex"&&!state.exAuto){const e=state.ex,sw=clamp(axis("e","q")+(touchMode.matches?touch.left.x:0),-1,1),li=clamp(axis("r","f")+(touchMode.matches?-touch.right.y:0),-1,1),re=clamp(axis("x","z")+(touchMode.matches?-touch.left.y:0),-1,1),curl=clamp(axis("j","k")+(touchMode.matches?-touch.right.x:0),-1,1);const rates=exRates();e.slew=(e.slew+sw*dt*rates.swing+Math.PI*4)%(Math.PI*2);e.lift=clamp(e.lift+li*dt*rates.boom,-3,3.5);e.reach=clamp(e.reach+re*dt*rates.reach,2.7,7);if(curl)operateBucket(dt,curl);if(sw||li||re||curl)dirty=true}
+if(selected==="ex"&&!state.exAuto){const e=state.ex,sw=clamp(axis("e","q")+(touchMode.matches?touch.left.x:0),-1,1),li=clamp(axis("r","f")+(touchMode.matches?-touch.right.y:0),-1,1),re=clamp(axis("x","z")+(touchMode.matches?-touch.left.y:0),-1,1),curl=clamp(axis("j","k")+(touchMode.matches?-touch.right.x:0),-1,1);const rates=exRates();e.slew=(e.slew+sw*dt*rates.swing+Math.PI*4)%(Math.PI*2);e.lift=clamp(e.lift+li*dt*rates.boom,-3,3.5);e.reach=clamp(e.reach+re*dt*rates.reach,2.7,7);e.reach=pinReach(e);if(curl)operateBucket(dt,curl);if(sw||li||re||curl)dirty=true}
 }
 const restoredNow=updateRestoration(state,dt);if(restoredNow){dirty=true;say(restoredNow.name+" restored to safe ground.");}if(serviceHaulRoad(state,dt)>0)dirty=true;const workingRamp=serviceRampPriority(dt);if(!workingRamp){const loaderFirst=state.loader?.auto&&!loaderJob&&loaderRetry<=dt;if(loaderFirst)loaderAI(dt);if(state.auto)driveAI(dt);if(state.exAuto)excavatorAI(dt,selected==="truck"&&(Math.abs(turn)+Math.abs(speed)>.01));scheduleLoaderHauler();unloadTruck(dt);dispatchParkedFull();backgroundDrive(dt);dozerAI(dt);if(!loaderFirst)loaderAI(dt);}if(updateExtraCrews(state,dt)>0)dirty=true;if(Terrain.intake(state,dt)>0)dirty=true;if(Terrain.processGold(state,dt)>0)dirty=true;const closedShift=updateShift(state,dt);if(closedShift){dirty=true;if(closedShift.tons>0||closedShift.cash>0){say("Shift "+closedShift.number+" closed: "+fmtT(closedShift.tons)+" t delivered, "+prodMoney(Math.round(closedShift.cash))+" revenue.");soundCue("chime");}}if(updateCoach(state))dirty=true;if(updateWorldClock(state,dt))dirty=true;crewWatchdog(dt);repeat+=dt;if(repeat>.25){hud();repeat=0}lastSave+=dt;if(lastSave>10){if(dirty)save(false);lastSave=0}updateSound(dt);}finally{routingDeadline=Infinity}}
 function refreshFleetDiagnostics(){const panel=$("optionsPanel"),diag=$("fleetDiagnostics");if(!panel.open||$("optionDiagnostics").hidden)return;let info=state.parkedHaulers.map(v=>haulerName(v.id)+": "+(v.job?v.job.phase:v.hired?"queued":"parked")+" / "+fmtT(mass(v.load))+" t").join("\n")+"\n"+"Excavator: "+(state.exAuto?"AUTO":"MANUAL")+" / "+exPhase+"\nHauler "+state.haulerId+": "+(state.auto?"AUTO":"MANUAL")+" / "+autoPhase+"\nBucket: "+fmtT(mass(state.bucket))+" t | Cargo: "+fmtT(mass(state.load))+" t\nExcavator position: "+state.ex.x.toFixed(1)+", "+state.ex.z.toFixed(1)+" | Ground "+ground(state.ex.x,state.ex.z).toFixed(1)+" m\nHauler position: "+state.truck.x.toFixed(1)+", "+state.truck.z.toFixed(1)+" | Ground "+ground(state.truck.x,state.truck.z).toFixed(1)+" m\n"+exStatus;const l=state.loader,d=state.dozer;if(l)info+="\nLoader: "+(l.auto?"AUTO / "+loaderStatus:"MANUAL")+" / "+fmtT(mass(l.cargo))+" t";if(d)info+="\nDozer: "+(d.auto?"AUTO / "+dozerStatus:"MANUAL")+" / ripped "+fmtT(d.ripped||0)+" t / pushed "+fmtT(d.pushed||0)+" t";if(diag.textContent!==info)diag.textContent=info;}
