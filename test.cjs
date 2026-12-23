@@ -1264,9 +1264,9 @@ console.log("Production check names missing operators, hopper backlogs, idle exc
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
  assert.equal(html.split("<script").length-1,4);
- assert(html.includes('<script src="game.js?v=89"></script>'));
- assert(html.includes('<script src="terrain.js?v=89"></script>'));
- assert(html.includes('<script src="landscape.js?v=89"></script>'));
+ assert(html.includes('<script src="game.js?v=90"></script>'));
+ assert(html.includes('<script src="terrain.js?v=90"></script>'));
+ assert(html.includes('<script src="landscape.js?v=90"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
  for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalList","productionNow","prodStatus","prodDetail","prodAction","sitePanel","panelToggle","panelMain","speed","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
@@ -1274,7 +1274,7 @@ console.log("Production check names missing operators, hopper backlogs, idle exc
  assert.match(html,/\.panel\{max-width:248px/);assert.match(html,/\.panel\.collapsed #panelMain\{display:none\}/);
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
- assert(html.includes("BUILD 89"));
+ assert(html.includes("BUILD 90"));
  console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
 }
 
@@ -1311,7 +1311,7 @@ console.log("Old saves retain worked access and discard unbuilt road flags.");
    `);
   run(assert,local,action);
   if(action!=='cancel'){
-   stale.state.cash=77777;stale.save(false); // stale Build 89 tab
+   stale.state.cash=77777;stale.save(false); // stale Build 90 tab
    local.setItem('living-mine-v1',JSON.stringify({...stale.state,cash:99999})); // earlier Build 85 tab
   }
   const newCareer=open();
@@ -1369,4 +1369,25 @@ events.lost();events.focus();assert.equal(frames.size,0);
 events.restored();assert.equal(frames.size,1);
 frames.clear();lastFrame=-4000;watchdog();assert.equal(frames.size,1);
 console.log("Tab resume, context recovery and missing frame watchdog passed.");
+`)(assert);
+
+// A parked manual machine must not hold a loaded automatic hauler indefinitely.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function operateBucket','function watchView')+
+ section('function withinTravelBounds','function requestRecovery')+
+ section('function dockCandidates','function requestCrewRecovery')+
+ section('function loaderHaulerPhase','function tick(dt)')+
+ section('function loaderPose','function updateLoader')+`
+const document={getElementById:()=>({})},fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11},loading={x:-3,z:4};
+let flowTime=0,flowActive=false;const hud=()=>{};
+buyDozer(state);Object.assign(state.dozer,{x:14,z:0});
+state.hired=state.auto=state.exHired=state.exAuto=true;
+state.rampRequested=true;state.load.dirt=16;selected="watch";
+assert(!serviceRampPriority(.05));assert(rampRetry>0);
+for(let i=0;i<390;i++){
+ routingDeadline=performance.now()+8;
+ if(!serviceRampPriority(.05)){driveAI(.05);excavatorAI(.05,false);unloadTruck(.05)}
+}
+assert(state.sold>15.99);assert.equal(state.dozer.x,14);
+console.log("Blocked ramp released the fleet and the loaded hauler delivered its cargo.");
 `)(assert);

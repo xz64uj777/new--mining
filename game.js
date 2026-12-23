@@ -1290,7 +1290,7 @@ $("buyDozer").onclick=()=>{const error=buyDozer(state,deliveryBayClear);if(error
 $("loaderSelect").onclick=()=>{if(state.loader)choose("loader");else $("dealer").click()};$("buyLoader").onclick=()=>{const error=buyLoader(state,deliveryBayClear);if(error){dealerStatus(error);return}dirty=true;save(false);dealerStatus("Loader delivered. Choose Loader 01 to drive.");$("dealerPanel").close();choose("loader");say("Loader delivered. Drive with the left joystick; lift and curl with the right.")};
  $("buyMineTruck").onclick=()=>{const error=purchaseMineTruck(state,deliveryBayClear);if(error){dealerStatus(error);return;}dirty=true;dockCheck=0;routeRetry=0;crewIdle=0;crewCooldown=0;crewSnapshot="";save(false);dealerStatus("32-tonne mining truck delivered. Hire its driver below or drive it yourself.");selectDealerTab("Fleet");hud();};
  $("buyHauler").onclick=()=>{const error=purchaseHauler(state,deliveryBayClear);if(error){dealerStatus(error);return}dirty=true;dockCheck=0;routeRetry=0;crewIdle=0;crewCooldown=0;crewSnapshot="";save(false);dealerStatus("Truck delivered to a safe parking bay. Current operators continue working. Hire its own driver below.");selectDealerTab("Fleet");hud()};
-$("exSelect").onclick=()=>choose("ex");$("truckSelect").onclick=()=>selectManualHauler(state.haulerId);for(let i=1;i<MAX_HAULERS;i++){$("truckSelectAlt"+i).onclick=()=>selectManualHauler(Number($("truckSelectAlt"+i).dataset.haulerId));}$("watchSelect").onclick=()=>choose("watch");$("resumeFleet").onclick=()=>{if(state.exHired)state.exAuto=true;if(state.hired)state.auto=true;if(state.dozer?.hired){state.dozer.auto=true;dozerJob=null;dozerRetry=0;}if(state.loader?.hired){state.loader.auto=true;loaderJob=null;loaderRetry=0;}exPhase="plan";exJob=null;exDelay=0;exRoute=null;autoPhase="wait";dockTarget=null;dockCheck=0;truckRoute=null;sendRequested=false;routeRetry=0;crewIdle=0;crewCooldown=0;crewSnapshot="";dirty=true;choose("watch");$("optionsPanel").close();save(false);};$("sendTruck").onclick=()=>{if(state.auto&&autoPhase==="wait"&&mass(state.load)>.01){sendRequested=true;say("Partial load dispatch requested; waiting for bucket to clear.");}};$("camera").onclick=toggleCamera;$("auto").onclick=autoToggle;$("autoEx").onclick=toggleEx;$("autoDozer").onclick=toggleDozer;$("autoLoader").onclick=toggleLoader;$("hireLoader").onclick=()=>{toggleLoader();dealerStatus()};$("hireDozer").onclick=()=>{toggleDozer();dealerStatus()};for(const id of ["sensitivity","cameraSensitivity"]){const slider=$(id);slider.oninput=()=>{state[id]=Number(slider.value);$(id+"Value").textContent=state[id]+"%";dirty=true;if(id==="cameraSensitivity")applyCameraSensitivity();};slider.onchange=()=>save(false);}$("save").onclick=()=>{save();$("optionsMessage").textContent=$("message").textContent};$("reset").onclick=()=>{if(confirm("Reset this quarry and all progress?"))replaceCareer();};
+$("exSelect").onclick=()=>choose("ex");$("truckSelect").onclick=()=>selectManualHauler(state.haulerId);for(let i=1;i<MAX_HAULERS;i++){$("truckSelectAlt"+i).onclick=()=>selectManualHauler(Number($("truckSelectAlt"+i).dataset.haulerId));}$("watchSelect").onclick=()=>choose("watch");$("resumeFleet").onclick=()=>{yieldRampWork();fleetRoutes.clear();exFaceSearch=null;activeDockSearch=null;resumeWorld();if(state.exHired)state.exAuto=true;if(state.hired)state.auto=true;if(state.dozer?.hired){state.dozer.auto=true;dozerJob=null;dozerRetry=0;}if(state.loader?.hired){state.loader.auto=true;loaderJob=null;loaderRetry=0;}exPhase="plan";exJob=null;exDelay=0;exRoute=null;autoPhase="wait";dockTarget=null;dockCheck=0;truckRoute=null;sendRequested=false;routeRetry=0;crewIdle=0;crewCooldown=0;crewSnapshot="";dirty=true;choose("watch");$("optionsPanel").close();save(false);};$("sendTruck").onclick=()=>{if(state.auto&&autoPhase==="wait"&&mass(state.load)>.01){sendRequested=true;say("Partial load dispatch requested; waiting for bucket to clear.");}};$("camera").onclick=toggleCamera;$("auto").onclick=autoToggle;$("autoEx").onclick=toggleEx;$("autoDozer").onclick=toggleDozer;$("autoLoader").onclick=toggleLoader;$("hireLoader").onclick=()=>{toggleLoader();dealerStatus()};$("hireDozer").onclick=()=>{toggleDozer();dealerStatus()};for(const id of ["sensitivity","cameraSensitivity"]){const slider=$(id);slider.oninput=()=>{state[id]=Number(slider.value);$(id+"Value").textContent=state[id]+"%";dirty=true;if(id==="cameraSensitivity")applyCameraSensitivity();};slider.onchange=()=>save(false);}$("save").onclick=()=>{save();$("optionsMessage").textContent=$("message").textContent};$("reset").onclick=()=>{if(confirm("Reset this quarry and all progress?"))replaceCareer();};
 function refreshGoals(){
  const goals=goalsFor(state),rows=goals.map(g=>{
   const li=document.createElement("li"),info=document.createElement("div"),title=document.createElement("b"),text=document.createElement("span");
@@ -1582,7 +1582,7 @@ function firmTruckPad(p){
  }
  function requestRecovery(){
   if(!confirm("Recover "+haulerName(state.haulerId)+" to firm ground? All cargo and progress will be retained."))return;
-  if(recoverHauler())$("optionsPanel").close();
+  if(recoverHauler()){yieldRampWork();resumeWorld();$("optionsPanel").close();}
   else $("optionsMessage").textContent="No clear recovery pad. Move other equipment clear first.";
  }
  $("requestRamp").onclick=()=>{
@@ -1672,7 +1672,7 @@ function crewWatchdog(dt){
 }
 function requestCrewRecovery(){
  if(!confirm("Recover both assigned machines to a safe loading area? Cargo, cash and excavated terrain will remain unchanged."))return;
- if(recoverCrew()){choose("watch");$("optionsPanel").close();hud();say("Crew recovered together — all progress retained.")}
+ if(recoverCrew()){yieldRampWork();resumeWorld();choose("watch");$("optionsPanel").close();hud();say("Crew recovered together — all progress retained.")}
  else $("optionsMessage").textContent="No safe loading area found. Clear parked equipment.";
 }
 $("recoverCrew").onclick=requestCrewRecovery;
@@ -2016,6 +2016,12 @@ function rampCrew(){
  ...state.parkedHaulers.map(v=>({o:v.truck,name:haulerName(v.id),auto:v.hired})),
  ...(state.dozer?[{o:state.dozer,name:"Dozer",auto:state.dozer.hired}]:[]),...(state.loader?[{o:state.loader,name:"Loader",auto:state.loader.hired}]:[])];
 }
+let rampProgress="",rampStall=0;
+function yieldRampWork(){
+ rampClearJob=null;claimRampTravel=null;rampPriorityActive=false;
+ rampClearRetry=0;rampRetry=20;rampProgress="";rampStall=0;
+ if(["gradeRamp","gradeExit","clearRamp"].includes(exPhase))exPhase="plan";
+}
 function serviceRampPriority(dt){
  const key=activeClaim(state),original=state.exAuto&&key==="original",expanded=state.exAuto&&key!=="original";
  if(rampPriorityClaim!==key){rampPriorityClaim=key;rampPriorityActive=false;rampClearJob=null;claimRampTravel=null;rampRetry=0;rampSurveyClock=0;}
@@ -2038,7 +2044,15 @@ function serviceRampPriority(dt){
  const wanted=original&&!record?.exit&&(state.rampRequested||record&&(!east||record.exitSteps||record.exitNeeded))||
   expanded&&!record?.complete&&(record?.requested||record?.blocked||record?.steps);
  if(!wanted||rampRetry>0||mass(state.bucket)>.001){
-  rampClearJob=null;rampPriorityActive=false;claimRampTravel=null;if(exPhase==="clearRamp"||expanded&&exPhase==="gradeRamp")exPhase="plan";return false;
+  rampProgress="";rampStall=0;rampClearJob=null;rampPriorityActive=false;claimRampTravel=null;if(exPhase==="clearRamp"||expanded&&exPhase==="gradeRamp")exPhase="plan";return false;
+ }
+ // A failed approach or a parked blocker must not hold every operator.
+ const mover=rampClearJob?.o||state.ex;
+ const progress=[key,record?.steps,record?.exitSteps,claimRampTravel?.patch,
+  Math.round(mover.x*4),Math.round(mover.z*4)].join("/");
+ if(progress!==rampProgress){rampProgress=progress;rampStall=0;}
+ else if((rampStall+=dt)>6){
+  yieldRampWork();exStatus="Ramp deferred — resuming production";return false;
  }
  if(!rampPriorityActive){
   rampPriorityActive=true;rampClearRetry=0;rampClearCursor=0;exRoute=null;exJob=null;exFaceSearch=null;
@@ -2060,7 +2074,7 @@ function serviceRampPriority(dt){
  const o=blocker.o;
  claimRampTravel=null;
  exPhase="clearRamp";
- if(!blocker.auto||selected===(o===state.ex?"ex":o===state.truck?"truck":o===state.dozer?"dozer":o===state.loader?"loader":"")){exStatus="Ramp waiting: move "+blocker.name+" clear of the marked work area";return true;}
+ if(!blocker.auto||selected===(o===state.ex?"ex":o===state.truck?"truck":o===state.dozer?"dozer":o===state.loader?"loader":"")){yieldRampWork();exStatus="Ramp deferred: move "+blocker.name+" clear of the marked work area";return false;}
  exStatus="Ramp crew clearing "+blocker.name+(expanded?" from "+CLAIM_NAMES[key]+" access":east?" from east exit":" from west access");
  if(o.tip>.001){o.tip=Math.max(0,o.tip-dt*.75);dirty=true;return true;}
  if(o===state.dozer){o.blade=approach(o.blade,.7,dt*.7);o.ripper=approach(o.ripper,0,dt*.65);dirty=true;if(o.blade<.69||o.ripper>.01)return true;}
@@ -2492,6 +2506,7 @@ function renderFrame(){
  const now=performance.now();if(!menuOpen()||now-lastSceneRender>=1000/15){updateModels();scene.render();lastSceneRender=now;}
 }
 // Own the animation request so a discarded callback can be replaced on resume.
+let stalledSince=null,healthySince=null;
 let frameId=null,suspended=document.hidden,graphicsLost=false,lastFrame=0;
 function scheduleFrame(){
  if(frameId===null&&!suspended&&!graphicsLost&&!document.hidden)
@@ -2504,6 +2519,17 @@ function drawFrame(){
  try{
   engine.beginFrame();
   try{renderFrame()}finally{engine.endFrame()}
+  if(!graphicsLost){
+   stalledSince=null;
+   healthySince??=lastFrame;
+   if(lastFrame-healthySince>15000){
+    try{sessionStorage.removeItem("mine-reload")}catch{}
+    healthySince=Infinity;
+   }
+  }
+ }catch(error){
+  if(stalledSince===null)console.error("Mine frame failed",error);
+  stalledSince??=performance.now();healthySince=null;
  }finally{scheduleFrame()}
 }
 function cancelFrame(){
@@ -2511,7 +2537,7 @@ function cancelFrame(){
  frameId=null;
 }
 function suspendWorld(){
- suspended=true;cancelFrame();
+ suspended=true;cancelFrame();stalledSince=null;healthySince=null;
  resetTouch();keys.clear();held.clear();
  if(dirty)save(false);
 }
@@ -2529,7 +2555,7 @@ window.addEventListener("pagehide",suspendWorld);
 window.addEventListener("pageshow",resumeWorld);
 window.addEventListener("focus",resumeWorld);
 engine.onContextLostObservable.add(()=>{
- graphicsLost=true;cancelFrame();
+ graphicsLost=true;cancelFrame();healthySince=null;
  if(dirty)save(false);
  say("Graphics paused. Restoring the mine…");
 });
@@ -2541,7 +2567,19 @@ window.addEventListener("resize",resizeWorld);
 if(window.ResizeObserver)new ResizeObserver(resizeWorld).observe(canvas);
 // Some mobile browsers drop the pending frame without firing a focus event.
 setInterval(()=>{
- if(!document.hidden&&!graphicsLost&&(suspended||performance.now()-lastFrame>2000))resumeWorld();
+ if(document.hidden||replacingCareer)return;
+ const now=performance.now();
+ if(graphicsLost||now-lastFrame>2000)stalledSince??=now;
+ if(!graphicsLost&&(suspended||now-lastFrame>2000))resumeWorld();
+ if(stalledSince===null||now-stalledSince<8000)return;
+ // Last resort after a failed renderer restore. Never reload over unsaved changes.
+ try{
+  if(activeCareerGeneration()!==careerGeneration||sessionStorage.getItem("mine-reload"))return;
+  save(false);
+  if(dirty)return;
+  sessionStorage.setItem("mine-reload","1");
+  location.reload();
+ }catch(error){console.error("Unable to restart mine",error)}
 },1500);
 resumeWorld();
 }
