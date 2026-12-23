@@ -1365,6 +1365,15 @@ updateExtraCrews(s,1);assert.equal(c.produced,produced);
 assert.equal(toggleExtraCrew(s,s.crews[1].id),null);assert.equal(updateExtraCrews(s,1),0);
 assert.equal(toggleExtraCrew(s,c.id),null);assert(c.active);
 const copy=parseSave(JSON.stringify(s));assert.equal(copy.crews.length,2);assert.equal(copy.crews[0].claim,"northClaim");assert(copy.crews[0].xp>0);
+// Before Build 97, a career could own both crews without either machine.
+for(const crew of copy.crews){delete crew.machine;crew.claim="original";crew.active=true;}
+const paid=copy.cash;
+const [first,second]=copy.crews.map(crew=>crewMachine(copy,crew));
+assert(first&&second&&dist(first,second)>3.8);assert.equal(copy.cash,paid);
+assert(parkedEquipment(copy).includes(second));
+updateExtraCrews(copy,.1);
+for(const m of [first,second])assert(m.target&&dist(m,m.target)<=5.6);
+assert.deepEqual(parseSave(JSON.stringify(copy)).crews[0].machine,first);
 console.log("Extra excavation crews: hire, claim assignment, physical digging, material conservation, pause and save passed.");
 `)(assert);
 
@@ -1509,9 +1518,9 @@ console.log("Weather and time: clear, overcast, rain and fog cycle; day/night, h
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
  assert.equal(html.split("<script").length-1,4);
- assert(html.includes('<script src="game.js?v=96"></script>'));
- assert(html.includes('<script src="terrain.js?v=96"></script>'));
- assert(html.includes('<script src="landscape.js?v=96"></script>'));
+ assert(html.includes('<script src="game.js?v=97"></script>'));
+ assert(html.includes('<script src="terrain.js?v=97"></script>'));
+ assert(html.includes('<script src="landscape.js?v=97"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
  for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalDistance","goalList","productionNow","prodStatus","prodDetail","prodAction","sitePanel","panelToggle","panelMain","speed","sound","minimap","minimapBox","minimapView","offlinePanel","offlineText","offlineClose","downloadSave","importFile","saveFile","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
@@ -1525,7 +1534,7 @@ console.log("Weather and time: clear, overcast, rain and fog cycle; day/night, h
  assert.match(html,/#minimapBox\{[^}]*position:absolute/);assert.match(html,/#minimap\{[^}]*width:172px/);
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
- assert(html.includes("BUILD 96"));
+ assert(html.includes("BUILD 97"));
  console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
 }
 

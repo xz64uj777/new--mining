@@ -284,7 +284,7 @@ if(Terrain.validateRampFlags(state))dirty=true;
  let dozerJob=null,dozerRetry=0,dozerStatus="Waiting";
  let loaderJob=null,loaderRetry=0,loaderStatus="Waiting",loaderChoiceCursor=0;
  const dozerBlockedUntil=new Map();let dozerClock=0;
- function parkedEquipment(s){return [...(s.parkedHaulers||[]).map(v=>v.truck),...(s.dozer?[s.dozer]:[]),...(s.loader?[s.loader]:[])]}
+ function parkedEquipment(s){return [...(s.parkedHaulers||[]).map(v=>v.truck),...(s.dozer?[s.dozer]:[]),...(s.loader?[s.loader]:[]),...(s.crews||[]).map(c=>c.machine).filter(Boolean)]}
  function buyDozer(s,accept=()=>true){
   if(s.dozer)return "Dozer already owned.";
   if(s.cash<DOZER_PRICE)return "Not enough cash.";
@@ -738,26 +738,58 @@ function assignExtraCrew(s,id,claim){
  const c=(s.crews||[]).find(v=>v.id===id);if(!c)return "Crew not found.";
  if(!claimMineable(s,claim))return claimRestored(s,claim)?"That site is restored and closed.":"That claim is not owned.";
  if(claimSurvey(s,claim).available<.2)return "That claim has no material left.";
- c.claim=claim;c.active=true;c.status="Digging "+CLAIM_NAMES[claim];return null;
+ c.machine=null;c.claim=claim;c.active=true;c.status="Digging "+CLAIM_NAMES[claim];return null;
 }
 function toggleExtraCrew(s,id){
  const c=(s.crews||[]).find(v=>v.id===id);if(!c)return "Crew not found.";
  if(!c.claim)return "Assign a claim first.";
  c.active=!c.active;c.status=c.active?"Ready":"Paused";return null;
 }
+// Old crew saves have no machine. Reserve a separate stand for each crew on first use.
+function crewMachine(s,c){
+ if(c.machine&&c.machine.claim===c.claim)return c.machine;
+ const b=claimBounds(s,c.claim||"original");
+ const obstacles=[s.ex,s.truck,...parkedEquipment(s)];
+ for(let offset=0;offset<10;offset++){
+   const index=((c.standIndex||0)+offset)%10;
+   const side=(index<5?1:-1)*(c.id%2?1:-1),f=[.5,.25,.75,.1,.9][index%5];
+   const x=b.x0+(b.x1-b.x0)*f,z=side===1?b.z1-1:b.z0+1;
+   if(obstacles.some(o=>Math.hypot(o.x-x,o.z-z)<3.8)||Terrain.sample(s,x,z)<-2.8)continue;
+   c.standIndex=index;
+   return c.machine={claim:c.claim,x,z,yaw:side===1?Math.PI:0,reach:4.5,lift:1,curl:0,slew:0};
+ }
+ return null;
+}
 function extraCrewDig(s,c,limit){
  if(!(limit>0)||!c.claim||!claimMineable(s,c.claim))return {tons:0,cash:0};
- const b=claimBounds(s,c.claim),allowed=(x,z)=>inClaimBounds(b,x,z);
- let target=null,best=-Infinity;
- for(let z=Math.ceil(b.z0)+.5;z<b.z1;z+=1)for(let x=Math.ceil(b.x0)+.5;x<b.x1;x+=1){
-  const cell=s.surface[Landscape.id(x,z)];
-  if(!cell||cell.iron===undefined||!(cell.base>-2.99))continue;
-  if(cell.base>best){best=cell.base;target={x,z};}
+ const m=crewMachine(s,c);
+ if(!m)return {tons:0,cash:0};
+ const b=claimBounds(s,c.claim),obstacles=[s.ex,s.truck,...parkedEquipment(s)];
+ const allowed=(x,z)=>inClaimBounds(b,x,z)&&obstacles.every(o=>Math.hypot(o.x-x,o.z-z)>2);
+ // Keep the bucket on one reachable cut for a scoop, then select another nearby face.
+ if(!m.target||m.left<=0||!allowed(m.target.x,m.target.z)){
+  let best=-Infinity;
+  m.target=null;
+  for(let z=Math.floor(m.z)-5.5;z<=m.z+6;z++)for(let x=Math.floor(m.x)-5.5;x<=m.x+6;x++){
+   const reach=Math.hypot(x-m.x,z-m.z);
+   if(reach<3.7||reach>5.6||!allowed(x,z))continue;
+   const cell=s.surface[Landscape.id(x,z)];
+   if(!cell||cell.iron===undefined||cell.base<=-2.99)continue;
+   const score=cell.base-.02*Math.abs(reach-4.8);
+   if(score>best){best=score;m.target={x,z};}
+  }
+  m.left=1;
  }
- if(!target)return {tons:0,cash:0};
+ const target=m.target;
+ if(!target){
+  if((m.misses=(m.misses||0)+1)>30){c.standIndex=(c.standIndex+1)%10;c.machine=null;}
+  return {tons:0,cash:0};
+ }
+ m.misses=0;
  const temp={...s,bucket:{dirt:0,ore:0,gravel:0},exAuto:false};
  const tons=Terrain.cut(temp,{x:target.x,z:target.z,y:Terrain.sample(s,target.x,target.z)-.28},limit,allowed);
- if(!(tons>1e-9))return {tons:0,cash:0};
+ m.left-=tons;
+ if(!(tons>1e-9)){m.target=null;return {tons:0,cash:0};}
  const cargo=temp.bucket,before=s.cash;
  s.dug=(s.dug||0)+tons;
  Terrain.receive(s,cargo.dirt,cargo.ore,cargo.gravel);
@@ -995,15 +1027,15 @@ function applyEnvironment(force=false){
  const base=w==="rain"?[.58,.65,.70]:w==="overcast"?[.66,.71,.74]:w==="fog"?[.78,.81,.82]:[.80,.84,.84];
  const bright=.28+.72*day,fog=[base[0]*bright,base[1]*bright,Math.min(1,base[2]*bright+(1-day)*.05)];
  scene.clearColor=new B.Color4(fog[0],fog[1],fog[2],1);scene.fogColor=new B.Color3(fog[0],fog[1],fog[2]);
- scene.fogStart=w==="fog"?28:w==="rain"?55:80;scene.fogEnd=w==="fog"?125:w==="rain"?165:205;
- sun.intensity=(.32+1.58*day)*lightMod;hemi.intensity=(.30+.28*day)*lightMod;
+ scene.fogStart=w==="fog"?43:w==="rain"?55:80;scene.fogEnd=w==="fog"?150:w==="rain"?165:205;
+ sun.intensity=(.32+1.58*day)*lightMod;hemi.intensity=(.94-.36*day)*(.86+.14*lightMod);
  const warm=(env.hour>=5&&env.hour<8)||(env.hour>=17&&env.hour<20);
  sun.diffuse=day<.3?new B.Color3(.62,.72,.95):new B.Color3(1,.93-(warm?.06:0),.8+(warm?.03:0));
- hemi.diffuse=new B.Color3(.80,.88,1).scale(.45+.55*day);hemi.groundColor=new B.Color3(.40,.33,.25).scale(.4+.6*day);
+ hemi.diffuse=new B.Color3(.80,.88,1).scale(.75+.25*day);hemi.groundColor=new B.Color3(.40,.33,.25).scale(.76+.24*day);
  const shade=$("weatherShade");
  if(shade){
   let bg="transparent";
-  if(env.night>.35)bg="rgba(7,16,38,"+(.18+env.night*.28).toFixed(2)+")";
+  if(env.night>.35)bg="rgba(7,16,38,"+(.04+env.night*.08).toFixed(2)+")";
   else if(w==="rain")bg="rgba(30,62,96,.22)";
   else if(w==="fog")bg="rgba(214,224,224,.18)";
   else if(w==="overcast")bg="rgba(35,45,55,.12)";
@@ -1227,7 +1259,7 @@ const refreshTerrain=Terrain.render(B,scene,state);
 // One shadow-free cone per vehicle. Only the terrain needs the extra light slots.
 const workLights=[],litGround=scene.getMeshByName("terrain");
 let workLightLevel=0;
-litGround.material.maxSimultaneousLights=2+MAX_HAULERS+3+2;
+litGround.material.maxSimultaneousLights=2+MAX_HAULERS+3+2+MAX_EXTRA_CREWS;
 function workLight(parent,y,z){
  const light=new B.SpotLight("work beam",V(0,y,z),V(0,-.4,1).normalize(),1.12,2,scene);
  light.parent=parent;
@@ -1242,18 +1274,19 @@ function yardLamp(x,z,dx,dz){
  const fixtures=scene.meshes.filter(m=>m===litGround||Math.hypot(m.position.x-x,m.position.z-z)<7);
  box("yard mast",.12,5,.12,x,2.5,z,steel);
  box("yard hood",.75,.2,.48,x,5,z,dark);
- box("yard bulb",.64,.1,.4,x,4.86,z,lamp);
+ box("yard bulb",.72,.32,.44,x,4.76,z,lamp);
  const light=new B.SpotLight("yard pool",V(x,4.8,z),V(dx,-4.8,dz).normalize(),1.18,2,scene);
  light.includedOnlyMeshes=fixtures;
  light.diffuse=new B.Color3(1,.76,.46);
- light.range=8;
- light.metadata={nightPower:1.45};
+ light.range=11;
+ light.metadata={nightPower:4.5};
  light.setEnabled(false);
  workLights.push(light);
 }
 yardLamp(-24.8,8.7,2,2);
-yardLamp(-28.4,11.47,-2.6,2.4);
-const exRoot=new B.TransformNode("Excavator 01",scene);
+yardLamp(-34.8,13.1,1.5,1.1);
+function excavatorBody(name){
+const exRoot=new B.TransformNode(name,scene);
 for(const x of [-.93,.93]){box("track",.6,.64,2.9,x,.38,0,dark,exRoot);for(let z=-1;z<=1;z+=.5)box("track tread",.62,.12,.13,x,.73,z,steel,exRoot)}
 box("underbody",1.6,.45,2.5,0,.72,0,steel,exRoot);
 const upper=new B.TransformNode("turret",scene);upper.parent=exRoot;upper.position.y=.99;
@@ -1262,6 +1295,9 @@ box("cab roof",.88,.12,1.32,-.54,1.68,.49,gold,upper);box("cab side glass",.035,
 box("exhaust stack",.14,.62,.14,.62,1.36,-.86,steel,upper);box("beacon",.16,.2,.16,-.54,1.86,.32,beacon,upper);
 workLight(upper,1.1,.6);
 for(const x of [-.5,.5])box("boom lamp",.18,.14,.1,x,.95,.52,lamp,upper);
+return {exRoot,upper};
+}
+const {exRoot,upper}=excavatorBody("Excavator 01");
 const dozerRoot=new B.TransformNode("Bulldozer 01",scene);
  for(const x of [-1.15,1.15]){box("dozer track",.72,.75,3.6,x,.43,0,dark,dozerRoot);for(let z=-1.55;z<=1.56;z+=.35)box("dozer tread",.75,.10,.17,x,.81,z,steel,dozerRoot);for(const z of [-1.2,1.2]){const w=cyl("dozer sprocket",.64,.75,x,.45,z,steel,dozerRoot);w.rotation.z=Math.PI/2}}
  box("dozer frame",2.15,.55,3.2,0,.77,0,steel,dozerRoot);box("dozer hood",1.75,1.05,1.9,0,1.4,.58,gold,dozerRoot);box("dozer cab",1.55,1.42,1.18,0,1.91,-.92,gold,dozerRoot);box("dozer windshield",1.31,.89,.04,0,2.04,-.30,glass,dozerRoot);for(const x of [-.79,.79])box("dozer side window",.04,.85,.84,x,2.04,-.93,glass,dozerRoot);box("dozer roof",1.7,.15,1.34,0,2.68,-.92,dark,dozerRoot);box("dozer exhaust",.13,.88,.13,.58,2.29,.65,steel,dozerRoot);box("dozer beacon",.16,.22,.16,0,2.89,-.92,beacon,dozerRoot);for(const x of [-.5,.5])box("dozer headlamp",.22,.17,.06,x,1.62,1.55,lamp,dozerRoot);
@@ -1469,6 +1505,32 @@ function drawMinimap(){
  c.fillStyle="#7fd6ff";c.beginPath();c.arc(cx+vx*(r-4),cy+vz*(r-4),3.5,0,6.283);c.fill();
  const view=$("minimapView");if(view){const label="View "+compassDirection(vx,vz).name;if(view.textContent!==label)view.textContent=label;}
 }
+const crewModels=new Map();
+function drawCrew(c){
+ const m=crewMachine(state,c);
+ if(!m)return;
+ let model=crewModels.get(c.id);
+ if(!model){
+  const body=excavatorBody(extraCrewName(c.id));
+  const head=bucketYaw.clone("crew bucket "+c.id,null);
+  model={...body,head,hinge:head.getChildren()[0],boom:boom.clone("crew boom"),stick:stick.clone("crew stick")};
+  crewModels.set(c.id,model);
+ }
+ const y=ground(m.x,m.z),p=m.target;
+ if(p){
+  const progress=clamp(1-m.left,0,1),lift=Math.max(0,Math.cos(progress*Math.PI*2));
+  m.slew=Math.atan2(p.x-m.x,p.z-m.z)-m.yaw;
+  m.reach=Math.hypot(p.x-m.x,p.z-m.z)-.65;
+  m.lift=clamp(ground(p.x,p.z)-y+lift*1.65,-3,2);
+  m.curl=.2+1.35*progress;
+ }
+ model.exRoot.position.set(m.x,y,m.z);model.exRoot.rotation.y=m.yaw;model.upper.rotation.y=m.slew;
+ const arm=excavatorArm(m,y),pose=bucketPose(m,y),vec=q=>V(q.x,q.y,q.z);
+ beam(model.boom,vec(arm.base),vec(arm.joint));
+ beam(model.stick,vec(arm.joint),vec(pose.pivot));
+ model.head.position.copyFrom(vec(pose.pivot));model.head.rotation.y=m.yaw+m.slew;
+ model.hinge.rotation.x=m.curl;
+}
 function updateModels(){
  applyEnvironment();
  const still=state.access?.reduceMotion===true,clock=performance.now(),pulse=still?.7:.55+.45*Math.sin(clock/280);beacon.emissiveColor.set(.95*pulse,.46*pulse,.08*pulse);
@@ -1496,6 +1558,7 @@ beam(ram,base.add(V(Math.sin(a)*.5,-.48,Math.cos(a)*.5)),bend.subtract(up.scale(
 boomPin.position=joint;boomPin.rotation.y=a;
 bucketYaw.position=V(pose.pivot.x,pose.pivot.y,pose.pivot.z);bucketYaw.rotation.y=a;bucket.rotation.x=e.curl||0;bucketOre.isVisible=mass(state.bucket)>.01;bucketOre.scaling.y=Math.max(.03,mass(state.bucket)/excavatorCapacity(state));bucketOre.material=cargoMaterial(state.bucket);
 for(const vehicle of allHaulers(state))updateHaulerModel(vehicle);updateDozerModel();updateLoader();
+for(const c of state.crews||[])drawCrew(c);
 stock.scaling.y=1+Math.min(10,state.sold/20);stock.position.y=.1*stock.scaling.y;
 const target=tileAt(pose.tooth.x,pose.tooth.z);marker.isVisible=selected==="ex"&&!!target;marker.position=V(pose.tooth.x,(target?target.h:0)+.06,pose.tooth.z);
 if(selected==="watch")return;
@@ -1883,7 +1946,13 @@ $("dealerClose").onclick=()=>$("dealerPanel").close();
     sel.onchange=()=>{const err=assignExtraCrew(state,c.id,sel.value);if(err){say(err);sel.value=c.claim||"";return;}dirty=true;extraCrewSnapshot="";save(false);say(extraCrewName(c.id)+" assigned to "+CLAIM_NAMES[sel.value]+".");refreshCrews(true);hud();};
     const toggle=document.createElement("button");toggle.textContent=c.active?"Pause crew":"Activate crew";toggle.disabled=!c.claim;
     toggle.onclick=()=>{const err=toggleExtraCrew(state,c.id);if(err){say(err);return;}dirty=true;extraCrewSnapshot="";save(false);refreshCrews(true);hud();};
-    card.append(status,sel,toggle);nodes.push(card);
+    const locate=document.createElement("button");locate.textContent="View excavator "+String(c.id).padStart(2,"0");
+    locate.onclick=()=>{
+     const m=crewMachine(state,c);if(!m){status.textContent="Waiting for a safe stand";return;}
+     $("crewPanel").close();choose("watch");watchView();
+     orbit.target.copyFromFloats(m.x,ground(m.x,m.z)+1,m.z);orbit.alpha=m.yaw+Math.PI/4;orbit.radius=20;
+    };
+    card.append(status,sel,toggle,locate);nodes.push(card);
     extraCrewCards.set(c.id,{badge,info,status,toggle});
    }
    el.replaceChildren(...nodes);
