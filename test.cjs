@@ -1486,9 +1486,9 @@ console.log("Weather and time: clear, overcast, rain and fog cycle; day/night, h
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
  assert.equal(html.split("<script").length-1,4);
- assert(html.includes('<script src="game.js?v=92"></script>'));
- assert(html.includes('<script src="terrain.js?v=92"></script>'));
- assert(html.includes('<script src="landscape.js?v=92"></script>'));
+ assert(html.includes('<script src="game.js?v=93"></script>'));
+ assert(html.includes('<script src="terrain.js?v=93"></script>'));
+ assert(html.includes('<script src="landscape.js?v=93"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
  for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalDistance","goalList","productionNow","prodStatus","prodDetail","prodAction","sitePanel","panelToggle","panelMain","speed","sound","minimap","minimapBox","minimapView","offlinePanel","offlineText","offlineClose","downloadSave","importFile","saveFile","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
@@ -1502,7 +1502,7 @@ console.log("Weather and time: clear, overcast, rain and fog cycle; day/night, h
  assert.match(html,/#minimapBox\{[^}]*position:absolute/);assert.match(html,/#minimap\{[^}]*width:172px/);
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
- assert(html.includes("BUILD 92"));
+ assert(html.includes("BUILD 93"));
  console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
 }
 
@@ -1642,7 +1642,7 @@ Object.assign(far.truck,{x:-34,z:-18});Object.assign(next.truck,{x:-15,z:-10});
 state.load.dirt=4;const before=dist(next.truck,state.truck);
 for(let i=0;i<250;i++){routingDeadline=performance.now()+8;backgroundDrive(.05)}
 const gap=dist(next.truck,state.truck);
-assert(gap>=6&&gap<7);assert(!far.job&&!next.job);
+assert(Math.abs(gap-13)<.05&&!Terrain.onRoad(next.truck.x,next.truck.z));assert(!far.job&&!next.job);
 state.load.dirt=16;routingDeadline=performance.now()+12;
 assert(rotateLoadingQueue());assert.equal(state.haulerId,next.id);
 console.log("Relief hauler moved from",before,"to",gap,"metres before dispatch.");

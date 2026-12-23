@@ -2054,9 +2054,15 @@ function followProductionHint(){
 }
 $("prodAction").onclick=followProductionHint;
 const compactWindow=matchMedia("(max-width:720px), (max-height:620px)");
+$("barToggle").onclick=()=>{
+ const hidden=$("fleetBar").classList.toggle("minimized");
+ $("barToggle").textContent=hidden?"Show bar":"Hide bar";
+ $("barToggle").setAttribute("aria-expanded",String(!hidden));
+ placeMinimap(true);
+};
 function showWorkOrder(open){
  $("sitePanel").classList.toggle("collapsed",!open);
- $("hud").classList.toggle("panel-open",open);
+
  $("panelToggle").textContent=open?"Hide":"Show";
  $("panelToggle").setAttribute("aria-expanded",String(open));
 }
@@ -2205,7 +2211,18 @@ function routeBetween(start,end,other,mover=start,extra=[]){
  let expanded=0;
  while(open.length&&expanded<650&&performance.now()<deadline){
   const p=pop();if(closed.has(p.k)||seen.get(p.k)!==p)continue;closed.add(p.k);expanded++;
-  if(dist(p,end)<=2&&clear(p,end)){const path=[{x:end.x,z:end.z}];for(let q=p;q;q=q.parent)path.unshift({x:q.x,z:q.z});return path}
+  if(dist(p,end)<=2&&clear(p,end)){const path=[{x:end.x,z:end.z}];for(let q=p;q;q=q.parent)path.unshift({x:q.x,z:q.z});
+   // Remove grid zigzags only on clear hauler segments within the routing budget.
+   if(mover===state.truck){
+    for(let i=0;i+1<path.length&&performance.now()<deadline;i++){
+     const from=i?path[i-1]:start;
+     for(let j=Math.min(i+8,path.length-1);j>i&&performance.now()<deadline;j--){
+      if(clear(from,path[j])){path.splice(i,j-i);break}
+     }
+    }
+   }
+   return path;
+  }
   for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
    const x=p.x+dx,z=p.z+dz;if(!withinTravelBounds(x,z)||closed.has(key(x,z)))continue;
    const cost=p.g+Math.hypot(dx,dz)*(Terrain.onRoad(x,z)?1:1.14)+2*Math.abs(ground(x,z)-ground(p.x,p.z));
@@ -2513,13 +2530,13 @@ $("recoverCrew").onclick=requestCrewRecovery;
   if(dist(dock,e)>8||state.parkedHaulers.some(v=>v.job?.standby))return;
   const candidates=state.parkedHaulers.filter(v=>v.hired&&(!v.job||v.job.phase==="park"&&hopperExitClear(v.truck))&&mass(v.load)<.01&&!(v.truck.tip>.01));
   const v=candidates.sort((a,b)=>dist(a.truck,dock)-dist(b.truck,dock))[0];
-  if(!v||dist(v.truck,dock)<8)return;
+  if(!v||Math.abs(dist(v.truck,dock)-13)<.5)return;
   const heading=Math.atan2(approachPad.x-dock.x,approachPad.z-dock.z);
   const pads=[];
   for(const side of [-1,1])for(const angle of [1.45,1.95,2.45,2.95]){
    const yaw=heading+side*angle;
-   const p={x:dock.x+6.5*Math.sin(yaw),z:dock.z+6.5*Math.cos(yaw),yaw:yaw+Math.PI};
-   if(dist(p,e)<7||!hopperExitClear(p)||!firmTruckPad(p))continue;
+   const p={x:dock.x+13*Math.sin(yaw),z:dock.z+13*Math.cos(yaw),yaw:yaw+Math.PI};
+   if(Terrain.onRoad(p.x,p.z)||dist(p,e)<7||!hopperExitClear(p)||!firmTruckPad(p))continue;
    if(parkedEquipment(state).some(o=>o!==v.truck&&dist(p,o)<5))continue;
    if(!safeSegment(p,dock,e,v.truck))continue;
    pads.push(p);
@@ -2643,7 +2660,7 @@ $("recoverCrew").onclick=requestCrewRecovery;
      else{delete j.loaderService;change("park");}
     }return}
    if(j.phase==="park"){
-    if(j.standby&&(!j.bay||!state.auto||!state.exAuto||dist(j.bay,e)>17)){
+    if(j.standby&&(!j.bay||!state.auto||!state.exAuto||dist(j.bay,e)>22)){
      delete v.job;fleetRoutes.delete(v.id);dirty=true;return;
     }
     if(!j.bay){
