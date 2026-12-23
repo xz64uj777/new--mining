@@ -564,7 +564,7 @@ function productionHint(s,rt={}){
  return {key:"complete",status:"Income is steady",detail:"No slowdown found. All plants, upgrades and claims are installed.",action:null,tab:"",target:"",label:""};
 }
 // Offline catch-up: hired crews keep a small share of output while the quarry is closed.
-const OFFLINE_MIN_MS=60000,OFFLINE_CAP_MS=6*3600*1000,OFFLINE_RATE_PER_MIN=.8,OFFLINE_MAX_TONS=400;
+const OFFLINE_MIN_MS=60000,OFFLINE_CAP_MS=2*3600*1000,OFFLINE_RATE_PER_MIN=.2;
 function formatDuration(totalSeconds){
  const sec=Math.max(0,Math.round(totalSeconds)),h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);
  if(h&&m)return h+" h "+String(m).padStart(2,"0")+" m";
@@ -573,7 +573,7 @@ function formatDuration(totalSeconds){
  return sec+" s";
 }
 function offlineReportText(r){
- return "You were away for "+r.label+". Your hired crews kept working: "+r.tons.toFixed(1)+" t produced · $"+r.cash.toLocaleString()+" added to cash · "+r.stock.toFixed(1)+" t stockpiled at the receiving hopper."+(r.capped?" Output is capped at 6 hours.":"");
+ return "You were away for "+r.label+". Your hired crews kept working: "+r.tons.toFixed(1)+" t produced · $"+r.cash.toLocaleString()+" added to cash · "+r.stock.toFixed(1)+" t stockpiled at the receiving hopper."+(r.capped?" Output is capped at 2 hours.":"");
 }
 function offlineCatchUp(s,now=Date.now()){
  const last=Number(s.lastSeen);
@@ -582,7 +582,7 @@ function offlineCatchUp(s,now=Date.now()){
  if(!trucks)return null;
  const raw=now-last,elapsed=Math.min(raw,OFFLINE_CAP_MS);
  if(elapsed<OFFLINE_MIN_MS)return null;
- const tons=Math.min(OFFLINE_MAX_TONS,trucks*OFFLINE_RATE_PER_MIN*(elapsed/60000));
+ const tons=Math.min(MAX_HAULERS,trucks)*OFFLINE_RATE_PER_MIN*(elapsed/60000);
  const claim=activeClaim(s);
  const mix=claim==="northClaim"?{dirt:.7,ore:.3,gravel:0}:claim==="goldClaim"?{dirt:.1,ore:0,gravel:.9}:claim==="southClaim"||claim==="neReserve"||claim==="seReserve"?{dirt:.15,ore:.85,gravel:0}:{dirt:.45,ore:.55,gravel:0};
  const soldTons=tons*.7,stockTons=tons*.3,before=s.cash;
@@ -590,7 +590,7 @@ function offlineCatchUp(s,now=Date.now()){
  const cash=s.cash-before;
  Terrain.deposit(s,{x:-23.25,z:11},stockTons*mix.dirt,stockTons*mix.ore,stockTons*mix.gravel);
  s.lastSeen=now;
- return {seconds:Math.round(elapsed/1000),label:formatDuration(elapsed/1000),tons:Math.round(tons*10)/10,sold:Math.round(soldTons*10)/10,stock:Math.round(stockTons*10)/10,cash:Math.round(cash),trucks,claim,capped:raw>OFFLINE_CAP_MS};
+ return {seconds:Math.round(elapsed/1000),label:formatDuration(raw/1000),tons:Math.round(tons*10)/10,sold:Math.round(soldTons*10)/10,stock:Math.round(stockTons*10)/10,cash:Math.round(cash),trucks,claim,capped:raw>OFFLINE_CAP_MS};
 }
 function tabReturnCatchUp(s,baseStamp,now=Date.now(),storedRaw=null){
  if(saveIsStale(storedRaw,baseStamp))return {stale:true,report:null};

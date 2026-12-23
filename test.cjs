@@ -1269,13 +1269,17 @@ s.exHired=true;s.exAuto=true;s.hired=true;s.auto=true;
 s.lastSeen=now-2*3600*1000;
 const before=s.cash,stockOf=st=>Object.values(st.surface).reduce((n,c)=>n+Terrain.mass(c),0),stockBefore=stockOf(s);
 const r=offlineCatchUp(s,now);
-assert(r&&r.tons>0&&r.cash>0&&r.stock>0);assert.equal(r.trucks,1);assert.equal(r.claim,"original");assert.equal(r.label,"2 h");assert.equal(r.capped,false);
+assert(r&&r.tons===24&&r.cash===1752&&r.stock>0);assert.equal(r.trucks,1);assert.equal(r.claim,"original");assert.equal(r.label,"2 h");assert.equal(r.capped,false);
 assert.equal(s.lastSeen,now);assert(Math.abs(s.cash-before-r.cash)<1);assert(stockOf(s)>stockBefore+1);assert.equal(r.tons,r.sold+r.stock);
 assert.equal(offlineCatchUp(s,now),null,"same timestamp pays nothing");
 s.lastSeen=now-30000;assert.equal(offlineCatchUp(s,now),null,"under one minute pays nothing");
-s.lastSeen=now-100*3600*1000;const capped=offlineCatchUp(s,now);assert(capped&&capped.capped);assert(capped.seconds<=6*3600);assert(capped.tons<=400);
+s.lastSeen=now-100*3600*1000;const capped=offlineCatchUp(s,now);assert(capped&&capped.capped);assert.equal(capped.seconds,7200);assert.equal(capped.tons,24);assert.equal(capped.label,"100 h");
+s.cash=200000;purchaseHauler(s);purchaseHauler(s);buyHaulFleet(s);purchaseMineTruck(s);
+for(const v of s.parkedHaulers)v.hired=true;
+s.lastSeen=now-8*3600000;const fleet=offlineCatchUp(s,now);
+assert.equal(fleet.trucks,4);assert.equal(fleet.tons,96);assert.equal(fleet.cash,7009);assert.equal(fleet.stock,28.8);
 s.lastSeen=now+5000;assert.equal(offlineCatchUp(s,now),null,"a backwards clock pays nothing");
-assert.match(offlineReportText(r),/added to cash/);assert.match(offlineReportText(capped),/capped at 6 hours/);
+assert.match(offlineReportText(r),/added to cash/);assert.match(offlineReportText(capped),/capped at 2 hours/);
 assert.equal(formatDuration(3720),"1 h 02 m");assert.equal(formatDuration(300),"5 min");
 console.log("Offline catch-up pays only hired active crews, adds cash and hopper stock, caps long absences and ignores short or backwards clocks.");
 `)(assert);
@@ -1486,9 +1490,9 @@ console.log("Weather and time: clear, overcast, rain and fog cycle; day/night, h
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
  assert.equal(html.split("<script").length-1,4);
- assert(html.includes('<script src="game.js?v=94"></script>'));
- assert(html.includes('<script src="terrain.js?v=94"></script>'));
- assert(html.includes('<script src="landscape.js?v=94"></script>'));
+ assert(html.includes('<script src="game.js?v=95"></script>'));
+ assert(html.includes('<script src="terrain.js?v=95"></script>'));
+ assert(html.includes('<script src="landscape.js?v=95"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
  for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalDistance","goalList","productionNow","prodStatus","prodDetail","prodAction","sitePanel","panelToggle","panelMain","speed","sound","minimap","minimapBox","minimapView","offlinePanel","offlineText","offlineClose","downloadSave","importFile","saveFile","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
@@ -1502,7 +1506,7 @@ console.log("Weather and time: clear, overcast, rain and fog cycle; day/night, h
  assert.match(html,/#minimapBox\{[^}]*position:absolute/);assert.match(html,/#minimap\{[^}]*width:172px/);
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
- assert(html.includes("BUILD 94"));
+ assert(html.includes("BUILD 95"));
  console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
 }
 
