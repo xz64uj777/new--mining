@@ -8,7 +8,9 @@ function originalClaimTiles(){
 }
 function createModel(){
  const tiles=originalClaimTiles();
- return {v:1,mapRev:3,naturalGround:true,earthworks:true,cash:12000,sold:0,dug:0,tiles,bucket:{dirt:0,ore:0},load:{dirt:0,ore:0},ex:{x:0,z:0,yaw:Math.PI/2,slew:0,lift:.1,reach:4.5,curl:0,bucketPose:2},truck:{x:-3,z:4,yaw:0,tip:0},auto:false};
+ const model={v:1,mapRev:3,naturalGround:true,earthworks:true,cash:12000,sold:0,dug:0,tiles,bucket:{dirt:0,ore:0},load:{dirt:0,ore:0},ex:{x:0,z:0,yaw:Math.PI/2,slew:0,lift:.1,reach:4.5,curl:0,bucketPose:2},truck:{x:-3,z:4,yaw:0,tip:0},auto:false,sound:false,lastSeen:0};
+ initBuild84(model);
+ return model;
 }
 const NORTH_CLAIM_PRICE=6500;
 const CLAIM_NAMES={original:"Quarry floor",northClaim:"North topsoil claim",southClaim:"South iron claim",neReserve:"Northeast hard rock",seReserve:"Southeast hard rock",goldClaim:"Gold prospect"};
@@ -24,14 +26,22 @@ function claimBounds(s,key){
 function inClaimBounds(b,x,z){return x>=b.x0&&x<b.x1&&z>=b.z0&&z<b.z1;}
 function claimContains(s,key,x,z){return inClaimBounds(claimBounds(s,key),x,z);}
 function claimOwned(s,key){return key==="original"||Object.hasOwn(CLAIM_NAMES,key)&&s[key]===true;}
-function activeClaim(s){return s.goldClaim&&s.goldFocus?"goldClaim":claimOwned(s,s.workClaim)?s.workClaim:"original";}
-function assignClaim(s,key){if(!claimOwned(s,key))return false;s.workClaim=key;s.goldFocus=key==="goldClaim";return true;}
+function claimRestored(s,key){return s.restored?.[key]===true;}
+function claimMineable(s,key){return claimOwned(s,key)&&!claimRestored(s,key);}
+function activeClaim(s){
+ if(s.goldClaim&&s.goldFocus&&claimMineable(s,"goldClaim"))return "goldClaim";
+ if(claimMineable(s,s.workClaim))return s.workClaim;
+ if(claimMineable(s,"original"))return "original";
+ return Object.keys(CLAIM_NAMES).find(k=>claimMineable(s,k))||"original";
+}
+function assignClaim(s,key){if(!claimMineable(s,key))return false;s.workClaim=key;s.goldFocus=key==="goldClaim";return true;}
 function claimAccessRecord(s,key=activeClaim(s),create=false){
  if(key==="original")return s.pitRamp;
  if(create)return (s.claimRamps??={})[key]??={steps:0,complete:false};
  return s.claimRamps?.[key];
 }
 function claimSurvey(s,key){
+ if(claimRestored(s,key))return {removed:0,available:0,restored:true};
  const b=claimBounds(s,key),unit=5/36;
  let available=0,removed=0;
  for(let z=b.z0;z<b.z1;z+=.5)for(let x=b.x0;x<b.x1;x+=.5){
@@ -50,6 +60,8 @@ function recordHaulDelivery(s,id,tons,cash){
  if(s.preview||!Number.isInteger(id)||id<=0||!(tons>0)||!Number.isFinite(tons)||!Number.isFinite(cash)||cash<0)return;
  const old=haulStats(s,id);
  (s.haulLedger??={})[id]={tons:old.tons+tons,cash:old.cash+cash};
+ gainOperatorXp(s,"truck",tons*1.5);
+ addRoadWear(s,tons);
 }
 function claimTiles(s,key){
  if(key==="original")return originalClaimTiles();
@@ -232,11 +244,11 @@ if(Terrain.validateRampFlags(state))dirty=true;
   if(s.cash<price)return "Not enough cash.";
   s.cash-=price;s.dozer[field]=true;return null;
  }
- function dozerBladeGain(d){return d.bladeUpgrade===true?1.4:1;}
- function dozerRipperGain(d){return d.ripperUpgrade===true?1.35:1;}
+ function dozerBladeGain(d){return (d.bladeUpgrade===true?1.4:1)*(operatorSpec(state,"dozer")==="grading"?1.25:1);}
+ function dozerRipperGain(d){return (d.ripperUpgrade===true?1.35:1)*(operatorSpec(state,"dozer")==="grading"?1.25:1);}
  function excavatorCapacity(s){return s.exBucketUpgrade===true?6:4;}
  function haulerCapacity(s,truck=s.truck){return truck?.miningTruck===true?32:s.haulFleetUpgrade===true?24:16;}
- function haulerDriveSpeed(s,truck,load,automatic=false){const speed=automatic?5:6;if(!truck.miningTruck)return speed;return speed*(1-.18*Math.min(1,Math.max(0,mass(load)/haulerCapacity(s,truck))));}
+ function haulerDriveSpeed(s,truck,load,automatic=false){let speed=(automatic?5:6)*(operatorSpec(s,"truck")==="safe"?1.1:1)*roadSpeedFactor(s)*weatherHaulFactor(s);if(!truck.miningTruck)return speed;return speed*(1-.18*Math.min(1,Math.max(0,mass(load)/haulerCapacity(s,truck))));}
  function buyExBucket(s){if(s.exBucketUpgrade===true)return "Excavator bucket already upgraded.";if(s.cash<EX_BUCKET_PRICE)return "Not enough cash.";s.cash-=EX_BUCKET_PRICE;s.exBucketUpgrade=true;return null;}
  function buyHaulFleet(s){if(s.haulFleetUpgrade===true)return "Haul fleet already upgraded.";if(s.cash<HAUL_FLEET_PRICE)return "Not enough cash.";s.cash-=HAUL_FLEET_PRICE;s.haulFleetUpgrade=true;return null;}
  function buyHeavyLoader(s){if(!s.loader?.bucketUpgrade)return "Install the first loader bucket upgrade.";if(s.loader.heavyBucket===true)return "Heavy-duty bucket already installed.";if(s.cash<HEAVY_LOADER_PRICE)return "Not enough cash.";s.cash-=HEAVY_LOADER_PRICE;s.loader.heavyBucket=true;return null;}
@@ -304,7 +316,7 @@ function settingPercent(value,min,max,fallback){return typeof value==="number"&&
 state.sensitivity=settingPercent(state.sensitivity,25,150,100);
 state.cameraSensitivity=settingPercent(state.cameraSensitivity,10,150,50);
 function motionRates(percent){const scale=percent/100/1.5;return {boom:6.5*scale,reach:4.3*scale,swing:Math.PI*scale,curl:2.2*scale}}
-function exRates(auto=false){return motionRates(auto?100:state.sensitivity)}
+function exRates(auto=false){const rates=motionRates(auto?100:state.sensitivity);if(operatorSpec(state,"ex")==="fast")for(const k of Object.keys(rates))rates[k]*=1.12;return rates}
 if(state.ex.bucketPose!==2){state.ex.curl=mass(state.bucket)>0?2.2:0;state.ex.bucketPose=2}
 
 function planDig(s,baseY){
@@ -412,7 +424,7 @@ function save(show=true){
  if(replacingCareer)return;
  try{
   if(activeCareerGeneration()!==careerGeneration){if(show)say("This quarry was replaced in another tab. Reload to continue.");return;}
-  localStorage.setItem(careerStorageKey(),JSON.stringify(state));dirty=false;
+  state.lastSeen=Date.now();localStorage.setItem(careerStorageKey(),JSON.stringify(state));dirty=false;
   if(show)say("Quarry saved on this device.");
  }catch(e){if(show)say("Browser storage unavailable.")}
 }
@@ -452,7 +464,7 @@ function parseSave(raw){
  if(!saved||typeof saved!=="object"||saved.v!==1)throw Error("This text is not a Living Mine save.");
  if(!validClaim(saved,createModel().tiles.length))throw Error("This save has missing or extra mine areas, so it was not loaded.");
  if(!saved.ex||!saved.truck||!saved.bucket||!saved.load)throw Error("This save is missing machines or cargo, so it was not loaded.");
- return migrateSave(saved);
+ return initBuild84(migrateSave(saved));
 }
 const GOALS=[
  {id:"firstLoad",title:"Deliver 25 t to the hopper",detail:"Scoop with Excavator 01, dump into Hauler 01, then tip at the blue hopper pad.",text:s=>fmtT(Math.min(s.sold||0,25))+" / 25 t",done:s=>(s.sold||0)>=25},
@@ -533,8 +545,400 @@ function productionHint(s,rt={}){
  if(next)return dealer("steady","Income is steady","No slowdown found. Next purchase to earn more:",next.tab,next.target,next.label);
  return {key:"complete",status:"Income is steady",detail:"No slowdown found. All plants, upgrades and claims are installed.",action:null,tab:"",target:"",label:""};
 }
+// Offline catch-up: hired crews keep a small share of output while the quarry is closed.
+const OFFLINE_MIN_MS=60000,OFFLINE_CAP_MS=6*3600*1000,OFFLINE_RATE_PER_MIN=.8,OFFLINE_MAX_TONS=400;
+function formatDuration(totalSeconds){
+ const sec=Math.max(0,Math.round(totalSeconds)),h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);
+ if(h&&m)return h+" h "+String(m).padStart(2,"0")+" m";
+ if(h)return h+" h";
+ if(m)return m+" min";
+ return sec+" s";
+}
+function offlineReportText(r){
+ return "You were away for "+r.label+". Your hired crews kept working: "+r.tons.toFixed(1)+" t produced · $"+r.cash.toLocaleString()+" added to cash · "+r.stock.toFixed(1)+" t stockpiled at the receiving hopper."+(r.capped?" Output is capped at 6 hours.":"");
+}
+function offlineCatchUp(s,now=Date.now()){
+ const last=Number(s.lastSeen);
+ if(!s.exAuto||!s.exHired||!Number.isFinite(last)||last<=0||now<=last)return null;
+ const trucks=allHaulers(s).filter(v=>v.hired&&(v.active?s.auto:true)).length;
+ if(!trucks)return null;
+ const raw=now-last,elapsed=Math.min(raw,OFFLINE_CAP_MS);
+ if(elapsed<OFFLINE_MIN_MS)return null;
+ const tons=Math.min(OFFLINE_MAX_TONS,trucks*OFFLINE_RATE_PER_MIN*(elapsed/60000));
+ const claim=activeClaim(s);
+ const mix=claim==="northClaim"?{dirt:.7,ore:.3,gravel:0}:claim==="goldClaim"?{dirt:.1,ore:0,gravel:.9}:claim==="southClaim"||claim==="neReserve"||claim==="seReserve"?{dirt:.15,ore:.85,gravel:0}:{dirt:.45,ore:.55,gravel:0};
+ const soldTons=tons*.7,stockTons=tons*.3,before=s.cash;
+ Terrain.receive(s,soldTons*mix.dirt,soldTons*mix.ore,soldTons*mix.gravel);
+ const cash=s.cash-before;
+ Terrain.deposit(s,{x:-23.25,z:11},stockTons*mix.dirt,stockTons*mix.ore,stockTons*mix.gravel);
+ s.lastSeen=now;
+ return {seconds:Math.round(elapsed/1000),label:formatDuration(elapsed/1000),tons:Math.round(tons*10)/10,sold:Math.round(soldTons*10)/10,stock:Math.round(stockTons*10)/10,cash:Math.round(cash),trucks,claim,capped:raw>OFFLINE_CAP_MS};
+}
+function tabReturnCatchUp(s,baseStamp,now=Date.now(),storedRaw=null){
+ if(saveIsStale(storedRaw,baseStamp))return {stale:true,report:null};
+ return {stale:false,report:offlineCatchUp(s,now)};
+}
+function saveFileName(now=new Date()){
+ const stamp=(now instanceof Date?now:new Date(now)).toISOString().slice(0,16).replace(/[-:T]/g,"");
+ return "living-mine-save-"+stamp+".json";
+}
+const COMPASS_POINTS=["N","NE","E","SE","S","SW","W","NW"];
+function compassDirection(dx,dz){
+ const degrees=Math.round((Math.atan2(dx,-dz)*180/Math.PI+360)%360),index=Math.round(degrees/45)%8;
+ return {degrees,name:COMPASS_POINTS[index],arrow:"↑↗→↘↓↙←↖"[index]};
+}
+function claimCenter(s,key){const b=claimBounds(s,key);return {x:(b.x0+b.x1)/2,z:(b.z0+b.z1)/2};}
+function goalTarget(s,goalId){
+ const hopper={x:-23.25,z:11,label:"Receiving hopper",kind:"hopper"};
+ if(goalId==="firstLoad"||goalId==="deliver100"||goalId==="oreSorter")return hopper;
+ if(goalId==="firstOperator")return s.hired?{x:s.ex.x,z:s.ex.z,label:"Excavator 01",kind:"excavator"}:{x:s.truck.x,z:s.truck.z,label:"Hauler 01",kind:"truck"};
+ if(goalId==="secondHauler")return {x:-3,z:4,label:"Quarry loading bay",kind:"loading"};
+ if(goalId==="northClaim")return {...claimCenter(s,"northClaim"),label:CLAIM_NAMES.northClaim,kind:"claim",claim:"northClaim"};
+ if(goalId==="gold")return {...claimCenter(s,"goldClaim"),label:CLAIM_NAMES.goldClaim,kind:"claim",claim:"goldClaim"};
+ if(goalId==="ironEmpire"){
+  const next=["northClaim","southClaim","neReserve","seReserve"].find(k=>!s[k]);
+  return next?{...claimCenter(s,next),label:CLAIM_NAMES[next],kind:"claim",claim:next}:null;
+ }
+ return null;
+}
+function goalPointer(s,selectedKey="ex"){
+ const next=goalsFor(s).find(g=>!g.done);if(!next)return null;
+ let target=goalTarget(s,next.id);
+ if(s.rampRequested){
+  const claim=activeClaim(s);
+  if(claim==="original"&&!s.pitRamp?.complete)target={x:3,z:0,label:"West pit access ramp",kind:"ramp"};
+  else if(claim!=="original"&&!claimAccessRecord(s,claim)?.complete){
+   const p=Terrain.claimRampGeometry(s,claim).point(0,0),started=(claimAccessRecord(s,claim)?.steps||0)>0;
+   target={x:p.x,z:p.z,label:started?CLAIM_NAMES[claim]+" ramp work":CLAIM_NAMES[claim]+" access ramp",kind:"ramp"};
+  }
+ }
+ if(!target)return null;
+ const ref=(selectedKey&&selectedKey!=="watch"&&s[selectedKey])||s.ex||{x:0,z:0};
+ const dx=target.x-ref.x,dz=target.z-ref.z,dir=compassDirection(dx,dz);
+ return {...target,goalId:next.id,goalTitle:next.title,distance:Math.hypot(dx,dz),compass:dir.name,arrow:dir.arrow,degrees:dir.degrees};
+}
+const MINIMAP_VIEW={x0:-40,x1:57,z0:-34,z1:34};
+const MINIMAP_SHORT={original:["Floor"],northClaim:["N soil"],southClaim:["S iron"],neReserve:["NE","rock"],seReserve:["SE","rock"],goldClaim:["Gold"]};
+const MINIMAP_COLOR={original:"#8b6d4b",northClaim:"#7d8a4c",southClaim:"#bd5a34",neReserve:"#8b96a6",seReserve:"#8b96a6",goldClaim:"#d6ac4d"};
+function minimapModel(s,selectedKey="ex"){
+ const claims=Object.keys(CLAIM_NAMES).map(key=>({key,name:CLAIM_NAMES[key],short:MINIMAP_SHORT[key],bounds:claimBounds(s,key),owned:claimOwned(s,key),restored:claimRestored(s,key),color:MINIMAP_COLOR[key]}));
+ const machines=[{kind:"ex",x:s.ex.x,z:s.ex.z,yaw:s.ex.yaw,label:"Excavator 01"},...allHaulers(s).map(v=>({kind:"truck",x:v.truck.x,z:v.truck.z,yaw:v.truck.yaw,label:haulerLabel(v.id,v.truck)})),...(s.dozer?[{kind:"dozer",x:s.dozer.x,z:s.dozer.z,yaw:s.dozer.yaw,label:"Dozer 01"}]:[]),...(s.loader?[{kind:"loader",x:s.loader.x,z:s.loader.z,yaw:s.loader.yaw,label:"Loader 01"}]:[])];
+ const ref=(selectedKey&&selectedKey!=="watch"&&s[selectedKey])||s.ex,pointer=goalPointer(s,selectedKey);
+ return {claims,active:activeClaim(s),hopper:{x:-23.25,z:11},machines,self:selectedKey==="watch"?null:{x:ref.x,z:ref.z,yaw:ref.yaw||0,kind:selectedKey},goal:pointer?{x:pointer.x,z:pointer.z,label:pointer.label}:null};
+}
+// Build 84: contracts, extra crews, restoration, road care, operators, shifts, coaching, access and weather.
+function initBuild84(s){
+ s.operators=s.operators&&typeof s.operators==="object"?s.operators:{};
+ for(const role of ["ex","truck","dozer","loader"]){
+  const op=s.operators[role]&&typeof s.operators[role]==="object"?s.operators[role]:{};
+  op.xp=Number.isFinite(op.xp)&&op.xp>0?op.xp:0;
+  op.spec=typeof op.spec==="string"?op.spec:"";
+  s.operators[role]=op;
+ }
+ if(!s.materialSold||typeof s.materialSold!=="object")s.materialSold={dirt:0,ore:0,gravel:0,gold:0};
+ for(const k of ["dirt","ore","gravel","gold"])s.materialSold[k]=Number.isFinite(s.materialSold[k])&&s.materialSold[k]>0?s.materialSold[k]:0;
+ if(!s.contract||typeof s.contract!=="object"||typeof s.contract.index!=="number"||!s.contract.base||typeof s.contract.base!=="object"){
+  s.contract={index:0,tier:0,base:{dirt:s.materialSold.dirt,ore:s.materialSold.ore,gravel:s.materialSold.gravel}};
+ }
+ if(!Number.isFinite(s.contractsDone)||s.contractsDone<0)s.contractsDone=0;
+ s.crews=Array.isArray(s.crews)?s.crews.filter(c=>c&&typeof c==="object"):[];
+ s.crews.forEach((c,i)=>{
+  if(!Number.isInteger(c.id)||c.id<2)c.id=i+2;
+  if(typeof c.claim!=="string")c.claim="";
+  c.active=c.active!==false;
+  c.xp=Number.isFinite(c.xp)&&c.xp>0?c.xp:0;
+  c.produced=Number.isFinite(c.produced)&&c.produced>0?c.produced:0;
+  c.cash=Number.isFinite(c.cash)&&c.cash>0?c.cash:0;
+  if(typeof c.status!=="string")c.status="Assign an owned claim";
+ });
+ if(!s.restored||typeof s.restored!=="object")s.restored={};
+ if(s.restoration&&(!s.restoration.claim||!Number.isFinite(s.restoration.elapsed)||!Number.isFinite(s.restoration.duration)))s.restoration=null;
+ if(!Number.isFinite(s.roadWear))s.roadWear=0;
+ s.roadWear=Math.max(0,Math.min(1,s.roadWear));
+ if(typeof s.roadRepair!=="boolean")s.roadRepair=false;
+ if(!s.shift||typeof s.shift!=="object")s.shift={seconds:0,tons:0,cash:0,dirt:0,ore:0,gravel:0,gold:0};
+ for(const k of ["seconds","tons","cash","dirt","ore","gravel","gold"])s.shift[k]=Number.isFinite(s.shift[k])&&s.shift[k]>0?s.shift[k]:0;
+ if(!Array.isArray(s.history))s.history=[];
+ if(!Number.isInteger(s.shiftNumber)||s.shiftNumber<1)s.shiftNumber=1;
+ if(!s.access||typeof s.access!=="object")s.access={largeText:false,highContrast:false,reduceMotion:false};
+ for(const k of ["largeText","highContrast","reduceMotion"])s.access[k]=s.access[k]===true;
+ if(!s.coach||typeof s.coach!=="object"||typeof s.coach.step!=="number"){
+  const done=!!(s.exHired||s.hired||s.dozer?.hired||s.loader?.hired||(s.sold||0)>=25);
+  const bucketMass=(s.bucket?.dirt||0)+(s.bucket?.ore||0)+(s.bucket?.gravel||0);
+  s.coach={step:done?5:(s.sold>0?3:bucketMass>.4?1:0),done,hidden:done};
+ }else{
+  s.coach.step=Math.max(0,Math.floor(s.coach.step));
+  s.coach.done=s.coach.done===true||s.coach.step>=5;
+  s.coach.hidden=s.coach.hidden===true||s.coach.done;
+ }
+ if(!Number.isFinite(s.worldClock)||s.worldClock<0)s.worldClock=0;
+ return s;
+}
+
+// Repeatable site contracts use every saleable material.
+const CONTRACT_DEFS=[
+ {id:"topsoil",material:"dirt",title:"Topsoil delivery",target:40,reward:1200},
+ {id:"iron",material:"ore",title:"Iron ore order",target:30,reward:2600},
+ {id:"gold",material:"gravel",title:"Gold gravel order",target:12,reward:4500},
+ {id:"mixed",material:"total",title:"Mixed quarry order",target:90,reward:3200}
+];
+function contractView(s){
+ const ms=s.materialSold||{dirt:0,ore:0,gravel:0},c=s.contract||{index:0,base:{}},def=CONTRACT_DEFS[((Number(c.index)||0)%CONTRACT_DEFS.length+CONTRACT_DEFS.length)%CONTRACT_DEFS.length];
+ const base=c.base||{dirt:0,ore:0,gravel:0};
+ const now=def.material==="total"?ms.dirt+ms.ore+ms.gravel:ms[def.material]||0;
+ const start=def.material==="total"?(base.dirt||0)+(base.ore||0)+(base.gravel||0):base[def.material]||0;
+ const raw=Math.max(0,now-start),done=raw>=def.target-1e-6;
+ const cycle=Math.floor((s.contractsDone||0)/CONTRACT_DEFS.length),reward=Math.round(def.reward*(1+.25*cycle));
+ const what=def.material==="total"?"topsoil, iron ore or gold gravel":def.material==="dirt"?"topsoil":def.material==="ore"?"iron ore":"gold gravel";
+ return {id:def.id,title:def.title,detail:"Deliver "+fmtT(def.target)+" t of "+what+".",material:def.material,target:def.target,progress:Math.min(def.target,Math.round(raw*10)/10),rawProgress:raw,done,reward,number:(s.contractsDone||0)+1,cycle};
+}
+function claimContract(s){
+ const view=contractView(s);
+ if(!view.done)return "Contract is not complete.";
+ const ms=s.materialSold||(s.materialSold={dirt:0,ore:0,gravel:0,gold:0});
+ s.cash+=view.reward;s.contractsDone=(s.contractsDone||0)+1;
+ const nextIndex=(((Number(s.contract?.index)||0)+1)%CONTRACT_DEFS.length);
+ s.contract={index:nextIndex,tier:0,base:{dirt:ms.dirt||0,ore:ms.ore||0,gravel:ms.gravel||0}};
+ return null;
+}
+
+// Extra excavation crews mine owned claims and feed the shared plant.
+const EXTRA_CREW_PRICE=12000,MAX_EXTRA_CREWS=2;
+function extraCrewName(id){return "Excavation crew "+String(id).padStart(2,"0");}
+function extraCrewLevel(c){return Math.min(5,1+Math.floor((Math.max(0,Number(c?.xp)||0))/100));}
+function hireExtraCrew(s){
+ const crews=s.crews||(s.crews=[]);
+ if(crews.length>=MAX_EXTRA_CREWS)return "Crew limit reached.";
+ if(s.cash<EXTRA_CREW_PRICE)return "Not enough cash.";
+ const used=crews.map(c=>c.id),id=Math.max(1,...used)+1;
+ const claim=[activeClaim(s),...Object.keys(CLAIM_NAMES)].find((k,i,a)=>k&&claimMineable(s,k)&&claimSurvey(s,k).available>.5&&a.indexOf(k)===i)||"";
+ s.cash-=EXTRA_CREW_PRICE;
+ crews.push({id,claim,active:!!claim,xp:0,produced:0,cash:0,status:claim?"Ready":"Assign an owned claim"});
+ return null;
+}
+function assignExtraCrew(s,id,claim){
+ const c=(s.crews||[]).find(v=>v.id===id);if(!c)return "Crew not found.";
+ if(!claimMineable(s,claim))return claimRestored(s,claim)?"That site is restored and closed.":"That claim is not owned.";
+ if(claimSurvey(s,claim).available<.2)return "That claim has no material left.";
+ c.claim=claim;c.active=true;c.status="Digging "+CLAIM_NAMES[claim];return null;
+}
+function toggleExtraCrew(s,id){
+ const c=(s.crews||[]).find(v=>v.id===id);if(!c)return "Crew not found.";
+ if(!c.claim)return "Assign a claim first.";
+ c.active=!c.active;c.status=c.active?"Ready":"Paused";return null;
+}
+function extraCrewDig(s,c,limit){
+ if(!(limit>0)||!c.claim||!claimMineable(s,c.claim))return {tons:0,cash:0};
+ const b=claimBounds(s,c.claim),allowed=(x,z)=>inClaimBounds(b,x,z);
+ let target=null,best=-Infinity;
+ for(let z=Math.ceil(b.z0)+.5;z<b.z1;z+=1)for(let x=Math.ceil(b.x0)+.5;x<b.x1;x+=1){
+  const cell=s.surface[Landscape.id(x,z)];
+  if(!cell||cell.iron===undefined||!(cell.base>-2.99))continue;
+  if(cell.base>best){best=cell.base;target={x,z};}
+ }
+ if(!target)return {tons:0,cash:0};
+ const temp={...s,bucket:{dirt:0,ore:0,gravel:0},exAuto:false};
+ const tons=Terrain.cut(temp,{x:target.x,z:target.z,y:Terrain.sample(s,target.x,target.z)-.28},limit,allowed);
+ if(!(tons>1e-9))return {tons:0,cash:0};
+ const cargo=temp.bucket,before=s.cash;
+ s.dug=(s.dug||0)+tons;
+ Terrain.receive(s,cargo.dirt,cargo.ore,cargo.gravel);
+ return {tons,cash:s.cash-before};
+}
+function updateExtraCrews(s,dt){
+ if(!(dt>0)||!Array.isArray(s.crews)||!s.crews.length)return 0;
+ let total=0;
+ for(const c of s.crews){
+  if(!c.active)continue;
+  if(!c.claim||!claimMineable(s,c.claim)||claimSurvey(s,c.claim).available<.2){c.status=claimRestored(s,c.claim)?"Site restored":c.claim?"Claim worked out":"Assign an owned claim";continue;}
+  const rate=.24*(1+.08*Math.max(0,extraCrewLevel(c)-1));
+  const got=extraCrewDig(s,c,Math.min(.6,rate*dt));
+  if(got.tons>0){c.status="Digging "+CLAIM_NAMES[c.claim];c.produced=(c.produced||0)+got.tons;c.cash=(c.cash||0)+got.cash;c.xp=(c.xp||0)+got.tons*3;total+=got.tons;}
+  else c.status="Waiting for a clear dig face";
+ }
+ return total;
+}
+
+// Paid site restoration uses the dozer on a worked-out claim.
+const RESTORE_PRICE=1800,RESTORE_SECONDS=24,RESTORE_MIN_REMAINING=8;
+function restorationReady(s,key){
+ return claimOwned(s,key)&&!claimRestored(s,key)&&claimSurvey(s,key).available<=RESTORE_MIN_REMAINING&&s.restoration?.claim!==key;
+}
+function startRestoration(s,key){
+ if(!s.dozer)return "Buy a bulldozer first.";
+ if(!s.dozer.hired)return "Hire a dozer operator first.";
+ if(!claimOwned(s,key))return "You do not own that claim.";
+ if(claimRestored(s,key))return "That claim is already restored.";
+ if(s.restoration)return "Finish the current restoration first.";
+ if(claimSurvey(s,key).available>RESTORE_MIN_REMAINING)return CLAIM_NAMES[key]+" still has "+fmtT(claimSurvey(s,key).available)+" t to mine.";
+ if(s.cash<RESTORE_PRICE)return "Not enough cash.";
+ s.cash-=RESTORE_PRICE;
+ if(activeClaim(s)===key){
+  const next=["original","northClaim","southClaim","neReserve","seReserve","goldClaim"].find(k=>k!==key&&claimMineable(s,k)&&claimSurvey(s,k).available>.5);
+  if(next)assignClaim(s,next);
+ }
+ s.restoration={claim:key,elapsed:0,duration:RESTORE_SECONDS};
+ s.dozer.auto=true;
+ return null;
+}
+function completeRestoration(s){
+ const r=s.restoration;if(!r)return null;
+ const b=claimBounds(s,r.claim);
+ for(const [k,c] of Object.entries(s.surface||{})){
+  const p=Landscape.coords(+k);
+  if(!inClaimBounds(b,p.x,p.z))continue;
+  c.base=0;c.dirt=0;c.ore=0;c.gravel=0;c.iron=undefined;delete c.goldBearing;c.restored=true;c.compacted=true;
+ }
+ (s.restored||(s.restored={}))[r.claim]=true;
+ s.restoration=null;
+ Terrain.deposit(s,claimCenter(s,r.claim),0,0,0);
+ return {claim:r.claim,name:CLAIM_NAMES[r.claim]};
+}
+function updateRestoration(s,dt){
+ const r=s.restoration;if(!r||!(dt>0))return null;
+ if(!s.dozer||!s.dozer.hired||!s.dozer.auto)return null;
+ r.elapsed+=dt*(operatorSpec(s,"dozer")==="grading"?1.2:1);
+ if(r.elapsed<r.duration)return null;
+ return completeRestoration(s);
+}
+
+// Haul road wear and dozer repair.
+const ROAD_WEAR_PER_TON=.0011,ROAD_REPAIR_MIN=.05,ROAD_REPAIR_AUTO=.45,ROAD_REPAIR_RATE=.022;
+function roadSpeedFactor(s){return 1-.25*clamp(Number(s?.roadWear)||0,0,1);}
+function weatherHaulFactor(s){return environmentFor(s).haul;}
+function addRoadWear(s,tons){
+ if(!(tons>0))return Number(s?.roadWear)||0;
+ const wear=clamp(Number(s.roadWear)||0,0,1);
+ const env=environmentFor(s),factor=(operatorSpec(s,"truck")==="roadwise"?.5:1)*env.wear;
+ s.roadWear=clamp(wear+tons*ROAD_WEAR_PER_TON*factor,0,1);
+ return s.roadWear;
+}
+function roadRepairActive(s){return !!(s?.dozer?.hired&&s.roadRepair);}
+function requestRoadRepair(s){
+ if(!s.dozer)return "Buy a bulldozer first.";
+ if(!s.dozer.hired)return "Hire a dozer operator first.";
+ if((s.roadWear||0)<ROAD_REPAIR_MIN)return "The haul road is in good shape.";
+ if(s.roadRepair)return "Road repair is already underway.";
+ s.roadRepair=true;s.dozer.auto=true;return null;
+}
+function serviceHaulRoad(s,dt){
+ if(!(dt>0))return 0;
+ if(!s.dozer||!s.dozer.hired){s.roadRepair=false;return 0;}
+ if(!s.roadRepair&&s.dozer.auto&&(s.roadWear||0)>=ROAD_REPAIR_AUTO)s.roadRepair=true;
+ if(!s.roadRepair)return 0;
+ const before=Number(s.roadWear)||0;
+ if(before<=0){s.roadRepair=false;return 0;}
+ const rate=ROAD_REPAIR_RATE*(operatorSpec(s,"dozer")==="roadcrew"?1.75:1);
+ s.roadWear=Math.max(0,before-rate*dt);
+ if(s.roadWear<=.003){s.roadWear=0;s.roadRepair=false;}
+ return before-s.roadWear;
+}
+
+// Operator experience and specialisations.
+const OPERATOR_ROLES=["ex","truck","dozer","loader"],OPERATOR_SPEC_LEVEL=2,OPERATOR_XP_PER_LEVEL=100,OPERATOR_MAX_LEVEL=5;
+const OPERATOR_NAMES={ex:"Excavator operator",truck:"Hauler driver",dozer:"Dozer operator",loader:"Loader operator"};
+const OPERATOR_SPECS={ex:{fast:"Fast cycle",sharp:"Sharp eye"},truck:{safe:"Safe hauler",roadwise:"Roadwise"},dozer:{grading:"Finish grading",roadcrew:"Road crew"},loader:{quick:"Quick bucket",stockpile:"Stockpile eye"}};
+const OPERATOR_SPEC_INFO={fast:"Excavator arm moves 12% faster.",sharp:"Excavator operator earns 25% more XP.",safe:"Hauler drives 10% faster.",roadwise:"Hauler causes half the road wear.",grading:"Dozer blade and ripper work 25% faster.",roadcrew:"Haul road repairs finish 75% faster.",quick:"Loader fills its bucket 20% faster.",stockpile:"Loader operator earns 25% more XP."};
+function operatorXp(s,role){return Math.max(0,Number(s?.operators?.[role]?.xp)||0);}
+function operatorLevel(s,role){return Math.min(OPERATOR_MAX_LEVEL,1+Math.floor(operatorXp(s,role)/OPERATOR_XP_PER_LEVEL));}
+function operatorSpec(s,role){const op=s?.operators?.[role];if(!op||typeof op.spec!=="string"||!op.spec)return "";return operatorLevel(s,role)>=OPERATOR_SPEC_LEVEL?op.spec:"";}
+function operatorEmployed(s,role){return role==="ex"?!!s.exHired:role==="truck"?!!s.hired:role==="dozer"?!!s.dozer?.hired:!!s.loader?.hired;}
+function gainOperatorXp(s,role,tons=0){
+ if(!s||!OPERATOR_ROLES.includes(role)||!(tons>0)||!operatorEmployed(s,role))return 0;
+ const op=(s.operators||(s.operators={}))[role]||(s.operators[role]={xp:0,spec:""});
+ const bonus=(role==="ex"&&operatorSpec(s,role)==="sharp")||(role==="loader"&&operatorSpec(s,role)==="stockpile")?1.25:1;
+ const before=operatorLevel(s,role);op.xp=(Number(op.xp)||0)+tons*bonus;
+ return operatorLevel(s,role)>before?operatorLevel(s,role):0;
+}
+function setOperatorSpec(s,role,spec){
+ if(!OPERATOR_SPECS[role])return "Unknown operator role.";
+ if(operatorLevel(s,role)<OPERATOR_SPEC_LEVEL)return "Reach level 2 to unlock a specialisation.";
+ if(spec&&!Object.hasOwn(OPERATOR_SPECS[role],spec))return "Unknown specialisation.";
+ const op=(s.operators||(s.operators={}))[role]||(s.operators[role]={xp:0,spec:""});
+ op.spec=spec||"";return null;
+}
+
+// Shift report and production history.
+const SHIFT_SECONDS=180,SHIFT_HISTORY_LIMIT=12;
+function updateShift(s,dt){
+ if(!(dt>0))return null;
+ if(!s.shift||typeof s.shift!=="object")s.shift={seconds:0,tons:0,cash:0,dirt:0,ore:0,gravel:0,gold:0};
+ const sh=s.shift;sh.seconds=(Number(sh.seconds)||0)+dt;
+ if(sh.seconds<SHIFT_SECONDS)return null;
+ const carry=Math.max(0,sh.seconds-SHIFT_SECONDS);
+ const report={number:s.shiftNumber||1,seconds:SHIFT_SECONDS,duration:formatDuration(SHIFT_SECONDS),tons:Math.round((Number(sh.tons)||0)*10)/10,cash:Math.round(Number(sh.cash)||0),dirt:Math.round((Number(sh.dirt)||0)*10)/10,ore:Math.round((Number(sh.ore)||0)*10)/10,gravel:Math.round((Number(sh.gravel)||0)*10)/10,gold:Math.round((Number(sh.gold)||0)*10)/10};
+ s.history=[report,...(Array.isArray(s.history)?s.history:[])].slice(0,SHIFT_HISTORY_LIMIT);
+ s.shiftNumber=(s.shiftNumber||1)+1;
+ s.shift={seconds:carry,tons:0,cash:0,dirt:0,ore:0,gravel:0,gold:0};
+ return report;
+}
+
+// Step-by-step first-job coaching.
+const COACH_STEPS=[
+ {id:"scoop",title:"Scoop material",text:"Keep Excavator 01 selected. Drive to a cliff, lower the bucket with F, then hold J to scoop."},
+ {id:"dump",title:"Load Hauler 01",text:"Raise with R, swing with Q or E over the truck bed, and hold K to dump."},
+ {id:"sell",title:"Deliver your first load",text:"Press 2 to drive Hauler 01. Reverse onto the blue hopper pad and hold U to raise the bed."},
+ {id:"hire",title:"Hire your first operator",text:"Open Equipment, Fleet or Crews. Hire a truck driver or an excavator operator."},
+ {id:"grow",title:"Grow the quarry",text:"Open Equipment. Buy a second hauler or open the north claim."}
+];
+function anyOperatorHired(s){return !!(s.hired||s.exHired||s.dozer?.hired||s.loader?.hired||(s.crews||[]).length);}
+function coachView(s){
+ const c=s.coach||{step:0,done:false,hidden:false};
+ if(c.done||c.hidden||(Number(c.step)||0)>=COACH_STEPS.length)return {step:COACH_STEPS.length,total:COACH_STEPS.length,number:COACH_STEPS.length,done:true,hidden:true,title:"",text:""};
+ const step=clamp(Math.floor(Number(c.step)||0),0,COACH_STEPS.length-1),item=COACH_STEPS[step];
+ return {step,total:COACH_STEPS.length,number:step+1,done:false,hidden:false,id:item.id,title:item.title,text:item.text};
+}
+function updateCoach(s){
+ const c=s.coach||(s.coach={step:0,done:false,hidden:false});
+ if(c.done||c.hidden)return false;
+ let step=clamp(Math.floor(Number(c.step)||0),0,COACH_STEPS.length);
+ if(step===0&&(mass(s.bucket)>.4||mass(s.load)>.4||(s.sold||0)>0))step=1;
+ if(step===1&&(mass(s.load)>.4||(s.sold||0)>0))step=2;
+ if(step===2&&(s.sold||0)>.1)step=3;
+ if(step===3&&anyOperatorHired(s))step=4;
+ if(step===4&&((s.parkedHaulers||[]).length>=1||s.northClaim||s.southClaim||(s.crews||[]).length>=1))step=5;
+ if(step>=COACH_STEPS.length){c.step=COACH_STEPS.length;c.done=true;return true;}
+ if(step!==c.step){c.step=step;return true;}
+ return false;
+}
+
+// Accessibility controls.
+const ACCESS_KEYS=["largeText","highContrast","reduceMotion"];
+function toggleAccess(s,key){
+ if(!ACCESS_KEYS.includes(key))return false;
+ if(!s.access||typeof s.access!=="object")s.access={largeText:false,highContrast:false,reduceMotion:false};
+ s.access[key]=!s.access[key];return s.access[key];
+}
+
+// Weather and time of day.
+const WEATHER_CYCLE=240;
+function weatherAt(elapsed){
+ const t=((Number(elapsed)||0)%WEATHER_CYCLE+WEATHER_CYCLE)%WEATHER_CYCLE;
+ if(t<90)return {key:"clear",label:"Clear",haul:1,wear:1};
+ if(t<130)return {key:"overcast",label:"Overcast",haul:.97,wear:1.08};
+ if(t<185)return {key:"rain",label:"Rain",haul:.9,wear:1.25};
+ if(t<215)return {key:"fog",label:"Fog",haul:.95,wear:1.05};
+ return {key:"clear",label:"Clear",haul:1,wear:1};
+}
+function clockHour(elapsed){return (((8+(Number(elapsed)||0)/30)%24)+24)%24;}
+function daylight(hour){const h=((Number(hour)||0)%24+24)%24;if(h>=7&&h<=18)return 1;if(h>18&&h<21)return 1-(h-18)/3;if(h>=21||h<4)return 0;return (h-4)/3;}
+function formatClock(hour){const total=((Number(hour)||0)%24+24)%24,h=Math.floor(total),m=Math.floor((total-h)*60);return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");}
+function environmentFor(s){
+ const elapsed=Number(s?.worldClock)||0,hour=clockHour(elapsed),w=weatherAt(elapsed),day=daylight(hour);
+ const phase=hour<6?"Night":hour<8?"Dawn":hour<18?"Day":hour<20?"Dusk":"Night";
+ return {elapsed,hour,hourLabel:formatClock(hour),phase,day,night:1-day,weather:w.key,weatherLabel:w.label,haul:w.haul,wear:w.wear,label:formatClock(hour)+" · "+w.label};
+}
+function updateWorldClock(s,dt){
+ if(!(dt>0))return false;
+ const before=Math.floor((Number(s.worldClock)||0)/5);
+ s.worldClock=(Number(s.worldClock)||0)+dt;
+ return Math.floor(s.worldClock/5)!==before;
+}
+
 function start(){
 if(!window.BABYLON)throw Error("Babylon.js did not load. Check your connection and reload.");
+const offlineReport=saveWasRestored?offlineCatchUp(state,Date.now()):null;
+if(offlineReport){dirty=true;save(false);}
 const B=BABYLON,V=(x,y,z)=>new B.Vector3(x,y,z),canvas=$("world"),engine=new B.Engine(canvas,true,{preserveDrawingBuffer:false,stencil:true}),scene=new B.Scene(engine);
 engine.setHardwareScalingLevel(Math.max(1,devicePixelRatio/1.25));
 const haze=new B.Color3(.80,.84,.84);
@@ -562,6 +966,30 @@ const hemi=new B.HemisphericLight("sky",V(0,1,0),scene);hemi.intensity=.58;hemi.
 const sun=new B.DirectionalLight("sun",V(-.62,-.62,.48),scene);sun.intensity=1.9;sun.diffuse=new B.Color3(1,.93,.8);sun.specular=new B.Color3(1,.94,.82);sun.position=V(37,37,-29);
 const shadows=new B.ShadowGenerator(window.matchMedia("(pointer:coarse) and (hover:none)").matches?512:1024,sun);
 shadows.darkness=.30;shadows.bias=.0012;shadows.normalBias=.02;sun.autoUpdateExtends=false;sun.orthoLeft=-44;sun.orthoRight=44;sun.orthoTop=36;sun.orthoBottom=-36;sun.shadowMinZ=10;sun.shadowMaxZ=150;
+let environmentKey="";
+function applyEnvironment(force=false){
+ const env=environmentFor(state),key=env.weather+"|"+Math.floor(env.hour*2)+"|"+env.phase;
+ if(!force&&key===environmentKey)return;environmentKey=key;
+ const day=env.day,w=env.weather,lightMod=w==="overcast"?.78:w==="rain"?.58:w==="fog"?.7:1;
+ const base=w==="rain"?[.58,.65,.70]:w==="overcast"?[.66,.71,.74]:w==="fog"?[.78,.81,.82]:[.80,.84,.84];
+ const bright=.28+.72*day,fog=[base[0]*bright,base[1]*bright,Math.min(1,base[2]*bright+(1-day)*.05)];
+ scene.clearColor=new B.Color4(fog[0],fog[1],fog[2],1);scene.fogColor=new B.Color3(fog[0],fog[1],fog[2]);
+ scene.fogStart=w==="fog"?28:w==="rain"?55:80;scene.fogEnd=w==="fog"?125:w==="rain"?165:205;
+ sun.intensity=(.32+1.58*day)*lightMod;hemi.intensity=(.30+.28*day)*lightMod;
+ const warm=(env.hour>=5&&env.hour<8)||(env.hour>=17&&env.hour<20);
+ sun.diffuse=day<.3?new B.Color3(.62,.72,.95):new B.Color3(1,.93-(warm?.06:0),.8+(warm?.03:0));
+ hemi.diffuse=new B.Color3(.80,.88,1).scale(.45+.55*day);hemi.groundColor=new B.Color3(.40,.33,.25).scale(.4+.6*day);
+ const shade=$("weatherShade");
+ if(shade){
+  let bg="transparent";
+  if(env.night>.35)bg="rgba(7,16,38,"+(.18+env.night*.28).toFixed(2)+")";
+  else if(w==="rain")bg="rgba(30,62,96,.22)";
+  else if(w==="fog")bg="rgba(214,224,224,.18)";
+  else if(w==="overcast")bg="rgba(35,45,55,.12)";
+  else if(env.phase==="Dawn"||env.phase==="Dusk")bg="rgba(255,140,70,.10)";
+  shade.style.backgroundColor=bg;shade.className=w;
+ }
+}
 function castShadow(root){if(!root||!root.getChildMeshes)return;for(const m of root.getChildMeshes())if(m.isVisible)shadows.addShadowCaster(m,false);}
 function grainTexture(name,flecks,seed){
  const tex=new B.DynamicTexture(name,{width:128,height:128},scene,true),c=tex.getContext();
@@ -920,14 +1348,74 @@ const pin=cyl("bucket hinge pin",.22,1.12,0,0,0,dark,bucket);pin.rotation.z=Math
 const bucketOre=box("bucket material",.84,.45,.82,0,-.10,.13,earth,bucket);
 
 const marker=B.MeshBuilder.CreateTorus("target",{diameter:1.6,thickness:.07,tessellation:28},scene);marker.material=white;
+// Soft 3D pointer at the next goal or ramp target.
+const goalBeacon=new B.TransformNode("goal pointer",scene),goalRingMat=mat("goal ring glow","#ffd36b",{emissive:"#ffb000",alpha:.95}),goalBeamMat=mat("goal beam glow","#ffd36b",{emissive:"#ffb000",alpha:.5}),goalArrowMat=mat("goal arrow glow","#ffd36b",{emissive:"#ffb000"});
+const goalRing=B.MeshBuilder.CreateTorus("goal ring",{diameter:3,thickness:.16,tessellation:28},scene);goalRing.material=goalRingMat;goalRing.parent=goalBeacon;goalRing.position.y=.2;goalRing.isPickable=false;
+const goalBeam=B.MeshBuilder.CreateCylinder("goal beam",{height:8,diameter:.28,tessellation:10},scene);goalBeam.material=goalBeamMat;goalBeam.parent=goalBeacon;goalBeam.position.y=4.15;goalBeam.isPickable=false;
+const goalArrow=B.MeshBuilder.CreateCylinder("goal arrow",{height:1,diameterTop:.8,diameterBottom:.02,tessellation:4},scene);goalArrow.material=goalArrowMat;goalArrow.parent=goalBeacon;goalArrow.position.y=5.2;goalArrow.isPickable=false;
+goalBeacon.setEnabled(false);
 const sales={x:-21,z:11},approachPad={x:-17,z:11},loading={x:-3,z:4};
 function ground(x,z){return Terrain.sample(state,x,z)}
 function tileAt(x,z){return {h:ground(x,z)}}
 
 function tip(){const e=state.ex,a=e.yaw+e.slew;return {x:e.x+Math.sin(a)*e.reach,z:e.z+Math.cos(a)*e.reach,y:ground(e.x,e.z)+e.lift}}
 function beam(m,a,b){const d=b.subtract(a);m.position=a.add(b).scale(.5);m.scaling.y=Math.max(.01,d.length());m.rotationQuaternion=m.rotationQuaternion||new B.Quaternion();B.Quaternion.FromUnitVectorsToRef(B.Axis.Y,d.normalize(),m.rotationQuaternion)}
+const mapCanvas=$("minimap"),mapCtx=mapCanvas&&typeof mapCanvas.getContext==="function"?mapCanvas.getContext("2d"):null;
+let mapNext=0;
+function drawMinimap(){
+ if(!mapCtx)return;
+ const now=performance.now();if(now<mapNext)return;mapNext=now+110;
+ const c=mapCtx,W=mapCanvas.width,H=mapCanvas.height,m=minimapModel(state,selected);
+ c.clearRect(0,0,W,H);
+ const v=MINIMAP_VIEW,pad=10,scale=Math.min((W-pad*2)/(v.x1-v.x0),(H-pad*2)/(v.z1-v.z0));
+ const ox=pad+(W-pad*2-(v.x1-v.x0)*scale)/2,oz=pad+(H-pad*2-(v.z1-v.z0)*scale)/2;
+ const X=x=>ox+(x-v.x0)*scale,Z=z=>oz+(z-v.z0)*scale;
+ c.fillStyle="#101c24";c.fillRect(0,0,W,H);
+ c.fillStyle="#26343f";c.fillRect(X(v.x0),Z(v.z0),(v.x1-v.x0)*scale,(v.z1-v.z0)*scale);
+ c.strokeStyle="#5c6a70";c.lineWidth=Math.max(2,scale*.8);
+ c.beginPath();c.moveTo(X(-39),Z(11));c.lineTo(X(-25),Z(11));c.stroke();
+ c.beginPath();c.moveTo(X(-3),Z(4));c.lineTo(X(3),Z(0));c.stroke();
+ const labelSize=Math.max(14,Math.round(W*.044)),subSize=Math.max(11,Math.round(W*.034));
+ for(const cl of m.claims){
+  const x=X(cl.bounds.x0),z=Z(cl.bounds.z0),w=(cl.bounds.x1-cl.bounds.x0)*scale,h=(cl.bounds.z1-cl.bounds.z0)*scale;
+  c.globalAlpha=cl.owned?.78:.22;c.fillStyle=cl.restored?"#5f9a70":cl.color;c.fillRect(x,z,w,h);
+  c.globalAlpha=1;c.lineWidth=cl.key===m.active?2.6:1.4;c.setLineDash(cl.restored?[2,2]:cl.owned?[]:[4,3]);c.strokeStyle=cl.restored?"#c8f5d0":cl.key===m.active?"#ffd36b":cl.owned?"#f2e6cf":"#8fa1ad";c.strokeRect(x+1,z+1,w-2,h-2);c.setLineDash([]);
+  const cx=x+w/2,cy=z+h/2;c.textAlign="center";c.textBaseline="middle";
+  c.fillStyle=cl.owned?"#ffffff":"#b9c6ce";
+  if(cl.short.length>1){
+   c.font="700 "+labelSize+"px system-ui,sans-serif";c.fillText(cl.short[0],cx,cy-6);
+   c.font="600 "+subSize+"px system-ui,sans-serif";c.fillText(cl.short[1],cx,cy+8);
+  }else{
+   c.font="700 "+labelSize+"px system-ui,sans-serif";c.fillText(cl.short[0],cx,cy);
+  }
+  if(!cl.owned){
+   const lx=x+w-13,ly=z+5;
+   c.fillStyle="#c7d2d8";c.fillRect(lx,ly+4,8,6);
+   c.strokeStyle="#c7d2d8";c.lineWidth=1.6;c.beginPath();c.arc(lx+4,ly+4,2.8,Math.PI,0);c.stroke();
+  }
+ }
+ const hx=X(m.hopper.x),hz=Z(m.hopper.z);c.fillStyle="#39a7ff";c.fillRect(hx-6,hz-6,12,12);c.strokeStyle="#bfe2ff";c.lineWidth=1.5;c.strokeRect(hx-6,hz-6,12,12);
+ if(m.goal){c.save();c.translate(X(m.goal.x),Z(m.goal.z));c.rotate(Math.PI/4);c.fillStyle="#ffd36b";c.strokeStyle="#1a2a35";c.lineWidth=2;c.fillRect(-6,-6,12,12);c.strokeRect(-6,-6,12,12);c.restore();}
+ for(const o of m.machines){
+  if(m.self&&o.kind===m.self.kind&&o.x===m.self.x&&o.z===m.self.z&&o.yaw===m.self.yaw)continue;
+  c.fillStyle=o.kind==="truck"?"#dfe8ee":o.kind==="ex"?"#ffce75":o.kind==="dozer"?"#c9d6de":"#f0b46a";
+  c.beginPath();c.arc(X(o.x),Z(o.z),4,0,6.283);c.fill();
+ }
+ if(m.self){
+  const sx=X(m.self.x),sz=Z(m.self.z),fx=Math.sin(m.self.yaw),fz=Math.cos(m.self.yaw);
+  c.fillStyle="#ffce75";c.strokeStyle="#101c24";c.lineWidth=2;c.beginPath();c.moveTo(sx+fx*11,sz+fz*11);c.lineTo(sx-fz*6-fx*5,sz+fx*6-fz*5);c.lineTo(sx+fz*6-fx*5,sz-fx*6-fz*5);c.closePath();c.fill();c.stroke();
+ }
+ const cx=W-40,cy=40,r=26;
+ c.fillStyle="rgba(12,22,29,.85)";c.beginPath();c.arc(cx,cy,r,0,6.283);c.fill();c.strokeStyle="#6f818c";c.lineWidth=2;c.stroke();
+ c.font="700 15px system-ui,sans-serif";c.fillStyle="#ffce75";c.textAlign="center";c.textBaseline="middle";c.fillText("N",cx,cy-r+10);
+ const va=orbit.alpha,vx=-Math.cos(va),vz=-Math.sin(va);
+ c.strokeStyle="#7fd6ff";c.lineWidth=3;c.beginPath();c.moveTo(cx+vx*r*.35,cy+vz*r*.35);c.lineTo(cx+vx*(r-4),cy+vz*(r-4));c.stroke();
+ c.fillStyle="#7fd6ff";c.beginPath();c.arc(cx+vx*(r-4),cy+vz*(r-4),3.5,0,6.283);c.fill();
+ const view=$("minimapView");if(view){const label="View "+compassDirection(vx,vz).name;if(view.textContent!==label)view.textContent=label;}
+}
 function updateModels(){
- const pulse=.55+.45*Math.sin(performance.now()/280);beacon.emissiveColor.set(.95*pulse,.46*pulse,.08*pulse);
+ applyEnvironment();
+ const still=state.access?.reduceMotion===true,clock=performance.now(),pulse=still?.7:.55+.45*Math.sin(clock/280);beacon.emissiveColor.set(.95*pulse,.46*pulse,.08*pulse);
  for(const marker of claimMarkers)marker.root.setEnabled(!!state[marker.key]);rampMarker.setEnabled(!!state.pitRamp?.complete);exitMarker.setEnabled(!!state.pitRamp?.exit);
  for(const marker of claimAccessMarkers){
   const ready=claimOwned(state,marker.key)&&!!claimAccessRecord(state,marker.key)?.complete;
@@ -935,6 +1423,10 @@ function updateModels(){
   if(ready){const p=Terrain.claimRampGeometry(state,marker.key).point(0,3.5);marker.root.position.copyFromFloats(p.x,ground(p.x,p.z),p.z);}
  }
  conveyorUpgradeRoot.setEnabled(!!state.conveyorUpgrade);washRoot.setEnabled(!!state.washPlant);goldPlantRoot.setEnabled(!!state.goldPlant);goldSluiceRoot.setEnabled(!!state.goldSluice);
+ const goal=goalPointer(state,selected);
+ goalBeacon.setEnabled(!!goal);
+ if(goal){const gy=ground(goal.x,goal.z),t=performance.now(),still=state.access?.reduceMotion===true;goalBeacon.position.copyFromFloats(goal.x,gy,goal.z);goalRing.rotation.y=still?0:t/700;goalArrow.position.y=still?5.1:5.1+.3*Math.sin(t/320);goalArrow.rotation.y=still?0:t/900;}
+ drawMinimap();
 refreshTerrain();
 const e=state.ex,t=state.truck,p=tip(),a=e.yaw+e.slew,y=ground(e.x,e.z);
 
@@ -1036,7 +1528,7 @@ if(touchMode.addEventListener)touchMode.addEventListener("change",resetTouch);
 
 
 function press(k){if(k==="1")choose("ex");else if(k==="2")choose("truck");else if(k==="3")choose("watch");else if(k==="c")toggleCamera();}
-window.addEventListener("keydown",e=>{if($("dealerPanel").open||$("optionsPanel").open||$("marketPanel").open||$("guidePanel").open)return;if(["w","a","s","d","q","e","r","f","z","x","j","k","1","2","3","c"," ","u","i"].includes(e.key.toLowerCase())){e.preventDefault();const k=e.key.toLowerCase();keys.add(k);if(!e.repeat)press(k)}});
+window.addEventListener("keydown",e=>{if($("dealerPanel").open||$("optionsPanel").open||$("marketPanel").open||$("guidePanel").open||$("crewPanel").open||$("reportPanel")?.open||$("offlinePanel")?.open)return;if(["w","a","s","d","q","e","r","f","z","x","j","k","1","2","3","c"," ","u","i"].includes(e.key.toLowerCase())){e.preventDefault();const k=e.key.toLowerCase();keys.add(k);if(!e.repeat)press(k)}});
 window.addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));window.addEventListener("blur",()=>{keys.clear();held.clear();resetTouch()});
 document.querySelectorAll("[data-hold]").forEach(b=>{b.addEventListener("pointerdown",e=>{e.preventDefault();b.setPointerCapture(e.pointerId);held.set(e.pointerId,b.dataset.hold)});const release=e=>held.delete(e.pointerId);b.addEventListener("pointerup",release);b.addEventListener("pointercancel",release);b.addEventListener("lostpointercapture",release)});
 const down=k=>keys.has(k)||Array.from(held.values()).includes(k),axis=(a,b)=>Number(down(a))-Number(down(b));
@@ -1132,7 +1624,7 @@ function selectManualHauler(id){
   ["buyGoldSluice",state.goldSluice,state.goldPlant,GOLD_SLUICE_PRICE,"Upgrade sluice"]
  ]){const b=$(id);set(b,"disabled",!!owned||!requires||state.cash<price);const prerequisite=id==="buyNE"?"North claim required":id==="buySE"?"South claim required":id==="buyWash"?"Ore sorter required":id==="buyGoldClaim"||id==="buyGoldSluice"?"Gold plant required":"";set(b,"textContent",owned?"Owned / installed":!requires?prerequisite:label+" · $"+price.toLocaleString());}
  set($("activeClaim"),"value",activeClaim(state));
- for(const key of Object.keys(CLAIM_NAMES))set($("claimOpt"+key),"disabled",!claimOwned(state,key));
+ for(const key of Object.keys(CLAIM_NAMES))set($("claimOpt"+key),"disabled",!claimMineable(state,key));
  set($("goldFocus"),"hidden",!state.goldClaim);set($("goldFocus"),"textContent",state.goldFocus?"Return to original quarry":"Prioritize gold mining");
  for(const hire of $("fleetList").querySelectorAll("[data-unhired-driver]"))set(hire,"disabled",state.cash<500);
  }
@@ -1170,6 +1662,27 @@ function selectOptionsTab(tab){
  if(tab==="Diagnostics")refreshFleetDiagnostics();
 }
 for(const tab of OPTION_TABS)$("optionsTab"+tab).onclick=()=>selectOptionsTab(tab);
+const ACCESS_BUTTONS=[{id:"accessText",key:"largeText",label:"Large text"},{id:"accessContrast",key:"highContrast",label:"High contrast"},{id:"accessMotion",key:"reduceMotion",label:"Reduce motion"}];
+function refreshAccessButtons(){
+ for(const item of ACCESS_BUTTONS){
+  const on=state.access?.[item.key]===true,btn=$(item.id);if(!btn)continue;
+  btn.textContent=item.label+": "+(on?"on":"off");btn.setAttribute("aria-pressed",String(on));if(btn.classList)btn.classList.toggle("active",on);
+ }
+}
+function applyAccessibility(){
+ if(typeof document==="undefined"||!document.documentElement)return;
+ const root=document.documentElement;
+ root.classList.toggle("large-text",state.access?.largeText===true);
+ root.classList.toggle("high-contrast",state.access?.highContrast===true);
+ root.classList.toggle("reduce-motion",state.access?.reduceMotion===true);
+ refreshAccessButtons();
+}
+for(const item of ACCESS_BUTTONS)$(item.id).onclick=()=>{
+ toggleAccess(state,item.key);applyAccessibility();dirty=true;save(false);
+ say(item.label+(state.access[item.key]?" on.":" off."));hud();
+};
+applyAccessibility();
+
 $("options").onclick=()=>{resetTouch();keys.clear();held.clear();hud();$("optionsPanel").showModal();selectOptionsTab("Controls")};$("optionsClose").onclick=()=>$("optionsPanel").close();$("dealer").onclick=()=>{resetTouch();keys.clear();held.clear();dealerStatus();$("dealerPanel").showModal();selectDealerTab("Buy")};
 $("dealerClose").onclick=()=>$("dealerPanel").close();
  $("dealerFleetTools").onclick=()=>{$("dealerPanel").close();$("options").click();selectOptionsTab("Fleet");};
@@ -1235,6 +1748,123 @@ $("dealerClose").onclick=()=>$("dealerPanel").close();
   row.append(title,badge);const info=document.createElement("div");info.className="crew-detail";info.textContent=detail;
   card.append(row,info);return card;
  }
+ let roadSnapshot="",operatorSnapshot="",extraCrewSnapshot="",restoreSnapshot="",extraCrewHire=null;
+ const operatorCards=new Map(),extraCrewCards=new Map();
+ function refreshRoadCard(){
+  const el=$("roadCard");if(!el)return;
+  const wear=clamp(Number(state.roadWear)||0,0,1),good=Math.round((1-wear)*100),speed=Math.round(roadSpeedFactor(state)*100),env=environmentFor(state),d=state.dozer;
+  const repairing=roadRepairActive(state),status=repairing?"Repairing":good>=95?"Good":good>=55?"Worn":"Poor";
+  const snap=JSON.stringify([good,speed,repairing,!!d,!!d?.hired,env.weather]);
+  if(snap===roadSnapshot)return;roadSnapshot=snap;
+  const card=crewCard("Haul road",status,"Condition "+good+"% · trucks run at "+speed+"% speed · "+env.weatherLabel+(wear>0?" · wear slows every haul":""),good>=95);
+  const btn=document.createElement("button");
+  btn.textContent=repairing?"Repair in progress":!d?"Dozer required":!d.hired?"Hire dozer operator first":good>=95?"No repair needed":"Repair haul road now";
+  btn.disabled=repairing||!d||!d.hired||wear<ROAD_REPAIR_MIN;
+  btn.onclick=()=>{const err=requestRoadRepair(state);if(err){say(err);return;}dirty=true;dozerJob=null;dozerRetry=0;save(false);say("Dozer operator assigned to repair the haul road. Hauling slows less as wear drops.");refreshCrews(true);hud();};
+  card.append(btn);el.replaceChildren(card);
+ }
+ function refreshOperatorList(){
+  const el=$("operatorList");if(!el)return;
+  const rows=OPERATOR_ROLES.map(role=>({role,level:operatorLevel(state,role),xp:operatorXp(state,role),spec:operatorSpec(state,role),hired:operatorEmployed(state,role)}));
+  const snap=JSON.stringify(rows.map(r=>[r.role,r.level,r.spec,r.hired]));
+  if(snap!==operatorSnapshot){
+   operatorSnapshot=snap;operatorCards.clear();
+   el.replaceChildren(...rows.map(r=>{
+    const card=document.createElement("div");card.className="crew-card";
+    const row=document.createElement("div");row.className="crew-row";
+    const name=document.createElement("b"),badge=document.createElement("span");badge.className="crew-state"+(r.hired?"":" inactive");
+    name.textContent=OPERATOR_NAMES[r.role];badge.textContent=r.hired?"Level "+r.level:"No operator hired";row.append(name,badge);
+    const progress=document.createElement("div");progress.className="crew-detail";card.append(row,progress);
+    const detail=document.createElement("div");detail.className="crew-detail";card.append(detail);
+    const refs={badge,progress,detail};
+    if(r.level>=OPERATOR_SPEC_LEVEL){
+     const sel=document.createElement("select");sel.setAttribute("aria-label",OPERATOR_NAMES[r.role]+" specialisation");
+     const none=document.createElement("option");none.value="";none.textContent="No specialisation";sel.append(none);
+     for(const [id,label] of Object.entries(OPERATOR_SPECS[r.role])){const opt=document.createElement("option");opt.value=id;opt.textContent=label;sel.append(opt);}
+     sel.value=r.spec;
+     sel.onchange=()=>{const err=setOperatorSpec(state,r.role,sel.value);if(err){say(err);sel.value=operatorSpec(state,r.role);return;}dirty=true;operatorSnapshot="";save(false);say(OPERATOR_NAMES[r.role]+" specialisation: "+(sel.value?OPERATOR_SPECS[r.role][sel.value]:"none")+".");refreshCrews(true);hud();};
+     card.append(sel);
+    }
+    operatorCards.set(r.role,refs);return card;
+   }));
+  }
+  for(const r of rows){
+   const refs=operatorCards.get(r.role);if(!refs)continue;
+   refs.badge.textContent=r.hired?"Level "+r.level:"No operator hired";
+   refs.progress.textContent=r.level>=OPERATOR_MAX_LEVEL?"XP "+Math.floor(r.xp)+" · max level":"XP "+Math.floor(r.xp)+" / "+(r.level*OPERATOR_XP_PER_LEVEL);
+   refs.detail.textContent=r.level<OPERATOR_SPEC_LEVEL?"Reach level 2 to unlock a specialisation. XP comes from real work.":r.spec?OPERATOR_SPEC_INFO[r.spec]:"Choose one specialisation for this operator.";
+  }
+ }
+ function refreshExtraCrewsUI(){
+  const el=$("extraCrews");if(!el)return;
+  const crews=state.crews||[],owned=Object.keys(CLAIM_NAMES).filter(k=>claimMineable(state,k)&&claimSurvey(state,k).available>.2);
+  const snap=JSON.stringify([crews.map(c=>[c.id,c.claim,c.active]),owned]);
+  if(snap!==extraCrewSnapshot){
+   extraCrewSnapshot=snap;extraCrewCards.clear();
+   const nodes=[];
+   extraCrewHire=document.createElement("button");extraCrewHire.className="action";
+   extraCrewHire.onclick=()=>{const err=hireExtraCrew(state);if(err){say(err);return;}dirty=true;save(false);say("Extra excavation crew hired and assigned. Choose its claim below.");refreshCrews(true);hud();};
+   nodes.push(extraCrewHire);
+   for(const c of crews){
+    const card=crewCard(extraCrewName(c.id),c.active?"Active":"Paused","",c.active);
+    const badge=card.querySelector(".crew-state"),info=card.querySelector(".crew-detail");
+    const status=document.createElement("div");status.className="crew-detail";
+    const sel=document.createElement("select");sel.setAttribute("aria-label",extraCrewName(c.id)+" claim");
+    const choices=owned.includes(c.claim)||!c.claim?owned:[c.claim,...owned];
+    if(!choices.length){const opt=document.createElement("option");opt.value="";opt.textContent="No mineable claim";sel.append(opt);}
+    for(const k of choices){
+     const opt=document.createElement("option");opt.value=k;
+     opt.textContent=CLAIM_NAMES[k]+(k===c.claim&&!owned.includes(k)?" (worked out)":"");
+     if(!claimMineable(state,k))opt.disabled=true;sel.append(opt);
+    }
+    sel.value=c.claim||"";
+    sel.onchange=()=>{const err=assignExtraCrew(state,c.id,sel.value);if(err){say(err);sel.value=c.claim||"";return;}dirty=true;extraCrewSnapshot="";save(false);say(extraCrewName(c.id)+" assigned to "+CLAIM_NAMES[sel.value]+".");refreshCrews(true);hud();};
+    const toggle=document.createElement("button");toggle.textContent=c.active?"Pause crew":"Activate crew";toggle.disabled=!c.claim;
+    toggle.onclick=()=>{const err=toggleExtraCrew(state,c.id);if(err){say(err);return;}dirty=true;extraCrewSnapshot="";save(false);refreshCrews(true);hud();};
+    card.append(status,sel,toggle);nodes.push(card);
+    extraCrewCards.set(c.id,{badge,info,status,toggle});
+   }
+   el.replaceChildren(...nodes);
+  }
+  if(extraCrewHire){
+   extraCrewHire.disabled=crews.length>=MAX_EXTRA_CREWS||state.cash<EXTRA_CREW_PRICE;
+   extraCrewHire.textContent=crews.length>=MAX_EXTRA_CREWS?"Crew limit reached":"Hire excavation crew · "+prodMoney(EXTRA_CREW_PRICE);
+  }
+  for(const c of crews){
+   const refs=extraCrewCards.get(c.id);if(!refs)continue;
+   refs.badge.textContent=c.active?"Active":"Paused";refs.badge.className="crew-state"+(c.active?"":" inactive");
+   refs.info.textContent="Level "+extraCrewLevel(c)+" · "+fmtT(c.produced||0)+" t delivered · "+crewMoney(c.cash||0)+" revenue";
+   refs.status.textContent=c.status||(c.claim?CLAIM_NAMES[c.claim]:"No claim assigned");
+   refs.toggle.textContent=c.active?"Pause crew":"Activate crew";refs.toggle.disabled=!c.claim;
+  }
+ }
+ function refreshRestoreList(){
+  const el=$("restoreList");if(!el)return;
+  const rows=Object.keys(CLAIM_NAMES).filter(k=>claimOwned(state,k)&&!claimRestored(state,k)&&k!==state.restoration?.claim).map(k=>({k,q:claimSurvey(state,k),ready:restorationReady(state,k)}));
+  const active=state.restoration,restored=Object.keys(CLAIM_NAMES).filter(k=>claimOwned(state,k)&&claimRestored(state,k));
+  const snap=JSON.stringify([rows.map(r=>[r.k,Math.round(r.q.available*10)/10,r.ready]),active?[active.claim,Math.round(active.elapsed/2)]:null,state.cash>=RESTORE_PRICE,!!state.dozer,!!state.dozer?.hired,restored]);
+  if(snap===restoreSnapshot)return;restoreSnapshot=snap;
+  const nodes=[];
+  if(active){
+   const pct=Math.round(clamp(active.elapsed/active.duration,0,1)*100);
+   const card=crewCard("Restoring "+CLAIM_NAMES[active.claim],pct+"%","Dozer grading the worked-out site. Keep the dozer operator hired and active.",true);
+   const meter=document.createElement("div"),fill=document.createElement("span");meter.className="crew-meter";fill.style.width=pct+"%";meter.append(fill);card.append(meter);nodes.push(card);
+  }
+  for(const r of rows){
+   const card=crewCard(CLAIM_NAMES[r.k],r.ready?"Worked out":fmtT(r.q.available)+" t left",r.ready?"Ready to restore to safe ground.":"Mine down to "+fmtT(RESTORE_MIN_REMAINING)+" t or less to restore this site.");
+   if(r.ready){
+    const btn=document.createElement("button");btn.className="action";btn.textContent="Restore site · "+prodMoney(RESTORE_PRICE);
+    btn.disabled=!!state.restoration||!state.dozer||!state.dozer.hired||state.cash<RESTORE_PRICE;
+    btn.onclick=()=>{const err=startRestoration(state,r.k);if(err){say(err);return;}dirty=true;dozerJob=null;dozerRetry=0;save(false);say(CLAIM_NAMES[r.k]+" restoration started. $"+RESTORE_PRICE.toLocaleString()+" paid; dozer operator assigned.");refreshCrews(true);hud();};
+    card.append(btn);
+    if(btn.disabled){const why=document.createElement("small");why.className="crew-detail";why.textContent=state.restoration?"Another restoration is active.":!state.dozer?"Requires a bulldozer.":!state.dozer.hired?"Hire a dozer operator first.":"Not enough cash.";card.append(why);}
+   }
+   nodes.push(card);
+  }
+  if(restored.length)nodes.push(crewCard("Restored sites",restored.length+" complete",restored.map(k=>CLAIM_NAMES[k]).join(" · ")+" — closed to mining and safe ground.",true));
+  if(!nodes.length)nodes.push(crewCard("Site restoration","No owned claims","Buy a claim to restore it later."));
+  el.replaceChildren(...nodes);
+ }
  function refreshCrews(force=false){
   if(!$("crewPanel").open&&!force)return;
   const now=performance.now();if(!force&&now<crewRefreshAt)return;crewRefreshAt=now+1000;
@@ -1249,8 +1879,9 @@ $("dealerClose").onclick=()=>$("dealerPanel").close();
    const ledger=haulStats(state,v.id);
    return [haulerLabel(v.id,v.truck),v.hired,auto,role+" · "+fmtT(mass(v.load))+"/"+haulerCapacity(state,v.truck)+" t · "+(v.hired?status:"No driver hired"),fmtT(ledger.tons)+" t delivered · "+crewMoney(ledger.cash)+" direct sales"];
   });
-  $("crewHired").textContent=String(machineRows.filter(m=>m[1]).length+fleet.filter(v=>v.hired).length);
+  $("crewHired").textContent=String(machineRows.filter(m=>m[1]).length+fleet.filter(v=>v.hired).length+(state.crews||[]).length);
   $("crewSold").textContent=fmtT(state.sold)+" t";$("crewCash").textContent=crewMoney(state.cash);
+  refreshRoadCard();refreshOperatorList();refreshExtraCrewsUI();refreshRestoreList();
   const snapshot=JSON.stringify([assigned,claimRows.map(([k,q])=>[k,fmtT(q.removed),fmtT(q.available)]),machineRows,haulRows]);
   if(!force&&snapshot===crewSnapshotKey)return;crewSnapshotKey=snapshot;
   const layout=JSON.stringify([assigned,claimRows.map(([k])=>k)]);
@@ -1282,6 +1913,8 @@ $("dealerClose").onclick=()=>$("dealerPanel").close();
  $("crewClose").onclick=()=>$("crewPanel").close();
  $("crewDealer").onclick=()=>{$("crewPanel").close();$("dealer").click();selectDealerTab("Fleet");};
  $("crewWatch").onclick=()=>{$("crewPanel").close();choose("watch");};
+$("reports").onclick=()=>{resetTouch();keys.clear();held.clear();$("reportPanel").showModal();reportPanelSnapshot="";refreshReports();};
+$("reportClose").onclick=()=>$("reportPanel").close();
  
  $("goldFocus").onclick=()=>changeWorkClaim(state.goldFocus?"original":"goldClaim");
  $("buyNorthClaim").onclick=()=>purchaseWorkClaim(buyNorthClaim,"northClaim");
@@ -1305,8 +1938,58 @@ function refreshGoalHud(){
  const goals=goalsFor(state),next=goals.find(g=>!g.done),title=next?next.title:"All goals complete",text=next?next.text:"";
  if($("goalTitle").textContent!==title)$("goalTitle").textContent=title;
  if($("goalProgress").textContent!==text)$("goalProgress").textContent=text;
+ const pointer=next?goalPointer(state,selected):null;
+ const where=pointer?(pointer.distance<1.5?pointer.label+" · here":pointer.label+" · "+Math.round(pointer.distance)+" m "+pointer.compass):"";
+ if($("goalDistance")&&$("goalDistance").textContent!==where)$("goalDistance").textContent=where;
  if($("guidePanel").open)refreshGoals();
 }
+function refreshContract(){
+ const v=contractView(state);
+ if($("contractTitle").textContent!=="#"+v.number+" · "+v.title)$("contractTitle").textContent="#"+v.number+" · "+v.title;
+ const line=fmtT(v.progress)+" / "+fmtT(v.target)+" t · reward "+prodMoney(v.reward);
+ if($("contractProgress").textContent!==line)$("contractProgress").textContent=line;
+ const btn=$("contractClaim");btn.hidden=!v.done;btn.disabled=!v.done;if(v.done)btn.textContent="Claim "+prodMoney(v.reward);
+}
+function refreshCoach(){
+ const el=$("coach");if(!el)return;
+ const c=coachView(state);
+ if(c.hidden||c.done){el.hidden=true;return;}
+ el.hidden=false;
+ $("coachStep").textContent="STEP "+c.number+" OF "+c.total;
+ $("coachTitle").textContent=c.title;
+ $("coachText").textContent=c.text;
+}
+let reportPanelSnapshot="";
+function refreshReports(){
+ if(!$("reportPanel").open)return;
+ const sh=state.shift||{},env=environmentFor(state);
+ const snap=JSON.stringify([sh,state.shiftNumber,state.history,env.label]);
+ if(snap===reportPanelSnapshot)return;reportPanelSnapshot=snap;
+ $("shiftCurrent").textContent="Shift "+(state.shiftNumber||1)+" · "+formatDuration(sh.seconds||0)+" of "+formatDuration(SHIFT_SECONDS)+" · "+env.label;
+ $("reportTons").textContent=fmtT(sh.tons||0)+" t";
+ $("reportCash").textContent=prodMoney(Math.round(sh.cash||0));
+ $("reportGold").textContent=fmtT(sh.gold||0)+" g";
+ const rows=(state.history||[]).map(r=>{
+  const card=document.createElement("div");card.className="crew-card";
+  const row=document.createElement("div");row.className="crew-row";
+  const title=document.createElement("b"),right=document.createElement("span");right.className="crew-state";
+  title.textContent="Shift "+r.number+" · "+(r.duration||formatDuration(r.seconds||SHIFT_SECONDS));right.textContent=fmtT(r.tons||0)+" t";
+  row.append(title,right);
+  const detail=document.createElement("div");detail.className="crew-detail";
+  detail.textContent=prodMoney(Math.round(r.cash||0))+" revenue · "+fmtT(r.dirt||0)+" t topsoil · "+fmtT(r.ore||0)+" t iron · "+fmtT(r.gravel||0)+" t gold gravel"+(r.gold?" · "+fmtT(r.gold)+" g gold":"");
+  card.append(row,detail);return card;
+ });
+ if(!rows.length){const p=document.createElement("p");p.className="dealer-note";p.textContent="No completed shifts yet. The first report closes after 3 minutes of work.";$("shiftList").replaceChildren(p);}
+ else $("shiftList").replaceChildren(...rows);
+}
+$("contractClaim").onclick=()=>{
+ const done=contractView(state),err=claimContract(state);
+ if(err){say(err);return;}
+ dirty=true;save(false);soundCue("chime");say("Contract complete. "+prodMoney(done.reward)+" added. Next: "+contractView(state).title+".");
+ hud();
+};
+$("coachHide").onclick=()=>{state.coach.hidden=true;dirty=true;save(false);refreshCoach();};
+$("coachRestart").onclick=()=>{state.coach={step:0,done:false,hidden:false};updateCoach(state);dirty=true;save(false);say("First-job tips restarted in the work order panel.");$("guidePanel").close();hud();};
 let productionNow=null,productionKey="";
 function refreshProduction(){
  const hint=productionHint(state,{exPhase,exStatus,autoPhase,selected});
@@ -1354,6 +2037,27 @@ $("loadSave").onclick=()=>{
  try{saved=parseSave($("saveText").value)}catch(e){$("optionsMessage").textContent=e.message;return;}
  if(!confirm("Load this save? It replaces your current quarry."))return;
  replaceCareer(saved);
+};
+$("downloadSave").onclick=()=>{
+ const text=JSON.stringify(state),name=saveFileName(new Date());
+ $("saveText").value=text;$("saveBox").hidden=false;
+ try{
+  const blob=new Blob([text],{type:"application/json"}),url=URL.createObjectURL(blob),link=document.createElement("a");
+  link.href=url;link.download=name;link.style.display="none";document.body.appendChild(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  $("optionsMessage").textContent="Save file downloaded: "+name;
+ }catch(e){$("optionsMessage").textContent="Download failed. Copy the save text below instead.";}
+};
+$("importFile").onclick=()=>{const input=$("saveFile");if(!input)return;input.value="";input.click();};
+$("saveFile").onchange=async()=>{
+ const input=$("saveFile"),file=input.files&&input.files[0];if(!file)return;
+ $("saveBox").hidden=false;
+ try{
+  if(file.size>2000000)throw Error("That file is too large to be a Living Mine save.");
+  const text=await file.text();parseSave(text);
+  $("saveText").value=text;$("saveText").focus();$("saveText").select();
+  $("optionsMessage").textContent="Save file \""+file.name+"\" read into the box. Press Load this save to apply it.";
+ }catch(e){$("optionsMessage").textContent=e.message||"Could not read that save file.";}
 };
 // Shared travel limits leave a usable bypass around both pit edges and the stockpile.
 function withinTravelBounds(x,z){return x>=-39&&x<=56&&Math.abs(z)<=33&&!(x<-29&&z>5&&z<18);}
@@ -2200,7 +2904,7 @@ function excavatorAI(dt,truckMoving){
   case "openEmpty":if(curlTo(0)){exPhase="aimDig";status("Swinging to dig face")}break;
   case "aimDig":if(aim(exJob)){exPhase="lower";status("Lowering bucket")}break;
   case "lower":e.lift=approach(e.lift,exJob.lift,dt*boomLowerRate);if(Math.abs(e.lift-exJob.lift)<.001){e.lift=exJob.lift;exPhase="scoop";status("Scooping material")}break;
-  case "scoop":if(curlTo(2.2)){const actual=mass(state.bucket);exWeakScoops=actual<WEAK_SCOOP?exWeakScoops+1:0;exPhase=actual>.001?"raiseLoaded":"plan";exDelay=.15;status(actual<WEAK_SCOOP?"Small scoop — monitoring dig face":"Scoop complete")}break;
+  case "scoop":if(curlTo(2.2)){const actual=mass(state.bucket);gainOperatorXp(state,"ex",actual*3);exWeakScoops=actual<WEAK_SCOOP?exWeakScoops+1:0;exPhase=actual>.001?"raiseLoaded":"plan";exDelay=.15;status(actual<WEAK_SCOOP?"Small scoop — monitoring dig face":"Scoop complete")}break;
   case "raiseLoaded":if(raise()){exPhase="closeLoaded";status("Securing bucket")}break;
   case "closeLoaded":if(curlTo(2.2)){exPhase="waitTruck";status("Waiting for hauler")}break;
   case "waitTruck":
@@ -2226,6 +2930,7 @@ function dozerWork(d,travel,automatic=false){
  const stripBounds=["northClaim","southClaim"].filter(key=>claimOwned(state,key)).map(key=>claimBounds(state,key));
  const reserveBounds=["goldClaim","neReserve","seReserve"].filter(key=>claimOwned(state,key)).map(key=>claimBounds(state,key));
  const allowed=(x,z)=>{
+  if(Object.keys(state.restored||{}).some(key=>state.restored[key]&&inClaimBounds(claimBounds(state,key),x,z)))return false;
   if(automatic&&Terrain.protectedRamp(state,x,z))return false;
   const reserve=!automatic&&reserveBounds.some(b=>inClaimBounds(b,x,z));
   const newStrip=stripBounds.some(b=>x>=3&&x<=28&&z>=b.z0&&z<=b.z1);
@@ -2244,6 +2949,7 @@ function dozerWork(d,travel,automatic=false){
   if(n>0){d.ripped=(d.ripped||0)+n;dirty=true;}
   moved+=n;
  }
+ if(moved>0)gainOperatorXp(state,"dozer",moved*2);
  return moved;
 }
 // Work in bounded quarry strips; travel with raised implements, rip first, then push.
@@ -2289,6 +2995,8 @@ function dozerWork(d,travel,automatic=false){
  }
  function dozerAI(dt){
   const d=state.dozer;if(!d?.auto||selected==="dozer")return;
+  if(state.restoration){dozerStatus="Restoring "+CLAIM_NAMES[state.restoration.claim]+" — "+Math.round(Math.min(1,state.restoration.elapsed/state.restoration.duration)*100)+"%";dozerJob=null;return;}
+  if(state.roadRepair){dozerStatus="Repairing haul road — "+Math.round((1-(state.roadWear||0))*100)+"% good";dozerJob=null;return;}
   if(!dozerWatch||dist(d,dozerWatch)>.65)dozerWatch={x:d.x,z:d.z,time:0};
   dozerWatch.time+=dt;
   if(dozerWatch.time>=12){
@@ -2450,8 +3158,8 @@ function loaderAI(dt){
   j.phase="scoop";
   const p=loaderPose(o);
   const room=Math.max(0,loaderCapacity(state)-mass(o.cargo));
-  const got=Terrain.scoopLoose(state,p,1.15,Math.min(room,dt*2.4),stockCell);
-  Terrain.add(o.cargo,got);if(mass(got)>0){emitMaterial("scoop",got,{...p,y:Math.max(p.y,ground(p.x,p.z)+.08)},o.yaw+Math.PI,ground(p.x,p.z));dirty=true;j.taken+=mass(got);}
+  const got=Terrain.scoopLoose(state,p,1.15,Math.min(room,dt*2.4*(operatorSpec(state,"loader")==="quick"?1.2:1)),stockCell);
+  Terrain.add(o.cargo,got);if(mass(got)>0){gainOperatorXp(state,"loader",mass(got)*2);emitMaterial("scoop",got,{...p,y:Math.max(p.y,ground(p.x,p.z)+.08)},o.yaw+Math.PI,ground(p.x,p.z));dirty=true;j.taken+=mass(got);}
   if(room<=.01||mass(got)<1e-8){if(mass(o.cargo)>.03){loaderJob=null;loaderRetry=0;}else retry("No loose material in reach");}
   return;
  }
@@ -2480,18 +3188,96 @@ function loaderAI(dt){
  if(mass(o.cargo)<1e-8){loaderJob=null;loaderRetry=0;}
 }
 
- function menuOpen(){return $("dealerPanel").open||$("optionsPanel").open||$("marketPanel").open||$("crewPanel").open;}
+function menuOpen(){return $("dealerPanel").open||$("optionsPanel").open||$("marketPanel").open||$("crewPanel").open||$("reportPanel")?.open||$("offlinePanel")?.open||false;}
+ // Sound effects: off until the player turns them on. Built from Web Audio tones, no files.
+ let audio=null,audioMaster=null,soundEngineGain=null,soundEngineFilter=null,soundOsc1=null,soundOsc2=null,soundNoise=null;
+ let soundCash=state.cash,soundBeepAt=0,soundScrapeAt=0,soundChimeAt=0;
+ function ensureAudio(){
+  if(audio)return audio;
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+  try{
+   audio=new AC();audioMaster=audio.createGain();audioMaster.gain.value=.55;audioMaster.connect(audio.destination);
+   soundEngineGain=audio.createGain();soundEngineGain.gain.value=0;
+   soundEngineFilter=audio.createBiquadFilter();soundEngineFilter.type="lowpass";soundEngineFilter.frequency.value=190;
+   soundOsc1=audio.createOscillator();soundOsc1.type="sawtooth";soundOsc1.frequency.value=48;
+   soundOsc2=audio.createOscillator();soundOsc2.type="triangle";soundOsc2.frequency.value=72;
+   const g2=audio.createGain();g2.gain.value=.4;
+   soundOsc1.connect(soundEngineFilter);soundOsc2.connect(g2);g2.connect(soundEngineFilter);soundEngineFilter.connect(soundEngineGain);soundEngineGain.connect(audioMaster);
+   soundOsc1.start();soundOsc2.start();
+   const len=Math.floor(audio.sampleRate*.35);soundNoise=audio.createBuffer(1,len,audio.sampleRate);const d=soundNoise.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+  }catch(e){audio=null;}
+  return audio;
+ }
+ function unlockAudio(){
+  if(state.sound!==true)return;
+  const a=ensureAudio();
+  if(a&&a.state==="suspended")a.resume().catch(()=>{});
+ }
+ function audioTone(freq,duration,type="sine",volume=.04,slideTo=0,delay=0){
+  if(!state.sound||!audio||audio.state==="suspended")return;
+  const t=audio.currentTime+delay,o=audio.createOscillator(),g=audio.createGain();
+  o.type=type;o.frequency.setValueAtTime(freq,t);if(slideTo)o.frequency.exponentialRampToValueAtTime(Math.max(20,slideTo),t+duration);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+duration);
+  o.connect(g);g.connect(audioMaster);o.start(t);o.stop(t+duration+.03);
+ }
+ function audioNoise(duration,volume=.05,frequency=520,type="bandpass",delay=0){
+  if(!state.sound||!audio||!soundNoise||audio.state==="suspended")return;
+  const t=audio.currentTime+delay,src=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain();
+  src.buffer=soundNoise;f.type=type;f.frequency.value=frequency;g.gain.setValueAtTime(volume,t);g.gain.exponentialRampToValueAtTime(.0001,t+duration);
+  src.connect(f);f.connect(g);g.connect(audioMaster);src.start(t);src.stop(t+duration+.02);
+ }
+ function soundCue(kind){
+  if(!state.sound)return;
+  if(!audio)ensureAudio();if(!audio)return;if(audio.state==="suspended")audio.resume().catch(()=>{});
+  const now=performance.now();
+  if(kind==="chime"){if(now-soundChimeAt<350)return;soundChimeAt=now;audioTone(880,.12,"sine",.045);audioTone(1320,.16,"sine",.04,0,.09);}
+  else if(kind==="beep"){if(now-soundBeepAt<650)return;soundBeepAt=now;audioTone(760,.13,"square",.025);}
+  else if(kind==="scrape"){if(now-soundScrapeAt<170)return;soundScrapeAt=now;audioNoise(.16,.05,420,"bandpass");}
+  else if(kind==="dump"){if(now-soundScrapeAt<170)return;soundScrapeAt=now;audioNoise(.22,.055,240,"lowpass");audioTone(95,.18,"sine",.035,60);}
+ }
+ function updateSound(dt){
+  if(!state.sound||!audio)return;
+  if(state.cash>soundCash+1)soundCue("chime");
+  const moving=selected!=="watch"&&(down("w")||down("s")||down("a")||down("d"));
+  const working=state.exAuto||state.auto||state.dozer?.auto||state.loader?.auto;
+  const load=selected==="watch"?(working?.55:.12):(moving?.8:.35);
+  if(audio.state==="running"&&soundEngineGain){
+   soundEngineGain.gain.setTargetAtTime(load*.05,audio.currentTime,.25);
+   if(soundOsc1)soundOsc1.frequency.setTargetAtTime(44+load*24,audio.currentTime,.3);
+   if(soundOsc2)soundOsc2.frequency.setTargetAtTime(66+load*38,audio.currentTime,.3);
+  }
+  if((state.auto&&(autoPhase==="reverse"||autoPhase==="align"))||(selected==="truck"&&!menuOpen()&&down("s")))soundCue("beep");
+  if(state.exAuto&&(exPhase==="scoop"||exPhase==="dump"))soundCue(exPhase==="scoop"?"scrape":"dump");
+  else if(selected==="ex"&&!state.exAuto&&!menuOpen()&&(down("j")||down("k"))){const e=state.ex,p=tip();if(down("j")&&p.y<ground(e.x,e.z)+2.2)soundCue("scrape");else if(down("k")&&mass(state.bucket)>.05)soundCue("dump");}
+  soundCash=state.cash;
+ }
  function tick(dt){
  routingDeadline=performance.now()+8;
  try{
 let turn=0,speed=0;if(selected!=="watch"&&!menuOpen()){const o=state[selected];turn=axis("d","a");speed=axis("w","s");if(touchMode.matches){const m=selected==="ex"?trackMix(-touch.trackL.y,-touch.trackR.y):{speed:-touch.left.y,turn:touch.left.x};turn=clamp(turn+m.turn,-1,1);speed=clamp(speed+m.speed,-1,1)}if(selected==="ex"&&state.exAuto&&(Math.abs(turn)+Math.abs(speed)+Math.abs(axis("e","q"))+Math.abs(axis("r","f"))+Math.abs(axis("x","z"))+Math.abs(axis("j","k"))+(touchMode.matches?Math.abs(touch.left.x)+Math.abs(touch.left.y)+Math.abs(touch.right.x)+Math.abs(touch.right.y):0)>.01)){state.exAuto=false;exPhase="plan";exJob=null;dirty=true;say("Manual excavator control — operator paused.")}if(selected==="truck"){const bedCommand=clamp(axis("u","i")+(touchMode.matches?-touch.right.y:0),-1,1);if(bedCommand)tipTruck(dt*state.sensitivity/100,bedCommand);if((o.tip||0)>.12){if(Math.abs(turn)+Math.abs(speed)>.01)say("Lower the dump bed before driving.");turn=0;speed=0}}const manualGain=state.sensitivity/100;turn*=manualGain;speed*=manualGain;o.yaw+=turn*dt*1.45;if(turn)dirty=true;if(selected==="dozer"){const blade=clamp(axis("r","f")+(touchMode.matches?-touch.right.y:0),-1,1),rip=clamp(axis("j","k")+(touchMode.matches?-touch.right.x:0),-1,1);o.blade=clamp(o.blade+blade*dt*.7*manualGain,-.45,.95);o.ripper=clamp(o.ripper+rip*dt*.65*manualGain,0,.8);if(blade||rip)dirty=true;if(speed){const travel=speed*dt*((o.blade<.15||o.ripper>.03)?1.6:2.8);if(advance(o,Math.sin(o.yaw)*travel,Math.cos(o.yaw)*travel)&&travel>0)dozerWork(o,travel)}}else if(selected==="loader"){if(speed)advance(o,Math.sin(o.yaw)*speed*dt*3.4,Math.cos(o.yaw)*speed*dt*3.4);operateLoader(o,dt,speed)}else if(speed)advance(o,Math.sin(o.yaw)*speed*dt*(selected==="ex"?2.6:haulerDriveSpeed(state,o,state.load)),Math.cos(o.yaw)*speed*dt*(selected==="ex"?2.6:haulerDriveSpeed(state,o,state.load)));
 if(selected==="ex"&&!state.exAuto){const e=state.ex,sw=clamp(axis("e","q")+(touchMode.matches?touch.left.x:0),-1,1),li=clamp(axis("r","f")+(touchMode.matches?-touch.right.y:0),-1,1),re=clamp(axis("x","z")+(touchMode.matches?-touch.left.y:0),-1,1),curl=clamp(axis("j","k")+(touchMode.matches?-touch.right.x:0),-1,1);const rates=exRates();e.slew=(e.slew+sw*dt*rates.swing+Math.PI*4)%(Math.PI*2);e.lift=clamp(e.lift+li*dt*rates.boom,-3,3.5);e.reach=clamp(e.reach+re*dt*rates.reach,2.7,7);if(curl)operateBucket(dt,curl);if(sw||li||re||curl)dirty=true}
 }
-const workingRamp=serviceRampPriority(dt);if(!workingRamp){const loaderFirst=state.loader?.auto&&!loaderJob&&loaderRetry<=dt;if(loaderFirst)loaderAI(dt);if(state.auto)driveAI(dt);if(state.exAuto)excavatorAI(dt,selected==="truck"&&(Math.abs(turn)+Math.abs(speed)>.01));scheduleLoaderHauler();unloadTruck(dt);dispatchParkedFull();backgroundDrive(dt);dozerAI(dt);if(!loaderFirst)loaderAI(dt);}if(Terrain.intake(state,dt)>0)dirty=true;if(Terrain.processGold(state,dt)>0)dirty=true;crewWatchdog(dt);repeat+=dt;if(repeat>.25){hud();repeat=0}lastSave+=dt;if(lastSave>10){if(dirty)save(false);lastSave=0}}finally{routingDeadline=Infinity}}
+const restoredNow=updateRestoration(state,dt);if(restoredNow){dirty=true;say(restoredNow.name+" restored to safe ground.");}if(serviceHaulRoad(state,dt)>0)dirty=true;const workingRamp=serviceRampPriority(dt);if(!workingRamp){const loaderFirst=state.loader?.auto&&!loaderJob&&loaderRetry<=dt;if(loaderFirst)loaderAI(dt);if(state.auto)driveAI(dt);if(state.exAuto)excavatorAI(dt,selected==="truck"&&(Math.abs(turn)+Math.abs(speed)>.01));scheduleLoaderHauler();unloadTruck(dt);dispatchParkedFull();backgroundDrive(dt);dozerAI(dt);if(!loaderFirst)loaderAI(dt);}if(updateExtraCrews(state,dt)>0)dirty=true;if(Terrain.intake(state,dt)>0)dirty=true;if(Terrain.processGold(state,dt)>0)dirty=true;const closedShift=updateShift(state,dt);if(closedShift){dirty=true;if(closedShift.tons>0||closedShift.cash>0){say("Shift "+closedShift.number+" closed: "+fmtT(closedShift.tons)+" t delivered, "+prodMoney(Math.round(closedShift.cash))+" revenue.");soundCue("chime");}}if(updateCoach(state))dirty=true;if(updateWorldClock(state,dt))dirty=true;crewWatchdog(dt);repeat+=dt;if(repeat>.25){hud();repeat=0}lastSave+=dt;if(lastSave>10){if(dirty)save(false);lastSave=0}updateSound(dt);}finally{routingDeadline=Infinity}}
 function refreshFleetDiagnostics(){const panel=$("optionsPanel"),diag=$("fleetDiagnostics");if(!panel.open||$("optionDiagnostics").hidden)return;let info=state.parkedHaulers.map(v=>haulerName(v.id)+": "+(v.job?v.job.phase:v.hired?"queued":"parked")+" / "+fmtT(mass(v.load))+" t").join("\n")+"\n"+"Excavator: "+(state.exAuto?"AUTO":"MANUAL")+" / "+exPhase+"\nHauler "+state.haulerId+": "+(state.auto?"AUTO":"MANUAL")+" / "+autoPhase+"\nBucket: "+fmtT(mass(state.bucket))+" t | Cargo: "+fmtT(mass(state.load))+" t\nExcavator position: "+state.ex.x.toFixed(1)+", "+state.ex.z.toFixed(1)+" | Ground "+ground(state.ex.x,state.ex.z).toFixed(1)+" m\nHauler position: "+state.truck.x.toFixed(1)+", "+state.truck.z.toFixed(1)+" | Ground "+ground(state.truck.x,state.truck.z).toFixed(1)+" m\n"+exStatus;const l=state.loader,d=state.dozer;if(l)info+="\nLoader: "+(l.auto?"AUTO / "+loaderStatus:"MANUAL")+" / "+fmtT(mass(l.cargo))+" t";if(d)info+="\nDozer: "+(d.auto?"AUTO / "+dozerStatus:"MANUAL")+" / ripped "+fmtT(d.ripped||0)+" t / pushed "+fmtT(d.pushed||0)+" t";if(diag.textContent!==info)diag.textContent=info;}
  function baseHud(){$("truckSelect").textContent=haulerLabel(state.haulerId,state.truck);updateHaulerSelectors();$("resumeFleet").hidden=false;$("resumeFleet").disabled=!(state.hired||state.exHired||state.dozer?.hired||state.loader?.hired);$("resumeFleet").textContent=state.auto&&state.exAuto?"Restart operators":"Resume operators";for(const id of ["sensitivity","cameraSensitivity"]){const slider=$(id),readout=$(id+"Value"),value=String(state[id]);if(slider.value!==value)slider.value=value;if(readout.textContent!==value+"%")readout.textContent=value+"%";}$("quickRecover").hidden=!recoveryNeeded;$("hud").classList.toggle("watching",selected==="watch");$("watchSelect").classList.toggle("active",selected==="watch");$("sendTruck").hidden=!(state.auto&&autoPhase==="wait"&&mass(state.load)>.01&&mass(state.load)<haulerCapacity(state)-1e-6);$("sendTruck").disabled=sendRequested;$("sendTruck").textContent=sendRequested?"Dispatch queued":"Send partial load";$("mobileControls").classList.toggle("truck",selected==="truck");$("leftTitle").textContent=selected==="ex"?"Left joystick":"Drive joystick";$("leftHelp").textContent=selected==="ex"?"Swing · stick in/out":"Forward/reverse · steer";$("leftStick").setAttribute("aria-label",selected==="ex"?"Left joystick: swing and reach":"Truck drive and steering");$("rightTitle").textContent=selected==="truck"?"Dump bed":"Right joystick";$("rightHelp").textContent=selected==="truck"?"↑ Raise · ↓ Lower":"Boom · left curl / right dump";$("rightStick").setAttribute("aria-label",selected==="truck"?"Dump bed: push up to raise, down to lower":"Right joystick: boom and bucket curl");$("cash").textContent="$"+Math.floor(state.cash).toLocaleString();$("bucket").textContent=fmtT(mass(state.bucket))+"/"+excavatorCapacity(state)+" t";$("cargo").textContent=fmtT(mass(state.load))+"/"+haulerCapacity(state)+" t";$("sold").textContent=fmtT(state.sold)+" t";$("exSelect").classList.toggle("active",selected==="ex");$("truckSelect").classList.toggle("active",selected==="truck");$("auto").textContent=!state.hired?"Hire truck driver $500":state.auto?"Truck driver: active":"Truck driver: paused";$("autoEx").textContent=!state.exHired?"Hire excavator $750":state.exAuto?"Excavator: auto":"Excavator: paused";$("autoEx").classList.toggle("active",!!state.exAuto);$("auto").classList.toggle("active",state.auto);$("tipUp").hidden=selected!=="truck"||touchMode.matches;$("tipDown").hidden=selected!=="truck"||touchMode.matches;$("tipUp").disabled=(state.truck.tip||0)>=1.019;$("tipDown").disabled=(state.truck.tip||0)<=.001;$("arm").style.opacity=selected==="ex"?"1":".45";$("arm").querySelectorAll("button").forEach(b=>b.disabled=selected!=="ex");$("objective").textContent=state.sold?"Quarry operating · expand production":"Deliver your first load";const e=state.ex,pose=bucketPose(e,ground(e.x,e.z)),t=tileAt(pose.tooth.x,pose.tooth.z),aligned=aboveBed(pose.outlet,state.truck,ground(state.truck.x,state.truck.z),true);$("detail").textContent=selected!=="truck"&&state.exAuto?"Operator: "+(exStatus||"Starting")+(state.auto?" · Truck: "+(autoPhase==="wait"?"waiting for full load "+fmtT(mass(state.load))+"/"+haulerCapacity(state)+" t":autoPhase==="return"?"returning":autoPhase==="tip"?"tipping":autoPhase==="lower"?"lowering bed":autoPhase==="align"||autoPhase==="reverse"?"backing into hopper":"hauling"):""):selected==="ex"?(aligned?"Over truck bed · uncurl right":"Teeth "+pose.tooth.y.toFixed(1)+" m · "+(t?"ground "+t.h.toFixed(1)+" m":"outside dig area")):selected==="watch"?"Watching all machines · "+(state.auto?(autoPhase==="wait"?"Truck waiting: "+fmtT(mass(state.load))+"/"+haulerCapacity(state)+" t":autoPhase==="return"?"Truck returning":autoPhase==="tip"?"Truck unloading":autoPhase==="lower"?"Truck lowering bed":autoPhase==="align"||autoPhase==="reverse"?"Truck backing into hopper":"Truck hauling"):"Truck operator paused"):"Bed "+Math.round((state.truck.tip||0)*180/Math.PI)+"° · "+(rearOverHopper(state.truck)?"Aligned — raise bed":"Reverse onto hopper facing east · "+dist(state.truck,sales).toFixed(1)+" m")}
 function fleetLoadHud(){const l=state.loader;$("loaderLoadStat").hidden=!l;$("loaderLoad").textContent=l?fmtT(mass(l.cargo))+"/"+loaderCapacity(state)+" t":"";$("cargoLabel").textContent=haulerLabel(state.haulerId,state.truck);const others=state.parkedHaulers.slice().sort((a,b)=>a.id-b.id);for(let i=1;i<MAX_HAULERS;i++){const v=others[i-1];$("extraLoadStat"+i).hidden=!v;$("extraLoadLabel"+i).textContent=v?haulerLabel(v.id,v.truck):"";$("extraLoad"+i).textContent=v?fmtT(mass(v.load))+"/"+haulerCapacity(state,v.truck)+" t":"";}}
-function hud(){baseHud();const claimKey=activeClaim(state),ramp=claimAccessRecord(state,claimKey);const rampText=claimKey!=="original"?(ramp?.complete?CLAIM_NAMES[claimKey]+" access ready":rampRetry>0?"Claim access retry in "+Math.ceil(rampRetry)+"s":exPhase==="clearRamp"||exPhase==="gradeRamp"?exStatus:CLAIM_NAMES[claimKey]+(ramp?.blocked||ramp?.requested||ramp?.steps?" access queued":" · monitoring access")):ramp?.exit?"Both ramps ready":rampRetry>0?"Insufficient fill · retry in "+Math.ceil(rampRetry)+"s":state.rampRequested||ramp?((exStatus&&["clearRamp","gradeRamp","gradeExit"].includes(exPhase))?exStatus:(ramp?.complete?"West access ready":"West ramp queued")):"Grade a west entrance and interior loading bench";if($("rampStatus").textContent!==rampText)$("rampStatus").textContent=rampText;fleetLoadHud();refreshFleetDiagnostics();refreshCrews();$("goldStat").hidden=!state.goldPlant;$("goldLegend").hidden=!state.goldClaim;$("goldRecovered").textContent=fmtT(state.goldRecovered||0)+" g";$("objective").textContent="Claim · "+CLAIM_NAMES[activeClaim(state)];refreshGoalHud();refreshProduction();if($("marketPanel").open)marketStatus();refreshDealerIfOpen();const l=state.loader;$("autoLoader").hidden=!l;$("loaderHireRow").hidden=!l;$("autoLoader").textContent=!l?.hired?"Hire loader operator $750":l.auto?"Loader: auto":"Loader: paused";$("autoLoader").classList.toggle("active",!!l?.auto);$("hireLoader").disabled=!l||(!l.hired&&state.cash<LOADER_HIRE);$("hireLoader").textContent=!l?.hired?"Hire operator · $750":l.auto?"Pause operator":"Resume operator";$("loaderOperatorStatus").textContent=!l?.hired?"Not hired":l.auto?loaderStatus:"Paused";if(l&&selected==="watch")$("detail").textContent+=" · Loader: "+(l.auto?loaderStatus:"Paused");const loading=selected==="loader";$("loaderSelect").hidden=false;$("loaderSelect").textContent=state.loader?"Loader 01":"Buy loader";$("loaderSelect").classList.toggle("active",loading);$("loaderTools").hidden=!loading;$("mobileControls").classList.toggle("loader",loading);const active=selected==="dozer",d=state.dozer;$("dozerSelect").hidden=!d;$("autoDozer").hidden=!d;$("autoDozer").textContent=!d?.hired?"Hire dozer operator $750":d.auto?"Dozer: auto":"Dozer: paused";$("autoDozer").classList.toggle("active",!!d?.auto);$("dozerHireRow").hidden=!d;$("hireDozer").disabled=!d||(!d.hired&&state.cash<DOZER_HIRE);$("hireDozer").textContent=!d?.hired?"Hire operator · $750":d.auto?"Pause operator":"Resume operator";$("dozerOperatorStatus").textContent=!d?.hired?"Not hired":d.auto?dozerStatus:"Paused";$("dozerSelect").classList.toggle("active",active);$("dozerTools").hidden=!active;$("arm").style.display=active?"none":"";$("mobileControls").classList.toggle("dozer",active);if(loading){const o=state.loader;$("arm").style.display="none";$("mobileControls").classList.add("truck");$("leftTitle").textContent="Loader drive";$("leftHelp").textContent="Forward / reverse · steer";$("rightTitle").textContent="Lift / bucket";$("rightHelp").textContent="↑↓ Lift · ← curl / → dump";$("rightStick").setAttribute("aria-label","Loader lift and curl");$("detail").textContent="Loader bucket: "+fmtT(mass(o.cargo))+" / "+loaderCapacity(state)+" t · recover loose material";}if(d&&!active&&selected==="watch")$("detail").textContent+=" · Dozer: "+(d.auto?dozerStatus:"Paused");if(active){$("mobileControls").classList.add("truck");$("leftTitle").textContent="Dozer drive";$("leftHelp").textContent="Forward / reverse · steer";$("rightTitle").textContent="Blade / ripper";$("rightHelp").textContent="↑↓ Blade · ← lower / → raise ripper";$("leftStick").setAttribute("aria-label","Dozer drive and steering");$("rightStick").setAttribute("aria-label","Up down blade; left lowers ripper, right raises ripper");$("detail").textContent="Blade "+d.blade.toFixed(2)+" m · Ripper "+d.ripper.toFixed(2)+" m · Pushed "+fmtT(d.pushed||0)+" t · Ripped "+fmtT(d.ripped||0)+" t";}}
+function hud(){baseHud();refreshContract();refreshCoach();refreshReports();const envHud=environmentFor(state);if($("worldStatus").textContent!==envHud.label)$("worldStatus").textContent=envHud.label;const claimKey=activeClaim(state),ramp=claimAccessRecord(state,claimKey);const rampText=claimKey!=="original"?(ramp?.complete?CLAIM_NAMES[claimKey]+" access ready":rampRetry>0?"Claim access retry in "+Math.ceil(rampRetry)+"s":exPhase==="clearRamp"||exPhase==="gradeRamp"?exStatus:CLAIM_NAMES[claimKey]+(ramp?.blocked||ramp?.requested||ramp?.steps?" access queued":" · monitoring access")):ramp?.exit?"Both ramps ready":rampRetry>0?"Insufficient fill · retry in "+Math.ceil(rampRetry)+"s":state.rampRequested||ramp?((exStatus&&["clearRamp","gradeRamp","gradeExit"].includes(exPhase))?exStatus:(ramp?.complete?"West access ready":"West ramp queued")):"Grade a west entrance and interior loading bench";if($("rampStatus").textContent!==rampText)$("rampStatus").textContent=rampText;fleetLoadHud();refreshFleetDiagnostics();refreshCrews();$("goldStat").hidden=!state.goldPlant;$("goldLegend").hidden=!state.goldClaim;$("goldRecovered").textContent=fmtT(state.goldRecovered||0)+" g";$("objective").textContent="Claim · "+CLAIM_NAMES[activeClaim(state)];refreshGoalHud();refreshProduction();if($("marketPanel").open)marketStatus();refreshDealerIfOpen();const l=state.loader;$("autoLoader").hidden=!l;$("loaderHireRow").hidden=!l;$("autoLoader").textContent=!l?.hired?"Hire loader operator $750":l.auto?"Loader: auto":"Loader: paused";$("autoLoader").classList.toggle("active",!!l?.auto);$("hireLoader").disabled=!l||(!l.hired&&state.cash<LOADER_HIRE);$("hireLoader").textContent=!l?.hired?"Hire operator · $750":l.auto?"Pause operator":"Resume operator";$("loaderOperatorStatus").textContent=!l?.hired?"Not hired":l.auto?loaderStatus:"Paused";if(l&&selected==="watch")$("detail").textContent+=" · Loader: "+(l.auto?loaderStatus:"Paused");const loading=selected==="loader";$("loaderSelect").hidden=false;$("loaderSelect").textContent=state.loader?"Loader 01":"Buy loader";$("loaderSelect").classList.toggle("active",loading);$("loaderTools").hidden=!loading;$("mobileControls").classList.toggle("loader",loading);const active=selected==="dozer",d=state.dozer;$("dozerSelect").hidden=!d;$("autoDozer").hidden=!d;$("autoDozer").textContent=!d?.hired?"Hire dozer operator $750":d.auto?"Dozer: auto":"Dozer: paused";$("autoDozer").classList.toggle("active",!!d?.auto);$("dozerHireRow").hidden=!d;$("hireDozer").disabled=!d||(!d.hired&&state.cash<DOZER_HIRE);$("hireDozer").textContent=!d?.hired?"Hire operator · $750":d.auto?"Pause operator":"Resume operator";$("dozerOperatorStatus").textContent=!d?.hired?"Not hired":d.auto?dozerStatus:"Paused";$("dozerSelect").classList.toggle("active",active);$("dozerTools").hidden=!active;$("arm").style.display=active?"none":"";$("mobileControls").classList.toggle("dozer",active);if(loading){const o=state.loader;$("arm").style.display="none";$("mobileControls").classList.add("truck");$("leftTitle").textContent="Loader drive";$("leftHelp").textContent="Forward / reverse · steer";$("rightTitle").textContent="Lift / bucket";$("rightHelp").textContent="↑↓ Lift · ← curl / → dump";$("rightStick").setAttribute("aria-label","Loader lift and curl");$("detail").textContent="Loader bucket: "+fmtT(mass(o.cargo))+" / "+loaderCapacity(state)+" t · recover loose material";}if(d&&!active&&selected==="watch")$("detail").textContent+=" · Dozer: "+(d.auto?dozerStatus:"Paused");if(active){$("mobileControls").classList.add("truck");$("leftTitle").textContent="Dozer drive";$("leftHelp").textContent="Forward / reverse · steer";$("rightTitle").textContent="Blade / ripper";$("rightHelp").textContent="↑↓ Blade · ← lower / → raise ripper";$("leftStick").setAttribute("aria-label","Dozer drive and steering");$("rightStick").setAttribute("aria-label","Up down blade; left lowers ripper, right raises ripper");$("detail").textContent="Blade "+d.blade.toFixed(2)+" m · Ripper "+d.ripper.toFixed(2)+" m · Pushed "+fmtT(d.pushed||0)+" t · Ripped "+fmtT(d.ripped||0)+" t";}}
+function showOfflineReport(r){
+ $("offlineText").textContent=offlineReportText(r);
+ $("offlineClose").onclick=()=>$("offlinePanel").close();
+ $("offlinePanel").showModal();
+}
+const soundButton=$("sound");
+function refreshSoundButton(){const on=state.sound===true;soundButton.textContent=on?"Sound on":"Sound off";soundButton.classList.toggle("active",on);soundButton.setAttribute("aria-pressed",String(on));}
+soundButton.onclick=()=>{
+ state.sound=state.sound!==true;
+ if(state.sound){const a=ensureAudio();if(a&&a.state==="suspended")a.resume().catch(()=>{});}
+ refreshSoundButton();save(false);
+ say(state.sound?"Sound on. Engine, scrape, reverse beep and cash chime play at low volume.":"Sound off. Effects are muted.");
+};
+refreshSoundButton();
+for(const event of ["pointerdown","keydown","touchstart","click"])window.addEventListener(event,unlockAudio,{capture:true,passive:event!=="keydown"});
+if(offlineReport)showOfflineReport(offlineReport);
 if((state.auto&&state.exAuto)||state.dozer?.auto||state.loader?.auto)choose("watch");else manualOrbit();hud();updateModels();if(!saveWasRestored)openGuide();let lastSceneRender=0;
 let gameSpeed=1;
 $("speed").onclick=()=>{gameSpeed=gameSpeed===1?2:gameSpeed===2?4:1;const b=$("speed");b.textContent="Speed "+gameSpeed+"×";b.classList.toggle("active",gameSpeed>1);b.setAttribute("aria-label","Game speed "+gameSpeed+" times");say("Game speed "+gameSpeed+"×. Machines and controls run faster.");};

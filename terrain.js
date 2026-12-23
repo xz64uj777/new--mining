@@ -364,12 +364,20 @@ const Terrain=(()=>{
  const goldGrade=6,goldPrice=125;
  const goldRecovery=s=>s.goldSluice===true?.9:.65;
  function materialValue(s,dirt,ore,gravel=0){return dirt*24+ore*(s.washPlant===true?260:s.oreSorter===true?204:170)+gravel*goldGrade*goldPrice*goldRecovery(s);}
- function receive(s,dirt,ore,gravel=0){s.sold+=dirt+ore+gravel;s.cash+=materialValue(s,dirt,ore);if(gravel)s.goldFeed=(s.goldFeed||0)+gravel;}
+ function receive(s,dirt,ore,gravel=0){
+  const tons=dirt+ore+gravel,cash=materialValue(s,dirt,ore);
+  s.sold+=tons;s.cash+=cash;if(gravel)s.goldFeed=(s.goldFeed||0)+gravel;
+  if(s.materialSold){s.materialSold.dirt=(s.materialSold.dirt||0)+dirt;s.materialSold.ore=(s.materialSold.ore||0)+ore;s.materialSold.gravel=(s.materialSold.gravel||0)+gravel;}
+  if(s.shift&&tons>0){s.shift.tons+=tons;s.shift.cash+=cash;s.shift.dirt+=dirt;s.shift.ore+=ore;s.shift.gravel+=gravel;}
+ }
  function processGold(s,dt){
   if(!s.goldPlant||!(dt>0)||!(s.goldFeed>0))return 0;
   const n=Math.min(s.goldFeed,dt*(s.goldSluice?3:1.5)),grams=n*goldGrade,got=grams*goldRecovery(s);
   s.goldFeed-=n;s.goldProcessed=(s.goldProcessed||0)+n;s.goldRecovered=(s.goldRecovered||0)+got;
-  s.goldTailings=(s.goldTailings||0)+grams-got;s.cash+=got*goldPrice;return n;
+  s.goldTailings=(s.goldTailings||0)+grams-got;s.cash+=got*goldPrice;
+  if(s.materialSold)s.materialSold.gold=(s.materialSold.gold||0)+got;
+  if(s.shift){s.shift.cash+=got*goldPrice;s.shift.gold+=got;}
+  return n;
  }
  function intake(s,dt){
   if(!(dt>0))return 0;

@@ -197,10 +197,58 @@ html,body{height:100%;width:100%}
  #hud .control-group{gap:3px;padding:2px}
  #hud footer{gap:4px}
 }
-</style></head><body><canvas id="world" tabindex="0" aria-label="Mining simulation"></canvas>
-<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub" id="buildVersion">BUILD 90 · FLEET RESUME</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Excavator</small><b id="bucket"></b></div><div class="stat" id="loaderLoadStat" hidden><small>Loader</small><b id="loaderLoad"></b></div><div class="stat"><small id="cargoLabel">Hauler 01</small><b id="cargo"></b></div><div class="stat" id="extraLoadStat1" hidden><small id="extraLoadLabel1"></small><b id="extraLoad1"></b></div><div class="stat" id="extraLoadStat2" hidden><small id="extraLoadLabel2"></small><b id="extraLoad2"></b></div><div class="stat" id="extraLoadStat3" hidden><small id="extraLoadLabel3"></small><b id="extraLoad3"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div><div class="stat" id="goldStat" hidden><small>Gold recovered</small><b id="goldRecovered"></b></div></div></header>
-<div class="panel" id="sitePanel"><div class="panel-head"><div class="sectionlabel">WORK ORDER · 01</div><button id="panelToggle" class="panel-toggle" aria-expanded="true" aria-controls="panelMain">Hide</button></div><div id="panelMain"><b id="objective">Deliver your first load</b><div id="message" role="status">Lower the open bucket to the ground, then curl left to scoop. Raise, swing over the hauler and uncurl right to dump.</div><div class="legend"><span>■ Brown: topsoil</span><span>■ Rust: iron</span><span id="goldLegend" hidden><b style="color:#d9ac4d">■</b> Gold gravel (east)</span><span><b style="color:#289cff">■</b> Blue: hopper approach</span></div><div id="detail"></div><div id="goalNow"><div class="sectionlabel">NEXT GOAL</div><b id="goalTitle"></b><small id="goalProgress"></small></div><div id="productionNow"><div class="sectionlabel">PRODUCTION CHECK</div><b id="prodStatus"></b><small id="prodDetail"></small><button id="prodAction" class="action" hidden></button></div></div></div>
-<footer><div class="wide mainbar"><div class="control-group"><button id="exSelect">Excavator 01</button><button id="truckSelect">Hauler 01</button><button id="truckSelectAlt1" hidden></button><button id="truckSelectAlt2" hidden></button><button id="truckSelectAlt3" hidden></button><button id="dozerSelect" hidden>Dozer 01</button><button id="loaderSelect">Buy loader</button><button id="watchSelect">Watch all</button></div><div class="control-group operators"><button id="auto">Hire truck driver $500</button><button id="autoEx">Hire excavator $750</button><button id="autoDozer" hidden>Hire dozer operator $750</button><button id="autoLoader" hidden>Hire loader operator $750</button></div><div class="control-group management"><button id="dealer">Equipment</button><button id="crews">Crews</button><button id="market">Market</button><button id="guide">Guide</button><button id="speed" title="Game speed: 1×, 2×, 4×">Speed 1×</button><button id="options">⚙ Options</button></div><button id="quickRecover" class="action" hidden>Recover hauler</button></div>
+#minimapBox{position:absolute;top:72px;right:12px;width:184px;background:linear-gradient(#1a2a35ee,#121e27ee);border:1px solid #52616b;border-radius:10px;padding:5px 6px;box-shadow:0 4px 18px #0005;pointer-events:none}
+#minimapHead{display:flex;justify-content:space-between;gap:6px;font-size:9px;letter-spacing:1px;color:#a5b6c0;margin:0 1px 3px}
+#minimapView{color:#7fd6ff;letter-spacing:0}
+#minimap{display:block;width:172px;height:118px;border-radius:6px;background:#101c24}
+#goalDistance{color:#ffce75!important;font-size:10px!important}
+@media(max-width:760px){#minimapBox{top:88px;right:8px;width:142px;padding:4px 5px}#minimap{width:132px;height:91px}}
+@media(max-width:420px){#minimapBox{top:84px;width:114px;padding:3px 4px}#minimap{width:106px;height:73px}#minimapHead{font-size:8px}}
+@media(max-height:520px){#minimapBox{top:64px}#minimap{height:78px}}
+
+/* Build 84: weather shade, first-job coaching, contracts, reports and accessibility. */
+#weatherShade{position:absolute;inset:0;pointer-events:none;z-index:1;background-color:transparent;transition:background-color .8s;overflow:hidden}
+#world{position:relative;z-index:0}
+#hud{z-index:2}
+#weatherShade.rain::after{content:"";position:absolute;inset:-25%;background:repeating-linear-gradient(108deg,transparent 0 18px,#d7ebff66 19px,transparent 20px 42px);opacity:.35;animation:rainFall .55s linear infinite;pointer-events:none}
+@keyframes rainFall{from{transform:translate(-14px,-22px)}to{transform:translate(14px,22px)}}
+#coach{margin-top:6px;padding:7px 8px;border:1px solid #6c7d5a;border-radius:8px;background:#16242e}
+#coach[hidden]{display:none!important}
+#coach b{display:block;font-size:12px;color:#ffe1a3}
+#coach small{display:block;color:#d5e0e5;font-size:11px;line-height:1.35;margin-top:3px}
+.coach-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px}
+#contractNow{margin-top:8px;padding-top:7px;border-top:1px solid #52616b}
+#contractNow b{display:block;font-size:12px}
+#contractNow small{display:block;color:#b6c4cc;font-size:11px;margin-top:2px}
+#contractClaim{margin-top:6px;min-height:32px;padding:5px 9px;font-size:11px;width:100%}
+#reportPanel{width:min(520px,94vw)}
+#shiftCurrent{margin:4px 0 10px}
+#shiftList .crew-card{margin:6px 0}
+#roadCard button{width:100%;margin-top:6px}
+#operatorList select,.crew-card select{width:100%;margin-top:6px;padding:7px;background:#263440;color:#fff;border:1px solid #607585;border-radius:7px}
+#operatorList button,.crew-card>button{margin-top:6px}
+#extraCrews>button{width:100%;margin:4px 0 8px}
+#reportPanel .crew-summary{margin-bottom:8px}
+#worldStatus{font-size:12px!important;white-space:nowrap}
+html.reduce-motion #weatherShade.rain::after{animation:none}
+html.reduce-motion *,html.reduce-motion *::before,html.reduce-motion *::after{animation:none!important;transition:none!important}
+html.large-text body{font-size:16px}
+html.large-text button{font-size:13px}
+html.large-text .panel{font-size:13px;max-width:290px}
+html.large-text .panel small,html.large-text .crew-detail,html.large-text .dealer-note,html.large-text .option-row small{font-size:13px}
+html.large-text .goal-list li b,html.large-text .dealer-offer b{font-size:14px}
+html.high-contrast body{background:#000;color:#fff}
+html.high-contrast header,html.high-contrast footer,html.high-contrast .panel,html.high-contrast #minimapBox,html.high-contrast .control-group,html.high-contrast dialog{background:#000;border-color:#fff}
+html.high-contrast button{border-color:#fff;color:#fff}
+html.high-contrast button.action,html.high-contrast .options-tabs button[aria-pressed="true"],html.high-contrast .dealer-tabs button[aria-pressed="true"]{background:#ffe08a;color:#000;border-color:#fff}
+html.high-contrast .sub,html.high-contrast small,html.high-contrast .crew-detail,html.high-contrast .dealer-note,html.high-contrast .help,html.high-contrast .legend{color:#fff}
+html.high-contrast #worldStatus{color:#ffe08a}
+@media(max-height:560px){#contractNow small{display:none}#coach small{font-size:10px}}
+</style></head><body><canvas id="world" tabindex="0" aria-label="Mining simulation"></canvas><div id="weatherShade" aria-hidden="true"></div>
+<div id="hud"><header><div><div class="brand">LIVING MINE</div><div class="sub" id="buildVersion">BUILD 90 · FLEET RESUME</div></div><div class="stats"><div class="stat"><small>Cash</small><b id="cash"></b></div><div class="stat"><small>Excavator</small><b id="bucket"></b></div><div class="stat" id="loaderLoadStat" hidden><small>Loader</small><b id="loaderLoad"></b></div><div class="stat"><small id="cargoLabel">Hauler 01</small><b id="cargo"></b></div><div class="stat" id="extraLoadStat1" hidden><small id="extraLoadLabel1"></small><b id="extraLoad1"></b></div><div class="stat" id="extraLoadStat2" hidden><small id="extraLoadLabel2"></small><b id="extraLoad2"></b></div><div class="stat" id="extraLoadStat3" hidden><small id="extraLoadLabel3"></small><b id="extraLoad3"></b></div><div class="stat"><small>Delivered</small><b id="sold"></b></div><div class="stat"><small>Site time</small><b id="worldStatus">08:00 · Clear</b></div><div class="stat" id="goldStat" hidden><small>Gold recovered</small><b id="goldRecovered"></b></div></div></header>
+<div id="minimapBox" aria-label="Quarry map and compass"><div id="minimapHead"><span>QUARRY MAP</span><span id="minimapView"></span></div><canvas id="minimap" width="344" height="236" aria-label="Minimap of claims, hopper, machines and next goal"></canvas></div>
+<div class="panel" id="sitePanel"><div class="panel-head"><div class="sectionlabel">WORK ORDER · 01</div><button id="panelToggle" class="panel-toggle" aria-expanded="true" aria-controls="panelMain">Hide</button></div><div id="panelMain"><b id="objective">Deliver your first load</b><div id="message" role="status">Lower the open bucket to the ground, then curl left to scoop. Raise, swing over the hauler and uncurl right to dump.</div><div id="coach" hidden><div class="coach-head"><span class="sectionlabel">FIRST JOB · <span id="coachStep"></span></span><button id="coachHide" class="panel-toggle">Hide tips</button></div><b id="coachTitle"></b><small id="coachText"></small></div><div class="legend"><span>■ Brown: topsoil</span><span>■ Rust: iron</span><span id="goldLegend" hidden><b style="color:#d9ac4d">■</b> Gold gravel (east)</span><span><b style="color:#289cff">■</b> Blue: hopper approach</span></div><div id="detail"></div><div id="goalNow"><div class="sectionlabel">NEXT GOAL</div><b id="goalTitle"></b><small id="goalProgress"></small><small id="goalDistance"></small></div><div id="contractNow"><div class="sectionlabel">SITE CONTRACT</div><b id="contractTitle"></b><small id="contractProgress"></small><button id="contractClaim" class="action" hidden></button></div></div><div id="productionNow"><div class="sectionlabel">PRODUCTION CHECK</div><b id="prodStatus"></b><small id="prodDetail"></small><button id="prodAction" class="action" hidden></button></div></div>
+<footer><div class="wide mainbar"><div class="control-group"><button id="exSelect">Excavator 01</button><button id="truckSelect">Hauler 01</button><button id="truckSelectAlt1" hidden></button><button id="truckSelectAlt2" hidden></button><button id="truckSelectAlt3" hidden></button><button id="dozerSelect" hidden>Dozer 01</button><button id="loaderSelect">Buy loader</button><button id="watchSelect">Watch all</button></div><div class="control-group operators"><button id="auto">Hire truck driver $500</button><button id="autoEx">Hire excavator $750</button><button id="autoDozer" hidden>Hire dozer operator $750</button><button id="autoLoader" hidden>Hire loader operator $750</button></div><div class="control-group management"><button id="dealer">Equipment</button><button id="crews">Crews</button><button id="reports">Reports</button><button id="market">Market</button><button id="guide">Guide</button><button id="speed" title="Game speed: 1×, 2×, 4×">Speed 1×</button><button id="sound" title="Sound effects on or off" aria-pressed="false">Sound off</button><button id="options">⚙ Options</button></div><button id="quickRecover" class="action" hidden>Recover hauler</button></div>
 <div class="controls"><span class="sectionlabel">DRIVE</span><button data-hold="w">▲</button><button data-hold="s">▼</button><button data-hold="a">↶</button><button data-hold="d">↷</button></div><div class="controls" id="arm"><span class="sectionlabel">ARM</span><button data-hold="q">Swing L</button><button data-hold="e">Swing R</button><button data-hold="r">Raise</button><button data-hold="f">Lower</button><button data-hold="z">Retract</button><button data-hold="x">Extend</button><button data-hold="j">Curl</button><button data-hold="k">Dump</button></div>
 <div class="wide" id="dozerTools" hidden><button data-hold="r">Blade ↑</button><button data-hold="f">Blade ↓</button><button data-hold="j">Ripper ↓</button><button data-hold="k">Ripper ↑</button></div><div class="wide" id="loaderTools" hidden><button data-hold="r">Lift ↑</button><button data-hold="f">Lift ↓</button><button data-hold="j">Curl</button><button data-hold="k">Dump</button></div><div class="mobile-controls" id="mobileControls" aria-label="Mobile equipment controls">
 <div class="stick-unit"><div class="stick-title" id="leftTitle">Left joystick</div><div id="leftStick" class="joystick" role="group" aria-label="Left joystick"><span class="knob"></span></div><div class="stick-help" id="leftHelp">Swing · stick in/out</div></div>
@@ -218,7 +266,10 @@ html,body{height:100%;width:100%}
 <section id="optionControls" aria-labelledby="optionsTabControls">
 <div class="option-row slider-option"><div><b>Manual sensitivity</b><small>Does not affect AI operators</small></div><div class="range-setting"><input id="sensitivity" aria-label="Manual control sensitivity" type="range" min="25" max="150" step="5"><output id="sensitivityValue"></output></div></div>
 <div class="option-row slider-option"><div><b>Camera sensitivity</b><small>Orbit, pan and zoom speed</small></div><div class="range-setting"><input id="cameraSensitivity" aria-label="Camera sensitivity" type="range" min="10" max="150" step="5"><output id="cameraSensitivityValue"></output></div></div>
-<div class="option-row"><div><b>Camera mode</b><small>Cycle available views</small></div><button id="camera">Camera: orbit</button></div></section>
+<div class="option-row"><div><b>Camera mode</b><small>Cycle available views</small></div><button id="camera">Camera: orbit</button></div>
+<div class="option-row"><div><b>Large text</b><small>Bigger text in panels and buttons</small></div><button id="accessText" aria-pressed="false">Large text: off</button></div>
+<div class="option-row"><div><b>High contrast</b><small>Stronger borders and clearer colours</small></div><button id="accessContrast" aria-pressed="false">High contrast: off</button></div>
+<div class="option-row"><div><b>Reduce motion</b><small>Stops beacon, goal and weather motion</small></div><button id="accessMotion" aria-pressed="false">Reduce motion: off</button></div></section>
 <section id="optionFleet" aria-labelledby="optionsTabFleet" hidden>
 <div class="option-row"><div><b>Restart automation</b><small>Resume hired operators</small></div><button id="resumeFleet" hidden>Resume operators</button></div>
 <div class="option-row"><div><b>Pit access ramp</b><small id="rampStatus">Access for the assigned claim</small></div><button id="requestRamp">Prepare ramp</button></div>
@@ -228,6 +279,9 @@ html,body{height:100%;width:100%}
 <section id="optionCareer" aria-labelledby="optionsTabCareer" hidden>
 <div class="option-row"><div><b>Save progress</b><small>Stored on this device</small></div><button id="save">Save</button></div>
 <div class="option-row"><div><b>Export save</b><small>Show this quarry as text to back it up or move it</small></div><button id="exportSave">Export save</button></div>
+<div class="option-row"><div><b>Download save file</b><small>Save a .json file on this device</small></div><button id="downloadSave">Download file</button></div>
+<div class="option-row"><div><b>Load save from file</b><small>Pick a saved file to fill the save box</small></div><button id="importFile">Choose file</button></div>
+<input id="saveFile" type="file" accept=".json,.txt,application/json,text/plain" hidden>
 <div class="option-row"><div><b>Import save</b><small>Paste saved text to load it on this device</small></div><button id="importSave">Import save</button></div>
 <div id="saveBox" hidden><textarea id="saveText" aria-label="Save text" spellcheck="false" placeholder="Paste saved text here"></textarea><button id="loadSave" class="action">Load this save</button></div>
 <div class="option-row"><div><b>Start over</b><small>Erases this quarry after confirmation</small></div><button id="reset" class="danger">Reset quarry</button></div></section>
@@ -244,8 +298,12 @@ html,body{height:100%;width:100%}
 <div class="dealer-head"><div><h2 id="crewTitle">Mine crews</h2><p class="options-paused">Production continues while you manage the site</p></div><button id="crewClose">Done</button></div>
 <div id="crewContent">
 <div class="crew-summary"><div><small>Operators hired</small><b id="crewHired">0</b></div><div><small>Delivered · career</small><b id="crewSold">0 t</b></div><div><small>Cash available</small><b id="crewCash">$0</b></div></div>
+<h3>Haul road</h3><div id="roadCard"></div>
+<h3>Operators</h3><div id="operatorList"></div>
 <h3>Claim assignments</h3><div id="crewClaims"></div><p class="crew-note">One excavation crew currently rotates between owned claims. Survey figures count native material removed, including grading, using your existing terrain.</p>
+<h3>Extra excavation crews</h3><div id="extraCrews"></div>
 <h3>Excavation &amp; support crew</h3><div id="crewMachines"></div>
+<h3>Site restoration</h3><div id="restoreList"></div>
 <h3>Haul dispatch</h3><div id="crewHaulers"></div><p class="crew-note">Truck totals start in Build 69. Direct hopper sales exclude gold recovery paid later and material tipped onto the ground.</p>
 <div class="crew-actions"><button id="crewDealer">Manage fleet</button><button id="crewWatch" class="action">Watch operations</button></div>
 </div></dialog><dialog id="marketPanel" aria-labelledby="marketTitle"><div class="dealer-head"><h2 id="marketTitle">Material market</h2><button id="marketClose">Close</button></div>
@@ -254,6 +312,7 @@ html,body{height:100%;width:100%}
 <div class="dealer-offer"><b>Gold-bearing gravel</b><strong id="gravelRate" class="market-rate"></strong><span id="goldRateInfo"></span><span id="goldFeedInfo"></span></div><h3>Estimated value of current loads</h3><div id="marketLoads"></div><p class="dealer-note">Gross sales at the current in-game rates. Mixed loads are valued by their actual material content; dirt and iron pay on delivery, gold pays as it is recovered. Gold has a fictional fixed grade and price in this game.</p></dialog><dialog id="guidePanel" aria-labelledby="guideTitle">
 <div class="dealer-head"><div><h2 id="guideTitle">First day at the quarry</h2><p class="options-paused">Open this guide any time with the Guide button</p></div><button id="guideClose">Start mining</button></div>
 <div id="guideContent">
+<div class="option-row"><div><b>First-job tips</b><small>Show the step-by-step tips in the work order panel again</small></div><button id="coachRestart">Restart tips</button></div>
 <h3>Your first load</h3>
 <ol class="guide-steps">
 <li><b>Scoop.</b> Keep Excavator 01 selected (key 1). Drive to a brown or rust cliff with W A S D. Lower the bucket with F, then hold J to curl and scoop material.</li>
@@ -265,5 +324,5 @@ html,body{height:100%;width:100%}
 <h3>Goals</h3>
 <p class="dealer-note">Goals follow your progress. No extra step is needed to finish them.</p>
 <ul id="goalList" class="goal-list"></ul>
-</div></dialog><div id="error" role="alert"></div>
-<script src="https://cdn.babylonjs.com/v9.40.0/babylon.js"></script><script src="landscape.js?v=90"></script><script src="terrain.js?v=90"></script><script src="game.js?v=90"></script></script></body></html>
+</div></dialog><dialog id="reportPanel" aria-labelledby="reportTitle"><div class="dealer-head"><div><h2 id="reportTitle">Shift reports</h2><p class="options-paused">A new report closes every 3 minutes of work</p></div><button id="reportClose">Close</button></div><p id="shiftCurrent" class="dealer-note"></p><div class="crew-summary"><div><small>This shift</small><b id="reportTons">0 t</b></div><div><small>Revenue</small><b id="reportCash">$0</b></div><div><small>Gold recovered</small><b id="reportGold">0 g</b></div></div><h3>Production history</h3><div id="shiftList"></div></dialog><dialog id="offlinePanel" aria-labelledby="offlineTitle"><div class="dealer-head"><div><h2 id="offlineTitle">Crews kept working</h2><p class="options-paused">Production while the quarry was closed</p></div><button id="offlineClose" class="action">Great</button></div><p id="offlineText" class="dealer-note"></p></dialog><div id="error" role="alert"></div>
+<script src="https://cdn.babylonjs.com/v9.40.0/babylon.js"></script><script src="landscape.js?v=90"></script><script src="terrain.js?v=90"></script><script src="game.js?v=90"></script></body></html>

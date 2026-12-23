@@ -1259,7 +1259,229 @@ assert.equal(fh.key,"steady");assert.equal(fh.status,"Income is steady");assert.
 console.log("Production check names missing operators, hopper backlogs, idle excavators and no free truck, and points to the next purchase.");
 `)(assert);
 
-// Game code lives in game.js; the page carries the guide, goal and backup controls.
+// Offline catch-up pays only hired active crews, adds cash and hopper stock, and caps long absences.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+const now=Date.UTC(2026,11,21,18,0,0),s=createModel();Terrain.init(s);initFleet(s);
+assert.equal(s.sound,false);assert.equal(s.lastSeen,0);
+s.lastSeen=now-2*3600*1000;
+assert.equal(offlineCatchUp(s,now),null,"no hired crew means no catch-up");
+s.exHired=true;s.exAuto=true;s.hired=true;s.auto=true;
+s.lastSeen=now-2*3600*1000;
+const before=s.cash,stockOf=st=>Object.values(st.surface).reduce((n,c)=>n+Terrain.mass(c),0),stockBefore=stockOf(s);
+const r=offlineCatchUp(s,now);
+assert(r&&r.tons>0&&r.cash>0&&r.stock>0);assert.equal(r.trucks,1);assert.equal(r.claim,"original");assert.equal(r.label,"2 h");assert.equal(r.capped,false);
+assert.equal(s.lastSeen,now);assert(Math.abs(s.cash-before-r.cash)<1);assert(stockOf(s)>stockBefore+1);assert.equal(r.tons,r.sold+r.stock);
+assert.equal(offlineCatchUp(s,now),null,"same timestamp pays nothing");
+s.lastSeen=now-30000;assert.equal(offlineCatchUp(s,now),null,"under one minute pays nothing");
+s.lastSeen=now-100*3600*1000;const capped=offlineCatchUp(s,now);assert(capped&&capped.capped);assert(capped.seconds<=6*3600);assert(capped.tons<=400);
+s.lastSeen=now+5000;assert.equal(offlineCatchUp(s,now),null,"a backwards clock pays nothing");
+assert.match(offlineReportText(r),/added to cash/);assert.match(offlineReportText(capped),/capped at 6 hours/);
+assert.equal(formatDuration(3720),"1 h 02 m");assert.equal(formatDuration(300),"5 min");
+console.log("Offline catch-up pays only hired active crews, adds cash and hopper stock, caps long absences and ignores short or backwards clocks.");
+`)(assert);
+
+// Goal pointer targets the hopper, ramp work and claims; minimap shows owned and locked claims plus machines.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+const s=createModel();Terrain.init(s);initFleet(s);
+let p=goalPointer(s,"ex");
+assert.equal(p.goalId,"firstLoad");assert.equal(p.kind,"hopper");assert.equal(p.label,"Receiving hopper");assert.equal(p.x,-23.25);assert.equal(p.z,11);
+assert(p.distance>20);assert.equal(p.compass,compassDirection(-23.25,11).name);
+s.rampRequested=true;p=goalPointer(s,"ex");assert.equal(p.kind,"ramp");assert.equal(p.label,"West pit access ramp");assert.equal(p.x,3);assert.equal(p.z,0);
+s.rampRequested=false;s.sold=25;p=goalPointer(s,"ex");assert.equal(p.goalId,"firstOperator");assert.equal(p.kind,"truck");assert.equal(p.label,"Hauler 01");
+s.hired=true;assert.equal(goalTarget(s,"firstOperator").label,"Excavator 01");
+p=goalPointer(s,"ex");assert.equal(p.goalId,"secondHauler");assert.equal(p.kind,"loading");assert.equal(p.label,"Quarry loading bay");
+s.cash=100000;assert.equal(buyNorthClaim(s),null);assert.equal(purchaseHauler(s),null);s.parkedHaulers[0].hired=true;
+assert.equal(goalTarget(s,"northClaim").kind,"claim");assert.equal(goalTarget(s,"gold").claim,"goldClaim");assert.equal(goalTarget(s,"ironEmpire").claim,"southClaim");
+const m=minimapModel(s,"ex");
+assert.equal(m.claims.length,6);assert(m.claims.find(c=>c.key==="northClaim").owned);assert(!m.claims.find(c=>c.key==="southClaim").owned);
+assert.equal(m.active,"original");assert.equal(m.hopper.x,-23.25);assert(m.goal&&m.goal.label);assert(m.self&&m.self.kind==="ex");
+assert.equal(m.machines.filter(v=>v.kind==="truck").length,2);assert.equal(minimapModel(s,"watch").self,null);
+assert.deepEqual(compassDirection(0,-1),{degrees:0,name:"N",arrow:"↑"});
+assert.deepEqual(compassDirection(1,0),{degrees:90,name:"E",arrow:"→"});
+assert.match(saveFileName(new Date("2026-12-21T18:55:00Z")),/^living-mine-save-202612211855\.json$/);
+const raw=JSON.stringify(s);assert.equal(parseSave(raw).tiles.length,s.tiles.length);
+console.log("Goal pointer targets hopper, ramp and claims; minimap lists owned and locked claims, machines and goal; save file names are valid.");
+`)(assert);
+
+// Build 84: repeatable site contracts use every material and scale rewards between cycles.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+const s=createModel();Terrain.init(s);initFleet(s);
+let v=contractView(s);
+assert.equal(v.id,"topsoil");assert.equal(v.number,1);assert.equal(v.target,40);assert.equal(v.reward,1200);assert(!v.done);assert.match(v.detail,/topsoil/);
+assert.match(claimContract(s),/not complete/);
+const startCash=s.cash;Terrain.receive(s,39,0);assert.equal(contractView(s).progress,39);assert(!contractView(s).done);
+Terrain.receive(s,1,0);v=contractView(s);assert(v.done);const reward1=v.reward;
+assert.equal(claimContract(s),null);assert.equal(s.contractsDone,1);assert.equal(s.cash,startCash+40*24+reward1);
+v=contractView(s);assert.equal(v.id,"iron");assert.equal(v.target,30);
+Terrain.receive(s,0,30);v=contractView(s);assert(v.done);const reward2=v.reward;assert.equal(claimContract(s),null);
+v=contractView(s);assert.equal(v.id,"gold");assert.equal(v.target,12);Terrain.receive(s,0,0,12);v=contractView(s);assert(v.done);const reward3=v.reward;assert.equal(claimContract(s),null);
+v=contractView(s);assert.equal(v.id,"mixed");assert.equal(v.target,90);Terrain.receive(s,45,25);assert(!contractView(s).done);Terrain.receive(s,20,0);v=contractView(s);assert(v.done);const reward4=v.reward;assert.equal(claimContract(s),null);
+v=contractView(s);assert.equal(v.id,"topsoil");assert.equal(v.number,5);assert.equal(v.cycle,1);assert.equal(v.reward,Math.round(1200*1.25));assert(v.reward>reward1);
+assert.equal(s.materialSold.dirt,40+45+20);assert.equal(s.materialSold.ore,30+25);assert.equal(s.materialSold.gravel,12);
+const copy=parseSave(JSON.stringify(s));assert.equal(copy.contractsDone,4);assert.equal(contractView(copy).id,"topsoil");
+console.log("Site contracts: repeatable cycle, dirt, iron, gold and mixed orders, rewards and save persistence passed.");
+`)(assert);
+
+// Build 84: extra excavation crews mine owned claims, conserve material, pause and save.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+const s=createModel();Terrain.init(s);initFleet(s);s.cash=60000;
+assert.equal(buyNorthClaim(s),null);
+assert.equal(hireExtraCrew(s),null);assert.equal(s.crews.length,1);assert.equal(s.crews[0].claim,"original");
+assert.equal(assignExtraCrew(s,s.crews[0].id,"southClaim"),"That claim is not owned.");
+assert.equal(assignExtraCrew(s,s.crews[0].id,"northClaim"),null);
+const c=s.crews[0],beforeAvail=claimSurvey(s,"northClaim").available,beforeCash=s.cash;
+const inv=()=>Object.values(s.surface).reduce((n,cell)=>n+cell.base*5/36+mass(cell),mass(s.bucket)+mass(s.load)+s.sold);
+const before=inv();
+for(let i=0;i<40;i++)updateExtraCrews(s,.5);
+assert(c.produced>2,"extra crew must mine its assigned claim");assert(claimSurvey(s,"northClaim").available<beforeAvail);
+assert(s.cash>beforeCash);assert(Math.abs(inv()-before)<1e-6);assert.match(c.status,/Digging/);
+assert.equal(assignExtraCrew(s,c.id,"goldClaim"),"That claim is not owned.");
+assert.equal(hireExtraCrew(s),null);assert.equal(hireExtraCrew(s),"Crew limit reached.");
+assert.equal(toggleExtraCrew(s,c.id),null);assert.equal(c.active,false);const produced=c.produced;
+updateExtraCrews(s,1);assert.equal(c.produced,produced);
+assert.equal(toggleExtraCrew(s,s.crews[1].id),null);assert.equal(updateExtraCrews(s,1),0);
+assert.equal(toggleExtraCrew(s,c.id),null);assert(c.active);
+const copy=parseSave(JSON.stringify(s));assert.equal(copy.crews.length,2);assert.equal(copy.crews[0].claim,"northClaim");assert(copy.crews[0].xp>0);
+console.log("Extra excavation crews: hire, claim assignment, physical digging, material conservation, pause and save passed.");
+`)(assert);
+
+// Build 84: paid site restoration uses the dozer and closes a worked-out claim.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+const s=createModel();Terrain.init(s);s.cash=60000;
+assert.equal(buyNorthClaim(s),null);assert.equal(buyDozer(s),null);
+assert.match(startRestoration(s,"northClaim"),/Hire a dozer operator/);
+s.dozer.hired=true;s.workClaim="northClaim";s.goldFocus=false;
+assert(!restorationReady(s,"northClaim"));assert.match(startRestoration(s,"northClaim"),/still has/);
+for(const [k,cell] of Object.entries(s.surface)){
+ const p=Landscape.coords(+k);
+ if(claimContains(s,"northClaim",p.x,p.z)){cell.base=-3;cell.dirt=0;cell.ore=0;cell.gravel=0;}
+}
+assert(claimSurvey(s,"northClaim").available<1);assert(restorationReady(s,"northClaim"));
+const cash=s.cash;assert.equal(startRestoration(s,"northClaim"),null);assert.equal(s.cash,cash-RESTORE_PRICE);
+assert(s.restoration&&s.dozer.auto);assert.notEqual(activeClaim(s),"northClaim");
+assert.equal(updateRestoration(s,10),null);assert(s.restoration.elapsed>=10);
+const report=updateRestoration(s,20);assert(report&&report.claim==="northClaim");
+assert(claimRestored(s,"northClaim"));assert(!s.restoration);assert.equal(claimSurvey(s,"northClaim").available,0);assert(!restorationReady(s,"northClaim"));
+assert.equal(assignClaim(s,"northClaim"),false);assert.equal(claimMineable(s,"northClaim"),false);
+let kept=0;for(const [k,cell] of Object.entries(s.surface)){
+ const p=Landscape.coords(+k);
+ if(claimContains(s,"northClaim",p.x,p.z)){kept++;assert.equal(cell.base,0);assert.equal(cell.iron,undefined);assert.equal(Terrain.mass(cell),0);}
+}
+assert(kept>0);
+const copy=parseSave(JSON.stringify(s));assert(claimRestored(copy,"northClaim"));assert(!copy.restoration);
+console.log("Site restoration: paid dozer work, automatic claim switch, safe closure, zeroed worked-out ground and save passed.");
+`)(assert);
+
+// Build 84: road wear slows trucks, rain worsens it and operator/driver repair restores speed.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+const s=createModel();Terrain.init(s);
+const idle=haulerDriveSpeed(s,s.truck,{dirt:0,ore:0},true);
+recordHaulDelivery(s,1,200,1000);assert(s.roadWear>0.1);assert(haulerDriveSpeed(s,s.truck,{dirt:0,ore:0},true)<idle);assert(roadSpeedFactor(s)<1);
+const rain=createModel();Terrain.init(rain);rain.worldClock=150;recordHaulDelivery(rain,1,200,1000);assert(rain.roadWear>s.roadWear,"rain adds road wear");
+const roadwise=createModel();Terrain.init(roadwise);roadwise.worldClock=150;roadwise.hired=true;gainOperatorXp(roadwise,"truck",100);
+assert.equal(operatorLevel(roadwise,"truck"),2);assert.equal(setOperatorSpec(roadwise,"truck","roadwise"),null);recordHaulDelivery(roadwise,1,200,1000);
+assert(roadwise.roadWear<rain.roadWear*.6,"Roadwise halves wear");
+const clean=createModel();Terrain.init(clean);assert.match(requestRoadRepair(clean),/Buy a bulldozer/);
+clean.cash=60000;assert.equal(buyDozer(clean),null);clean.dozer.hired=true;clean.dozer.auto=false;clean.roadWear=.5;
+assert.equal(requestRoadRepair(clean),null);assert(clean.roadRepair&&clean.dozer.auto);
+assert(serviceHaulRoad(clean,10)>0);const plainWear=clean.roadWear;
+const roadcrew=createModel();Terrain.init(roadcrew);roadcrew.cash=60000;assert.equal(buyDozer(roadcrew),null);roadcrew.dozer.hired=true;roadcrew.roadWear=.5;gainOperatorXp(roadcrew,"dozer",100);
+assert.equal(setOperatorSpec(roadcrew,"dozer","roadcrew"),null);assert.equal(requestRoadRepair(roadcrew),null);serviceHaulRoad(roadcrew,10);assert(roadcrew.roadWear<plainWear);
+for(let i=0;i<80;i++)serviceHaulRoad(clean,1);assert.equal(clean.roadWear,0);assert.equal(clean.roadRepair,false);
+assert(haulerDriveSpeed(clean,clean.truck,{dirt:0,ore:0},true)===idle);
+const auto=createModel();Terrain.init(auto);auto.cash=60000;assert.equal(buyDozer(auto),null);auto.dozer.hired=auto.dozer.auto=true;auto.roadWear=.5;serviceHaulRoad(auto,.1);
+assert(auto.roadRepair&&auto.roadWear<.5,"dozer operator starts repair on a worn road");
+console.log("Haul road wear: wet weather, speed loss, Roadwise, dozer repair, Road crew bonus and automatic repair passed.");
+`)(assert);
+
+// Build 84: operators earn XP from work, unlock specialisations and keep them in saves.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+const s=state;Terrain.init(s);initFleet(s);
+assert.equal(operatorLevel(s,"ex"),1);assert.equal(operatorSpec(s,"ex"),"");
+assert.match(setOperatorSpec(s,"ex","fast"),/level 2/);assert.equal(gainOperatorXp(s,"truck",100),0);assert.equal(operatorXp(s,"truck"),0);
+s.hired=true;assert.equal(gainOperatorXp(s,"truck",100),2);assert.equal(operatorXp(s,"truck"),100);assert.equal(operatorLevel(s,"truck"),2);
+const baseSpeed=haulerDriveSpeed(s,s.truck,{dirt:0,ore:0},true);
+assert.equal(setOperatorSpec(s,"truck","safe"),null);assert(haulerDriveSpeed(s,s.truck,{dirt:0,ore:0},true)>baseSpeed*1.09);
+assert.equal(setOperatorSpec(s,"truck","bad"),"Unknown specialisation.");assert.equal(setOperatorSpec(s,"nope","safe"),"Unknown operator role.");
+s.exHired=true;gainOperatorXp(s,"ex",100);assert.equal(operatorLevel(s,"ex"),2);
+const baseRates=motionRates(100);assert.equal(setOperatorSpec(s,"ex","fast"),null);const fastRates=exRates(true);
+assert(Math.abs(fastRates.boom-baseRates.boom*1.12)<1e-9);
+assert.equal(setOperatorSpec(s,"ex","sharp"),null);s.operators.ex.xp=100;gainOperatorXp(s,"ex",10);assert.equal(operatorXp(s,"ex"),112.5);
+s.cash=60000;assert.equal(buyDozer(s),null);s.dozer.hired=true;gainOperatorXp(s,"dozer",100);assert.equal(operatorLevel(s,"dozer"),2);
+const blade=dozerBladeGain(s.dozer);assert.equal(setOperatorSpec(s,"dozer","grading"),null);assert(Math.abs(dozerBladeGain(s.dozer)-blade*1.25)<1e-9);
+assert.equal(buyLoader(s),null);s.loader.hired=true;gainOperatorXp(s,"loader",100);assert.equal(operatorLevel(s,"loader"),2);assert.equal(setOperatorSpec(s,"loader","quick"),null);
+const copy=parseSave(JSON.stringify(s));assert.equal(operatorSpec(copy,"ex"),"sharp");assert.equal(operatorLevel(copy,"truck"),2);assert.equal(operatorSpec(copy,"loader"),"quick");
+s.operators.loader.xp=100000;assert.equal(operatorLevel(s,"loader"),OPERATOR_MAX_LEVEL);
+console.log("Operators: XP from work, level 2 unlock, all specialisations, stat effects and save persistence passed.");
+`)(assert);
+
+// Build 84: shift reports close every three minutes and keep a bounded production history.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+const s=createModel();Terrain.init(s);
+assert.equal(updateShift(s,100),null);assert.equal(s.shift.seconds,100);
+Terrain.receive(s,10,5,2);assert.equal(s.shift.tons,17);assert.equal(s.shift.dirt,10);assert.equal(s.shift.ore,5);assert.equal(s.shift.gravel,2);
+const materialCash=s.shift.cash;assert(materialCash>0);
+s.goldPlant=true;Terrain.receive(s,0,0,4);Terrain.processGold(s,1);assert(s.shift.gold>0);assert(s.shift.cash>materialCash);
+const expectedCash=s.shift.cash,report=updateShift(s,80);
+assert(report&&report.number===1);assert.equal(report.tons,21);assert.equal(report.dirt,10);assert.equal(report.ore,5);assert.equal(report.gravel,6);assert(report.cash>=expectedCash-2);assert(report.gold>0);
+assert.equal(s.shiftNumber,2);assert.equal(s.shift.seconds,0);assert.equal(s.shift.tons,0);assert.equal(s.history.length,1);assert.equal(s.history[0].number,1);
+const carry=updateShift(s,200);assert.equal(carry.number,2);assert.equal(s.shift.seconds,20);
+for(let i=0;i<20;i++)updateShift(s,180);
+assert.equal(s.history.length,SHIFT_HISTORY_LIMIT);assert.equal(s.history[0].number,22);assert.equal(s.shiftNumber,23);
+const copy=parseSave(JSON.stringify(s));assert.equal(copy.history.length,SHIFT_HISTORY_LIMIT);assert.equal(copy.history[0].number,22);assert.equal(copy.shiftNumber,23);
+console.log("Shift report: timer, material and gold totals, carry-over, history cap and save persistence passed.");
+`)(assert);
+
+// Build 84: step-by-step first-job coaching follows real player progress.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+const s=createModel();Terrain.init(s);initFleet(s);
+let c=coachView(s);assert.equal(c.number,1);assert.equal(c.total,5);assert.equal(c.id,"scoop");assert(!c.done&&!c.hidden);
+assert.equal(updateCoach(s),false);
+s.bucket.dirt=.5;assert(updateCoach(s));assert.equal(coachView(s).number,2);assert.equal(coachView(s).id,"dump");
+s.bucket.dirt=0;s.load.ore=.5;assert(updateCoach(s));assert.equal(coachView(s).number,3);assert.equal(coachView(s).id,"sell");
+s.load.ore=0;s.sold=.2;assert(updateCoach(s));assert.equal(coachView(s).number,4);assert.equal(coachView(s).id,"hire");
+s.hired=true;assert(updateCoach(s));assert.equal(coachView(s).number,5);assert.equal(coachView(s).id,"grow");
+s.parkedHaulers.push({id:2,truck:{},load:{dirt:0,ore:0},hired:false});assert(updateCoach(s));c=coachView(s);assert(c.done&&c.hidden);assert.equal(c.title,"");assert.equal(updateCoach(s),false);
+const hidden=createModel();hidden.coach.hidden=true;assert.equal(coachView(hidden).hidden,true);assert.equal(updateCoach(hidden),false);
+const old=createModel();old.hired=true;delete old.coach;const restored=initBuild84(old);assert(restored.coach.done&&restored.coach.hidden);
+const fresh=createModel();assert(!fresh.coach.done&&!fresh.coach.hidden);
+console.log("First-job coaching: five steps follow scoop, load, sale, hire and growth; hide and old-save inference passed.");
+`)(assert);
+
+// Build 84: accessibility settings toggle, and old saves receive every new field safely.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+const s=createModel();assert.equal(s.access.largeText,false);assert.equal(toggleAccess(s,"largeText"),true);assert(s.access.largeText);
+assert.equal(toggleAccess(s,"largeText"),false);assert.equal(toggleAccess(s,"bogus"),false);
+assert.equal(toggleAccess(s,"highContrast"),true);assert.equal(toggleAccess(s,"reduceMotion"),true);
+const copy=parseSave(JSON.stringify(s));assert(copy.access.highContrast&&copy.access.reduceMotion);assert(!copy.access.largeText);
+const raw=JSON.parse(JSON.stringify(createModel()));
+for(const k of ["operators","materialSold","contract","crews","restored","restoration","shift","history","shiftNumber","contractsDone","access","coach","roadWear","roadRepair","worldClock"])delete raw[k];
+raw.hired=true;raw.sold=30;
+const old=parseSave(JSON.stringify(raw));
+assert(old.operators&&old.operators.ex&&Number.isFinite(old.operators.ex.xp));assert(old.materialSold&&Number.isFinite(old.materialSold.dirt));
+assert(old.contract&&Number.isInteger(old.contract.index));assert(Array.isArray(old.crews)&&old.crews.length===0);assert.deepEqual(old.restored,{});
+assert(old.shift&&Number.isFinite(old.shift.seconds));assert(Array.isArray(old.history)&&old.history.length===0);assert(old.shiftNumber>=1);
+assert(old.access&&old.access.largeText===false);assert(old.coach&&old.coach.done&&old.coach.hidden);assert.equal(old.roadWear,0);assert.equal(old.roadRepair,false);assert.equal(old.worldClock,0);
+console.log("Accessibility settings persist; old saves receive safe defaults for every Build 84 feature.");
+`)(assert);
+
+// Build 84: weather and time of day cycle, persist and affect hauling.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+assert.equal(weatherAt(0).key,"clear");assert.equal(weatherAt(100).key,"overcast");assert.equal(weatherAt(150).key,"rain");assert.equal(weatherAt(200).key,"fog");assert.equal(weatherAt(239).key,"clear");
+const s=createModel();let e=environmentFor(s);
+assert.equal(e.hour,8);assert.equal(e.label,"08:00 · Clear");assert.equal(e.phase,"Day");assert.equal(e.day,1);assert.equal(e.haul,1);assert.equal(e.night,0);
+assert.equal(clockHour(30),9);assert.equal(clockHour(480),0);assert.equal(formatClock(8.5),"08:30");assert.equal(formatClock(24),"00:00");
+assert.equal(daylight(12),1);assert.equal(daylight(22),0);assert(Math.abs(daylight(19)-2/3)<1e-9);
+const night=environmentFor({worldClock:450});assert.equal(night.phase,"Night");assert.equal(night.day,0);assert.equal(night.weather,"fog");assert.equal(night.label,"23:00 · Fog");
+s.worldClock=150;e=environmentFor(s);assert.equal(e.weather,"rain");assert.equal(e.haul,.9);assert(e.wear>1);
+const clear=createModel(),rain=createModel();Terrain.init(clear);Terrain.init(rain);rain.worldClock=150;
+assert(haulerDriveSpeed(rain,rain.truck,{dirt:0,ore:0},true)<haulerDriveSpeed(clear,clear.truck,{dirt:0,ore:0},true));
+const w=createModel();assert.equal(updateWorldClock(w,3),false);assert.equal(updateWorldClock(w,3),true);assert.equal(w.worldClock,6);
+const saved=parseSave(JSON.stringify({...createModel(),worldClock:150}));assert.equal(saved.worldClock,150);assert.equal(environmentFor(saved).weather,"rain");
+console.log("Weather and time: clear, overcast, rain and fog cycle; day/night, haul penalty, clock persistence passed.");
+`)(assert);
+
+// Game code lives in game.js; the page carries the guide, goal, map, sound and backup controls.
 {
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
@@ -1269,9 +1491,15 @@ console.log("Production check names missing operators, hopper backlogs, idle exc
  assert(html.includes('<script src="landscape.js?v=90"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
- for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalList","productionNow","prodStatus","prodDetail","prodAction","sitePanel","panelToggle","panelMain","speed","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
- assert(html.includes("PRODUCTION CHECK"));
+ for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalDistance","goalList","productionNow","prodStatus","prodDetail","prodAction","sitePanel","panelToggle","panelMain","speed","sound","minimap","minimapBox","minimapView","offlinePanel","offlineText","offlineClose","downloadSave","importFile","saveFile","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
+ for(const id of ["coach","coachStep","coachTitle","coachText","coachHide","coachRestart","contractNow","contractTitle","contractProgress","contractClaim","reports","reportPanel","reportTons","reportCash","reportGold","shiftCurrent","shiftList","reportClose","accessText","accessContrast","accessMotion","weatherShade","worldStatus","roadCard","operatorList","extraCrews","restoreList"])assert(html.includes('id="'+id+'"'),id+" in Build 84");
+ assert(html.includes("FIRST JOB ·"));assert(html.includes("SITE CONTRACT"));assert(html.includes("Shift reports"));assert(html.includes("Site restoration"));
+ assert(html.includes("html.large-text")&&html.includes("html.high-contrast")&&html.includes("html.reduce-motion"));
+ assert(js.includes("function applyEnvironment")&&js.includes("function refreshReports")&&js.includes("refreshRestoreList();")&&js.includes("applyAccessibility();"));
+ assert(js.includes("updateExtraCrews(")&&js.includes("updateRestoration(")&&js.includes("updateShift(")&&js.includes("updateWorldClock(")&&js.includes("serviceHaulRoad("));
+ assert(html.includes("PRODUCTION CHECK"));assert(html.includes("QUARRY MAP"));assert(html.includes("Sound off"));
  assert.match(html,/\.panel\{max-width:248px/);assert.match(html,/\.panel\.collapsed #panelMain\{display:none\}/);
+ assert.match(html,/#minimapBox\{[^}]*position:absolute/);assert.match(html,/#minimap\{[^}]*width:172px/);
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
  assert(html.includes("BUILD 90"));
