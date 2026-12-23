@@ -592,7 +592,7 @@ let ticks=0,modelUpdates=0,renders=0,otherMenu=false;const materialFx={update:()
 const tick=dt=>{assert(dt<=.05);ticks++};
 const engine={getDeltaTime:()=>16},scene={render:()=>renders++},updateModels=()=>modelUpdates++;
 const menuOpen=()=>panel.open||otherMenu;
-`+section('let lastSceneRender=0;','engine.runRenderLoop(renderFrame)')+`
+`+section('let lastSceneRender=0;','// Own the animation request')+`
 renderFrame();
 assert.equal(ticks,1);assert.equal(renders,1);assert.equal(modelUpdates,1);
 panel.open=true;
@@ -1264,9 +1264,9 @@ console.log("Production check names missing operators, hopper backlogs, idle exc
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
  assert.equal(html.split("<script").length-1,4);
- assert(html.includes('<script src="game.js?v=88"></script>'));
- assert(html.includes('<script src="terrain.js?v=88"></script>'));
- assert(html.includes('<script src="landscape.js?v=88"></script>'));
+ assert(html.includes('<script src="game.js?v=89"></script>'));
+ assert(html.includes('<script src="terrain.js?v=89"></script>'));
+ assert(html.includes('<script src="landscape.js?v=89"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
  for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalList","productionNow","prodStatus","prodDetail","prodAction","sitePanel","panelToggle","panelMain","speed","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
@@ -1274,7 +1274,7 @@ console.log("Production check names missing operators, hopper backlogs, idle exc
  assert.match(html,/\.panel\{max-width:248px/);assert.match(html,/\.panel\.collapsed #panelMain\{display:none\}/);
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
- assert(html.includes("BUILD 88"));
+ assert(html.includes("BUILD 89"));
  console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
 }
 
@@ -1311,7 +1311,7 @@ console.log("Old saves retain worked access and discard unbuilt road flags.");
    `);
   run(assert,local,action);
   if(action!=='cancel'){
-   stale.state.cash=77777;stale.save(false); // stale Build 88 tab
+   stale.state.cash=77777;stale.save(false); // stale Build 89 tab
    local.setItem('living-mine-v1',JSON.stringify({...stale.state,cash:99999})); // earlier Build 85 tab
   }
   const newCareer=open();
@@ -1349,4 +1349,24 @@ assert(concurrent,"Two background haulers should move in the same tick");
 assert(!first.job&&!second.job,"Both haulers complete their deliveries");
 assert(Math.abs(state.sold-32)<1e-6);
 console.log("Three-truck fleet: simultaneous hauling and staging, exclusive hopper, both loads sold.");
+`)(assert);
+
+// Multiple overlapping mobile lifecycle events must leave one live frame request.
+new Function('assert',`
+const events={},frames=new Map(),window={addEventListener:(k,f)=>events[k]=f},document={...window,hidden:false};
+let id=0,dirty=true,saved=0,replacingCareer=false,lastSceneRender=0,watchdog;
+const keys=new Set(),held=new Set(),canvas={},resetTouch=()=>{},say=()=>{},save=()=>saved++;
+const requestAnimationFrame=f=>{frames.set(++id,f);return id},cancelAnimationFrame=k=>frames.delete(k);
+const setInterval=f=>watchdog=f,performance={now:()=>1234};
+const engine={resize(){},beginFrame(){},endFrame(){},onContextLostObservable:{add:f=>events.lost=f},onContextRestoredObservable:{add:f=>events.restored=f}};
+const renderFrame=()=>{};
+`+section('// Own the animation request','\n}\ntry{start()')+`
+assert.equal(frames.size,1);
+document.hidden=true;events.visibilitychange();assert.equal(saved,1);assert.equal(frames.size,0);
+events.freeze();events.focus();assert.equal(frames.size,0);
+document.hidden=false;events.resume();events.pageshow();events.focus();assert.equal(frames.size,1);
+events.lost();events.focus();assert.equal(frames.size,0);
+events.restored();assert.equal(frames.size,1);
+frames.clear();lastFrame=-4000;watchdog();assert.equal(frames.size,1);
+console.log("Tab resume, context recovery and missing frame watchdog passed.");
 `)(assert);

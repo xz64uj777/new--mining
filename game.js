@@ -1033,7 +1033,7 @@ function bindTouch(id,key,vertical=false){
 function resetTouch(){for(const center of touchControls)center()}
 bindTouch("leftStick","left");bindTouch("rightStick","right");bindTouch("trackLeft","trackL",true);bindTouch("trackRight","trackR",true);
 if(touchMode.addEventListener)touchMode.addEventListener("change",resetTouch);
-document.addEventListener("visibilitychange",()=>{if(document.hidden){resetTouch();keys.clear();held.clear()}});
+
 
 function press(k){if(k==="1")choose("ex");else if(k==="2")choose("truck");else if(k==="3")choose("watch");else if(k==="c")toggleCamera();}
 window.addEventListener("keydown",e=>{if($("dealerPanel").open||$("optionsPanel").open||$("marketPanel").open||$("guidePanel").open)return;if(["w","a","s","d","q","e","r","f","z","x","j","k","1","2","3","c"," ","u","i"].includes(e.key.toLowerCase())){e.preventDefault();const k=e.key.toLowerCase();keys.add(k);if(!e.repeat)press(k)}});
@@ -2485,14 +2485,64 @@ function renderFrame(){
  // Settings must remain responsive on mobile even with a busy hired fleet.
  // Do not advance or render the simulation here; leave every operator/job intact.
  if($("optionsPanel").open)return;
- const dt=Math.min(.05,engine.getDeltaTime()/1000);
+ const elapsed=engine.getDeltaTime();
+ const dt=elapsed>0&&Number.isFinite(elapsed)?Math.min(.05,elapsed/1000):1/60;
  for(let i=0;i<gameSpeed;i++)tick(dt);
  materialFx?.update(dt*gameSpeed);
  const now=performance.now();if(!menuOpen()||now-lastSceneRender>=1000/15){updateModels();scene.render();lastSceneRender=now;}
 }
-engine.runRenderLoop(renderFrame);const resizeWorld=()=>engine.resize();
+// Own the animation request so a discarded callback can be replaced on resume.
+let frameId=null,suspended=document.hidden,graphicsLost=false,lastFrame=0;
+function scheduleFrame(){
+ if(frameId===null&&!suspended&&!graphicsLost&&!document.hidden)
+  frameId=requestAnimationFrame(drawFrame);
+}
+function drawFrame(){
+ frameId=null;
+ if(suspended||graphicsLost||document.hidden)return;
+ lastFrame=performance.now();
+ try{
+  engine.beginFrame();
+  try{renderFrame()}finally{engine.endFrame()}
+ }finally{scheduleFrame()}
+}
+function cancelFrame(){
+ if(frameId!==null)cancelAnimationFrame(frameId);
+ frameId=null;
+}
+function suspendWorld(){
+ suspended=true;cancelFrame();
+ resetTouch();keys.clear();held.clear();
+ if(dirty)save(false);
+}
+function resumeWorld(){
+ if(document.hidden||replacingCareer)return;
+ suspended=false;cancelFrame();
+ if(graphicsLost)return;
+ lastSceneRender=0;lastFrame=performance.now();
+ engine.resize();scheduleFrame();
+}
+document.addEventListener("visibilitychange",()=>document.hidden?suspendWorld():resumeWorld());
+document.addEventListener("freeze",suspendWorld);
+document.addEventListener("resume",resumeWorld);
+window.addEventListener("pagehide",suspendWorld);
+window.addEventListener("pageshow",resumeWorld);
+window.addEventListener("focus",resumeWorld);
+engine.onContextLostObservable.add(()=>{
+ graphicsLost=true;cancelFrame();
+ if(dirty)save(false);
+ say("Graphics paused. Restoring the mine…");
+});
+engine.onContextRestoredObservable.add(()=>{
+ graphicsLost=false;resumeWorld();say("Graphics restored.");
+});
+const resizeWorld=()=>{if(!suspended&&!graphicsLost)engine.resize()};
 window.addEventListener("resize",resizeWorld);
 if(window.ResizeObserver)new ResizeObserver(resizeWorld).observe(canvas);
-window.addEventListener("pagehide",()=>{if(dirty)save(false)});
+// Some mobile browsers drop the pending frame without firing a focus event.
+setInterval(()=>{
+ if(!document.hidden&&!graphicsLost&&(suspended||performance.now()-lastFrame>2000))resumeWorld();
+},1500);
+resumeWorld();
 }
 try{start()}catch(e){$("error").style.display="block";$("error").textContent="Unable to start 3D renderer: "+e.message;console.error(e)}
