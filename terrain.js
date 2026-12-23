@@ -153,11 +153,17 @@ const Terrain=(()=>{
   }
   return false;
  }
- function gradeAccessRamp(s,fraction=1,exitOnly=false,allowBorrow=false,key="original"){
+ function gradeAccessRamp(s,fraction=1,exitOnly=false,allowBorrow=false,key="original",patch=null){
   // A cut/fill plan. Displaced native and loose materials are real cargo; never invent fill.
   const cuts=[],fills=[];let supply=0,demand=0;
   const points=[];
-  if(key==="original"){
+  if(patch){
+   const g=key==="original"?null:claimRampGeometry(s,key);
+   for(let i=patch.first;i<=patch.last;i++)for(let j=patch.lo;j<=patch.hi;j++){
+    const q=i/2,side=(2*j-patch.cols+1)/4,x=(exitOnly?21.5:3)+q;
+    points.push(g?{...g.point(q,side),target:g.level(q,side)}:{x,z:side,target:rampLevel(x)});
+   }
+  }else if(key==="original"){
    for(let x=exitOnly?21.5:3;x<=(exitOnly?29:21);x+=.5)for(let z=-4;z<=4;z+=.5)points.push({x,z,target:rampLevel(x)});
   }else{
    const g=claimRampGeometry(s,key);

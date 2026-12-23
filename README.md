@@ -6,7 +6,7 @@ Play online: <https://xz64uj777.github.io/new--mining/>
 
 The quarry starts with gently uneven topsoil. Digging reveals darker soil, then rock, iron or gold-bearing gravel below 0.4 m. Loose piles show the material deposited there. Excavation shapes the pit.
 
-The hired excavator checks access as mining deepens. It grades a blocked west approach in stages and checks the east exit separately for automatic hauling. On expansion claims the crew surveys the assigned entrance every two simulated seconds. A driveable approach needs no construction. Options lets you request a check earlier. Grading uses cut material, stockpiled spoil and the borrow bank.
+The hired excavator checks access as mining deepens. It drives to each strip and grades a small patch only when the bucket teeth reach the ground. It opens a blocked west approach in stages and checks the east exit separately for automatic hauling. On expansion claims the crew surveys the assigned entrance every two simulated seconds. A driveable approach needs no construction. Options lets you request a check earlier. Grading uses cut material, stockpiled spoil and the borrow bank.
 
 Build 84 retains saved excavation depths, cargo, equipment and claims from the terraced map. Unworked bench elevations are replaced with natural ground. Existing graded roads keep their previous elevation. Saves predating the terraced map still use the original map migration.
 

@@ -1905,57 +1905,96 @@ $("recoverCrew").onclick=requestCrewRecovery;
  // Latch dispatch for the outgoing load, even if the hopper is busy until relocation ends.
  if(state.auto&&mass(state.load)>.01&&["wait","return","dockAlign"].includes(autoPhase))sendRequested=true;
 }
-let rampWorkClock=0,rampRetry=0;
+let rampRetry=0;
 function rampSiteClear(){
- return [state.ex,state.truck,...parkedEquipment(state)].every(o=>!(o.x>2.2&&o.x<=22.2&&Math.abs(o.z)<=5.2));
+ return [state.truck,...parkedEquipment(state)].every(o=>!(o.x>2.2&&o.x<=22.2&&Math.abs(o.z)<=5.2));
 }
 function exitSiteClear(){
- return [state.ex,state.truck,...parkedEquipment(state)].every(o=>!(o.x>=21&&o.x<=30.2&&Math.abs(o.z)<=5.2));
+ return [state.truck,...parkedEquipment(state)].every(o=>!(o.x>=21&&o.x<=30.2&&Math.abs(o.z)<=5.2));
 }
 let rampClearJob=null,rampClearRetry=0,rampPriorityActive=false,rampClearCursor=0,rampSurveyClock=0,rampPriorityClaim=null,claimRampTravel=null;
-function serviceClaimRampWork(dt,key){
- const e=state.ex,g=Terrain.claimRampGeometry(state,key),r=claimAccessRecord(state,key,true);
- if(selected==="ex"){exStatus="Claim access waiting for automatic excavator";return;}
- const mouth=g.point(0,0);
- if(claimRampTravel?.arrived&&dist(e,mouth)>7)claimRampTravel=null;
- if(!claimRampTravel)claimRampTravel={route:null,cursor:0,retry:0,arrived:false};
+// Each pass crosses one strip. Drive on the finished portion, then sweep the
+// cutting edge over adjacent patches. A stalled or distant operator cannot grade.
+function workRamp(dt,key,east,step){
+ const e=state.ex,original=key==="original",rates=exRates(true);
+ if(!state.exAuto||mass(state.bucket)>.001)return false;
+ const point=original?(q,side)=>({x:(east?21.5:3)+q,z:side}):Terrain.claimRampGeometry(state,key).point;
+ const rows=original?(east?16:37):19,cols=original?17:11;
+ const first=Math.floor(step*rows/10),last=Math.floor((step+1)*rows/10)-1;
+ const q=(first+last)/4,pad=point(q-3.6,0);
+ const id=key+":"+east+":"+step;
+ if(claimRampTravel?.id!==id)claimRampTravel={id,patch:0,retry:0};
  const job=claimRampTravel;
- if(!job.arrived){
-  exPhase="clearRamp";exStatus="Travelling to "+CLAIM_NAMES[key]+" ramp";
-  const pads=[g.point(-2.5,0),g.point(-3.5,0),g.point(-2.5,2),g.point(-2.5,-2),g.point(0,4.5),g.point(0,-4.5)].filter(p=>withinTravelBounds(p.x,p.z));
-  if(pads.some(p=>dist(e,p)<.12)){job.arrived=true;rampWorkClock=0;}
-  else{
-   job.retry=Math.max(0,job.retry-dt);
-   if(!job.route&&job.retry<=0&&!routeBudgetExhausted()){
-    const p=pads[job.cursor++%pads.length];
-    if(p)job.route=routeBetween(e,p,state.truck);
-    if(!job.route){job.retry=.2;if(job.cursor>=pads.length*4){rampRetry=10;claimRampTravel=null;exPhase="plan";}}
+ // Release the rest of the fleet if a pad is inaccessible or outside boom range.
+ if(!job.anchor||dist(e,job.anchor)>.5){
+  job.anchor={x:e.x,z:e.z};job.wait=0;
+ }
+ job.wait+=dt;
+ if(job.wait>35){
+  rampRetry=12;claimRampTravel=null;exPhase="plan";
+  exStatus="Ramp paused — work position unreachable";return false;
+ }
+ const label=original?(east?"east exit":"pit entrance"):CLAIM_NAMES[key];
+ dirty=true;
+ if(dist(e,pad)>.08){
+  exStatus="Moving excavator to "+label+" · "+(step+1)+"/10";
+  e.lift=approach(e.lift,1.8,dt*rates.boom);
+  e.reach=approach(e.reach,2.7,dt*rates.reach);
+  if(e.lift<1.7||e.reach>2.8)return false;
+  job.retry=Math.max(0,job.retry-dt);
+  if(!job.route&&!job.retry&&!routeBudgetExhausted()){
+   job.route=routeBetween(e,pad,state.truck);
+   if(!job.route)job.retry=.5;
+  }
+  if(job.route&&followRoute(e,job.route,dt,2.6,1.8)==="blocked"){job.route=null;job.retry=.5;}
+  if(!job.route)exStatus="Waiting for a clear path to "+label;
+  return false;
+ }
+ const count=Math.ceil(cols/4),pass=step%2?count-1-job.patch:job.patch;
+ const lo=Math.floor(pass*cols/count),hi=Math.floor((pass+1)*cols/count)-1;
+ const aim=point(q,(lo+hi-cols+1)/4);
+ const yaw=Math.atan2(aim.x-e.x,aim.z-e.z)-e.yaw;
+ const base=ground(e.x,e.z),surface=ground(aim.x,aim.z);
+ // Solve for the pivot using the same tooth geometry as manual excavation.
+ const curl=1.05,reach=dist(e,aim)+.53*Math.sin(curl)-.9*Math.cos(curl);
+ const lift=surface-base-.45+.53*Math.cos(curl)+.9*Math.sin(curl);
+ e.slew+=clamp(angleDelta(e.slew,yaw),-dt*rates.swing,dt*rates.swing);
+ e.reach=approach(e.reach,clamp(reach,2.7,7),dt*rates.reach);
+ e.curl=approach(e.curl,curl,dt*rates.curl);
+ e.lift=approach(e.lift,clamp(lift,-3,3.5),dt*rates.boom);
+ exStatus="Grading "+label+" · "+(step+1)+"/10";
+ const tooth=bucketPose(e,base).tooth;
+ if(dist(tooth,aim)>.12||Math.abs(tooth.y-surface)>.12)return false;
+ const patch={first,last,lo,hi,cols};
+ if(!Terrain.gradeAccessRamp(state,1,east,true,key,patch)){
+  exStatus="Waiting for ramp fill";rampRetry=15;exPhase="plan";claimRampTravel=null;return false;
+ }
+ emitMaterial("scoop",{dirt:.15,ore:0},tooth,e.yaw+e.slew,ground(aim.x,aim.z));
+ job.wait=0;
+ if(++job.patch<count)return false;
+ claimRampTravel=null;return true;
+}
+function serviceClaimRampWork(dt,key){
+ const r=claimAccessRecord(state,key,true);
+ exPhase="gradeRamp";
+ if(r.steps<10){
+  if(!workRamp(dt,key,false,r.steps))return;
+  r.steps++;
+ }
+ if(r.steps>=10){
+  const e=state.ex,g=Terrain.claimRampGeometry(state,key);
+  if(dist(e,g.point(0,0))<3.7||g.contains(e.x,e.z)){
+   exStatus="Clearing the finished ramp for haulers";
+   e.lift=approach(e.lift,2,dt*exRates(true).boom);dirty=true;
+   if(e.lift<1.9)return;
+   const job=claimRampTravel??={cursor:0};
+   if(!job.route&&!routeBudgetExhausted()){
+    const side=[0,2,-2][job.cursor++%3];
+    job.route=routeBetween(e,g.point(-4,side),state.truck);
    }
-   if(job.route){
-    e.lift=approach(e.lift,3.5,dt*exRates(true).boom);e.reach=approach(e.reach,2.7,dt*exRates(true).reach);
-    if(e.lift>=3.49&&e.reach<=2.71){
-     const result=followRoute(e,job.route,dt,2.6,1.8);
-     if(result==="arrived"){job.arrived=true;rampWorkClock=0;}
-     if(result==="blocked"){job.route=null;job.retry=.4;}
-    }
-   }
+   if(job.route&&["blocked","arrived"].includes(followRoute(e,job.route,dt,2.6,1.8)))job.route=null;
    return;
   }
- }
- exPhase="gradeRamp";exStatus="Grading "+CLAIM_NAMES[key]+" access — "+r.steps+"/10";
- // The operator must be beside the work zone. The work order grades real terrain
- // in ten bounded cut/fill passes; the arm cycles during each pass.
- rampWorkClock+=dt;
- const aim=g.point(2,0),angle=Math.atan2(aim.x-e.x,aim.z-e.z)-e.yaw;
- e.slew+=clamp(angleDelta(e.slew,angle),-dt*exRates(true).swing,dt*exRates(true).swing);
- e.reach=approach(e.reach,Math.min(6,Math.max(2.7,dist(e,aim))),dt*exRates(true).reach);
- e.lift=approach(e.lift,.9+1.15*Math.sin(Math.PI*Math.min(1,rampWorkClock/1.5)),dt*exRates(true).boom);
- e.curl=approach(e.curl,.6+.6*Math.sin(Math.PI*Math.min(1,rampWorkClock/1.5)),dt*exRates(true).curl);dirty=true;
- if(rampWorkClock<1.5)return;
- rampWorkClock=0;
- if(!Terrain.gradeAccessRamp(state,1/Math.max(1,10-r.steps),false,true,key)){rampRetry=60;claimRampTravel=null;exPhase="plan";exStatus="Claim access needs more fill";return;}
- r.steps++;
- if(r.steps>=10){
   r.requested=false;r.blocked=false;r.complete=Terrain.claimRampReady(state,key);if(!r.complete){r.steps=0;rampRetry=15;}
   exPhase="plan";exDelay=.2;exJob=null;exWeakScoops=0;claimRampTravel=null;exStatus=r.complete?CLAIM_NAMES[key]+" access ready — resuming mining":"Claim access needs further grading";
  }
@@ -1971,7 +2010,7 @@ function rampCrew(){
 }
 function serviceRampPriority(dt){
  const key=activeClaim(state),original=state.exAuto&&key==="original",expanded=state.exAuto&&key!=="original";
- if(rampPriorityClaim!==key){rampPriorityClaim=key;rampPriorityActive=false;rampClearJob=null;claimRampTravel=null;rampRetry=0;rampSurveyClock=0;rampWorkClock=0;}
+ if(rampPriorityClaim!==key){rampPriorityClaim=key;rampPriorityActive=false;rampClearJob=null;claimRampTravel=null;rampRetry=0;rampSurveyClock=0;}
  rampSurveyClock-=dt;
  if(expanded&&rampSurveyClock<=0){
   rampSurveyClock=2;
@@ -2002,7 +2041,7 @@ function serviceRampPriority(dt){
  }
  const crew=rampCrew();
  if(expanded)for(const v of crew){if(v.o===state.truck)v.auto=state.auto;else if(v.o===state.dozer||v.o===state.loader)v.auto=v.o.auto;}
- const blocked=crew.filter(v=>rampBlocked(v.o,east)&&!(expanded&&v.o===state.ex&&claimRampTravel?.route&&!claimRampTravel.arrived));
+ const blocked=crew.filter(v=>v.o!==state.ex&&rampBlocked(v.o,east));
  if(!blocked.length){
   rampClearJob=null;
   if(expanded){serviceClaimRampWork(dt,key);return true;}
@@ -2011,7 +2050,7 @@ function serviceRampPriority(dt){
  }
  const blocker=blocked.find(v=>v.o===rampClearJob?.o)||blocked.find(v=>v.auto&&selected!==(v.o===state.ex?"ex":v.o===state.truck?"truck":v.o===state.dozer?"dozer":v.o===state.loader?"loader":""))||blocked[0];
  const o=blocker.o;
- if(expanded&&o===state.ex)claimRampTravel=null;
+ claimRampTravel=null;
  exPhase="clearRamp";
  if(!blocker.auto||selected===(o===state.ex?"ex":o===state.truck?"truck":o===state.dozer?"dozer":o===state.loader?"loader":"")){exStatus="Ramp waiting: move "+blocker.name+" clear of the marked work area";return true;}
  exStatus="Ramp crew clearing "+blocker.name+(expanded?" from "+CLAIM_NAMES[key]+" access":east?" from east exit":" from west access");
@@ -2071,10 +2110,10 @@ function excavatorAI(dt,truckMoving){
  if(exDelay>0){exDelay-=dt;return}
  if(exPhase==="plan"){
   if(empty&&rampRetry<=0&&activeClaim(state)==="original"&&state.pitRamp?.complete&&!state.pitRamp.exit&&(state.rampRequested||state.pitRamp.exitNeeded||state.pitRamp.exitSteps)&&exitSiteClear()){
-   state.pitRamp.exitSteps??=0;exPhase="gradeExit";rampWorkClock=0;dirty=true;status("Preparing separate east exit ramp");return;
+   state.pitRamp.exitSteps??=0;exPhase="gradeExit";dirty=true;status("Preparing separate east exit ramp");return;
   }
   if(empty&&rampRetry<=0&&activeClaim(state)==="original"&&!state.pitRamp?.complete&&rampSiteClear()&&(state.rampRequested||state.pitRamp||Terrain.needsAccessRamp(state))){
-   state.pitRamp??={steps:0,complete:false};exPhase="gradeRamp";rampWorkClock=0;dirty=true;status("Preparing graded pit access");return;
+   state.pitRamp??={steps:0,complete:false};exPhase="gradeRamp";dirty=true;status("Preparing graded pit access");return;
   }
   if(!empty){exPhase="raiseLoaded";status("Lifting loaded bucket")}
   else{
@@ -2091,12 +2130,7 @@ function excavatorAI(dt,truckMoving){
  switch(exPhase){
   case "gradeExit":{
    if(!exitSiteClear()){exPhase="plan";exDelay=3;status("Waiting for equipment to clear exit site");break;}
-   rampWorkClock+=dt;status("Grading east exit ramp — "+state.pitRamp.exitSteps+"/10");
-   if(rampWorkClock<1.5)break;
-   rampWorkClock=0;
-   if(!Terrain.gradeAccessRamp(state,1/(10-state.pitRamp.exitSteps),true,true)){
-    rampRetry=60;exPhase="plan";exDelay=2;status("East exit needs more fill — west access stays open");break;
-   }
+   if(!workRamp(dt,"original",true,state.pitRamp.exitSteps))break;
    state.pitRamp.exitSteps++;dirty=true;
    if(state.pitRamp.exitSteps>=10&&!Terrain.rampGradeReady(state,true)){state.pitRamp.exitSteps=0;rampRetry=15;exPhase="plan";status("East exit needs further grading");break;}
    if(state.pitRamp.exitSteps>=10){state.pitRamp.exit=true;state.rampRequested=false;exPhase="plan";exDelay=.2;status("East exit open — one-way circulation ready");}
@@ -2104,15 +2138,10 @@ function excavatorAI(dt,truckMoving){
   }
   case "gradeRamp":{
    if(!rampSiteClear()){exPhase="plan";exDelay=3;status("Waiting for equipment to clear ramp site");break;}
-   rampWorkClock+=dt;status("Grading pit access ramp — "+state.pitRamp.steps+"/10");
-   if(rampWorkClock<1.5)break;
-   rampWorkClock=0;
-   if(!Terrain.gradeAccessRamp(state,1/(10-state.pitRamp.steps),false,true)){
-    state.rampRequested=true;rampRetry=60;exPhase="plan";exDelay=2;status("Access ramp needs more fill — continuing safe excavation");break;
-   }
+   if(!workRamp(dt,"original",false,state.pitRamp.steps))break;
    state.pitRamp.steps++;dirty=true;
    if(state.pitRamp.steps>=10&&!Terrain.rampGradeReady(state)){state.pitRamp.steps=0;rampRetry=15;exPhase="plan";status("West access needs further grading");break;}
-   if(state.pitRamp.steps>=10){state.pitRamp.complete=true;state.pitRamp.exit=Terrain.rampGradeReady(state,true);state.rampRequested=false;exJob=null;exWeakScoops=0;state.pitRamp.exitNeeded=state.auto&&!Terrain.passable(state,"original",true);if(state.pitRamp.exitNeeded&&exitSiteClear()){state.pitRamp.exitSteps??=0;exPhase="gradeExit";rampWorkClock=0;status("West entrance ready — grading east exit");}else{startFreshFace(0);exPhase="freshSearch";status("Ramp ready — seeking an interior loading bench");}}
+   if(state.pitRamp.steps>=10){state.pitRamp.complete=true;state.pitRamp.exit=Terrain.rampGradeReady(state,true);state.rampRequested=false;exJob=null;exWeakScoops=0;state.pitRamp.exitNeeded=state.auto&&!Terrain.passable(state,"original",true);if(state.pitRamp.exitNeeded&&exitSiteClear()){state.pitRamp.exitSteps??=0;exPhase="gradeExit";status("West entrance ready — grading east exit");}else{startFreshFace(0);exPhase="freshSearch";status("Ramp ready — seeking an interior loading bench");}}
    break;
   }
   case "freshSearch":{

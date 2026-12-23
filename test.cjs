@@ -657,12 +657,24 @@ let flowTime=0,flowActive=false;const hud=()=>{};
 for(let x=3;x<=7;x+=.5)for(let z=-10;z<=10;z+=.5){const c=state.surface[Landscape.id(x,z)];if(c)c.base=-2.1;}
 state.exHired=state.exAuto=state.hired=state.auto=true;selected="watch";
 let reached=false;
+const grade=Terrain.gradeAccessRamp;
+let contacts=0;
+Terrain.gradeAccessRamp=(s,f,east,borrow,key,patch)=>{
+ assert(patch,"Operator must not reshape the whole road");
+ const tooth=bucketPose(s.ex,ground(s.ex.x,s.ex.z)).tooth;
+ const x=(east?21.5:3)+(patch.first+patch.last)/4,z=(patch.lo+patch.hi-patch.cols+1)/4;
+ assert(Math.hypot(tooth.x-x,tooth.z-z)<.13&&Math.abs(tooth.y-ground(x,z))<.13);
+ assert(dist(s.ex,{x,z})<7);
+ contacts++;
+ return grade(s,f,east,borrow,key,patch);
+};
 const before=Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),0);
 for(let i=0;i<5000;i++){
  routingDeadline=performance.now()+8;driveAI(.05);excavatorAI(.05,false);unloadTruck(.05);Terrain.intake(state,.05);
- if(state.pitRamp?.complete&&state.ex.x>=11&&Math.abs(state.ex.z)<=4){reached=true;break;}
+ if(state.pitRamp?.exit&&state.ex.x>=11&&state.ex.x<=21&&Math.abs(state.ex.z)<=4){reached=true;break;}
 }
 assert(state.pitRamp?.complete&&state.pitRamp.exit,"Operator must actually grade both ramps");
+assert(contacts>=100,"Both roads must require bucket contact across every strip");
 assert(reached,"Operator must relocate inside the pit rather than circle the perimeter");
 const after=Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(state.bucket)+mass(state.load)+state.sold);
 assert(Math.abs(before-after)<1e-7);
@@ -924,7 +936,7 @@ state.exHired=state.exAuto=state.hired=state.auto=true; selected="watch";
 for(let x=10;x<=19;x+=.5)for(let z=-9;z<=4;z+=.5)state.surface[Landscape.id(x,z)].base=-1.6;
 const inv=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(state.bucket)+mass(state.load)+state.sold);
 const before=inv();
-for(let i=0;i<1000&&!state.pitRamp?.exit;i++){routingDeadline=performance.now()+8;serviceRampPriority(.05);}
+for(let i=0;i<3600&&!state.pitRamp?.exit;i++){routingDeadline=performance.now()+8;serviceRampPriority(.05);}
 assert(state.pitRamp?.complete&&state.pitRamp.exit,"Side-first quarry must receive both ramps without requesting them");
 assert(Math.abs(ground(7,0)+.8)<.05&&Math.abs(ground(15,0)+1.6)<.05&&Math.abs(ground(25,0)+.8)<.05);
 assert(Math.abs(inv()-before)<1e-7);
@@ -946,7 +958,7 @@ state.pitRamp={steps:10,complete:true,exitSteps:10,exit:true};
 for(let x=4;x<=6;x+=.5)for(let z=-2;z<=2;z+=.5){let c=state.surface[Landscape.id(x,z)];c.base=-2.4;c.dirt=0;c.ore=0;}
 const inv=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(state.bucket)+mass(state.load)+state.sold);
 const before=inv();
-for(let i=0;i<1200;i++){routingDeadline=performance.now()+8;serviceRampPriority(.05);}
+for(let i=0;i<3600;i++){routingDeadline=performance.now()+8;serviceRampPriority(.05);}
 assert(Math.abs(ground(5,0)+.4)<.05,"Saved finished flag must not mask a damaged west ramp");
 assert(state.pitRamp.complete&&state.pitRamp.exit);
 assert(Math.abs(inv()-before)<1e-7);
@@ -1252,9 +1264,9 @@ console.log("Production check names missing operators, hopper backlogs, idle exc
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
  assert.equal(html.split("<script").length-1,4);
- assert(html.includes('<script src="game.js?v=86"></script>'));
- assert(html.includes('<script src="terrain.js?v=86"></script>'));
- assert(html.includes('<script src="landscape.js?v=86"></script>'));
+ assert(html.includes('<script src="game.js?v=87"></script>'));
+ assert(html.includes('<script src="terrain.js?v=87"></script>'));
+ assert(html.includes('<script src="landscape.js?v=87"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
  for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalList","productionNow","prodStatus","prodDetail","prodAction","sitePanel","panelToggle","panelMain","speed","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
@@ -1262,7 +1274,7 @@ console.log("Production check names missing operators, hopper backlogs, idle exc
  assert.match(html,/\.panel\{max-width:248px/);assert.match(html,/\.panel\.collapsed #panelMain\{display:none\}/);
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
- assert(html.includes("BUILD 86"));
+ assert(html.includes("BUILD 87"));
  console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
 }
 
@@ -1299,7 +1311,7 @@ console.log("Old saves retain worked access and discard unbuilt road flags.");
    `);
   run(assert,local,action);
   if(action!=='cancel'){
-   stale.state.cash=77777;stale.save(false); // stale Build 86 tab
+   stale.state.cash=77777;stale.save(false); // stale Build 87 tab
    local.setItem('living-mine-v1',JSON.stringify({...stale.state,cash:99999})); // earlier Build 85 tab
   }
   const newCareer=open();
