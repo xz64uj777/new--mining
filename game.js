@@ -507,7 +507,7 @@ function hopperBacklog(s){
  for(let i=-49;i<=-33;i++)for(let j=17;j<=27;j++){
   const x=i/2,z=j/2,c=s.surface[Landscape.id(x,z)];
   if(!c||typeof c.dirt!=="number")continue;
-  if((Math.abs(x+23.25)<=1.65&&Math.abs(z-11)<=2.15)||(x>=-21.5&&x<=-16.5&&Math.abs(z-11)<=2.5))total+=Terrain.mass(c);
+  if(Terrain.intakeZone(x,z))total+=Terrain.mass(c);
  }
  return total;
 }
@@ -3204,7 +3204,11 @@ function dozerWork(d,travel,automatic=false){
 // Loader retrieves loose spoil from the dozer's eastern staging edge, including material left just inside the claim.
 let stockAreaCache={key:null,areas:[]};
 function stockAreas(){const key=[state.northClaim,state.southClaim,state.separateClaims?.northClaim,state.separateClaims?.southClaim].join(":");if(stockAreaCache.key!==key){stockAreaCache={key,areas:["original","northClaim","southClaim"].filter(k=>claimOwned(state,k)).map(k=>{const b=claimBounds(state,k);return [21.5,29.5,b.z0,b.z1,false];})};}return stockAreaCache.areas;}
-function stockCell(k){const {x,z}=Landscape.coords(k);return (!!(state.pitRamp||state.claimRamps)&&Terrain.rampStock(x,z))||!Terrain.protectedRamp(state,x,z)&&stockAreas().some(([x0,x1,z0,z1])=>x>=x0&&x<=x1&&z>=z0&&z<=z1);}
+// Only loose material outside the live receiving cells needs loader assistance.
+function yardSpill(x,z){
+ return x>=-30&&x<=-15&&z>=7&&z<=15&&!Terrain.intakeZone(x,z);
+}
+function stockCell(k){const {x,z}=Landscape.coords(k);return yardSpill(x,z)||(!!(state.pitRamp||state.claimRamps)&&Terrain.rampStock(x,z))||!Terrain.protectedRamp(state,x,z)&&stockAreas().some(([x0,x1,z0,z1])=>x>=x0&&x<=x1&&z>=z0&&z<=z1);}
 
 function stockNear(p){
  let total=0;
@@ -3244,15 +3248,20 @@ function loaderAI(dt){
    }
   }else{
    const areas=stockAreas().slice();
+   areas.push([-30,-15,7,15,true,true]);
    if(state.pitRamp||state.claimRamps)areas.push([-12,-3,18,25,true]);
-   for(const [x0,x1,z0,z1,west] of areas)for(let x=x0;x<=x1;x+=.5)for(let z=z0;z<=z1;z+=.5){
+   for(const [x0,x1,z0,z1,west,spill] of areas)for(let x=x0;x<=x1;x+=.5)for(let z=z0;z<=z1;z+=.5){
+    if(spill){
+     const cell=state.surface[Landscape.id(x,z)];
+     if(!cell||mass(cell)<1e-8||!yardSpill(x,z))continue;
+    }
     const p={x,z},amount=stockNear(p);if(amount<.035)continue;
     for(const yaw of (west?[0,Math.PI,Math.PI/2,-Math.PI/2]:[-Math.PI/2,-Math.PI/4,-3*Math.PI/4,0,Math.PI])){
      const q=stand(p,yaw,-.55,.1);
      if((!west&&q.x<23)||!withinTravelBounds(q.x,q.z)||!clear(q))continue;
      const h=ground(q.x,q.z);
      if(h<=-3||h-Terrain.sample(state,q.x,q.z,true)>.55||[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dz])=>Math.abs(ground(q.x+dx,q.z+dz)-h)>.7))continue;
-     choices.push({q,p,score:Math.min(loaderCapacity(state),amount)*4-dist(o,q)*.12+(yaw===-Math.PI/2?.5:0),kind:"scoop"});
+     choices.push({q,p,spill,score:(spill?10:0)+Math.min(loaderCapacity(state),amount)*4-dist(o,q)*.12+(yaw===-Math.PI/2?.5:0),kind:"scoop"});
     }
    }
   }
@@ -3295,7 +3304,7 @@ function loaderAI(dt){
  if(!clear(o)){retry("Waiting for nearby equipment");return;}
  if(!turn(j.q.yaw))return;
  if(j.kind==="scoop"){
-  loaderStatus="Scooping side stockpile";
+  loaderStatus=j.spill?"Cleaning conveyor spill":"Scooping side stockpile";
   if(j.phase==="work"&&!pose(-.55,.1))return;
   j.phase="scoop";
   const p=loaderPose(o);

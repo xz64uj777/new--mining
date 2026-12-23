@@ -395,6 +395,25 @@ assert(Math.abs(inventory()-before)<1e-6);
 console.log("Ten-minute combined fleet:",state.sold.toFixed(1),"tonnes delivered;",state.dozer.completed.length,"dozer strips;",allHaulers(state).length,"trucks. Material conserved.");
 `)(assert);
 
+// Conveyor spills outside intake need a physical loader trip.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function withinTravelBounds','function requestRecovery')+
+ section('function loaderHaulerPhase','function tick(dt)')+
+ section('function loaderPose','function updateLoader')+`
+const document={getElementById:()=>({})},fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11};
+state.cash=40000;buyLoader(state);state.loader.auto=state.loader.hired=true;selected="watch";
+Object.assign(state.loader,{x:-26,z:4,yaw:0});
+assert(!stockCell(Landscape.id(-19,11))&&!stockCell(Landscape.id(-23,11)));
+const k=Landscape.id(-26,9);
+state.surface[k]={base:0,dirt:1,ore:1,gravel:0};
+assert.equal(Terrain.intake(state,1),0);
+for(let i=0;i<1400&&state.sold<1.999;i++){
+ routingDeadline=performance.now()+8;loaderAI(.05);Terrain.intake(state,.05);
+}
+assert(state.sold>1.999,loaderStatus);
+assert(Math.abs(state.sold+mass(state.loader.cargo)+Object.values(state.surface).reduce((n,c)=>n+mass(c),0)-2)<1e-6);
+console.log("Loader recovered conveyor spill and conserved two tonnes.");
+`)(assert);
 // A resumed career can have spoil just inside the claim and its truck already assigned to the corner.
 new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
  section('function ground(', '\n')+section('function withinTravelBounds','function requestRecovery')+
@@ -1490,9 +1509,9 @@ console.log("Weather and time: clear, overcast, rain and fog cycle; day/night, h
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
  assert.equal(html.split("<script").length-1,4);
- assert(html.includes('<script src="game.js?v=95"></script>'));
- assert(html.includes('<script src="terrain.js?v=95"></script>'));
- assert(html.includes('<script src="landscape.js?v=95"></script>'));
+ assert(html.includes('<script src="game.js?v=96"></script>'));
+ assert(html.includes('<script src="terrain.js?v=96"></script>'));
+ assert(html.includes('<script src="landscape.js?v=96"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
  for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalDistance","goalList","productionNow","prodStatus","prodDetail","prodAction","sitePanel","panelToggle","panelMain","speed","sound","minimap","minimapBox","minimapView","offlinePanel","offlineText","offlineClose","downloadSave","importFile","saveFile","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
@@ -1506,7 +1525,7 @@ console.log("Weather and time: clear, overcast, rain and fog cycle; day/night, h
  assert.match(html,/#minimapBox\{[^}]*position:absolute/);assert.match(html,/#minimap\{[^}]*width:172px/);
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
- assert(html.includes("BUILD 95"));
+ assert(html.includes("BUILD 96"));
  console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
 }
 

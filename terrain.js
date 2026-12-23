@@ -379,6 +379,11 @@ const Terrain=(()=>{
   if(s.shift){s.shift.cash+=got*goldPrice;s.shift.gold+=got;}
   return n;
  }
+ function intakeZone(x,z){
+  if(Math.abs(x+23.25)<=1.65&&Math.abs(z-11)<=2.15)return "throat";
+  if(x>=-21.5&&x<=-16.5&&Math.abs(z-11)<=2.5)return "apron";
+  return null;
+ }
  function intake(s,dt){
   if(!(dt>0))return 0;
   // Full speed at the grizzly; slow feed from the receiving apron.
@@ -386,8 +391,8 @@ const Terrain=(()=>{
   for(let i=-49;i<=-33;i++)for(let j=17;j<=27;j++){
    const c=s.surface[id(i/2,j/2)];if(!c||mass(c)<=0)continue;
    const x=i/2,z=j/2;
-   if(Math.abs(x+23.25)<=1.65&&Math.abs(z-11)<=2.15)throat.push(c);
-   else if(x>=-21.5&&x<=-16.5&&Math.abs(z-11)<=2.5)apron.push(c);
+   const zone=intakeZone(x,z);if(zone==="throat")throat.push(c);
+   else if(zone==="apron")apron.push(c);
   }
   function feed(cells,rate){
    const total=cells.reduce((sum,c)=>sum+mass(c),0);
@@ -416,6 +421,6 @@ const Terrain=(()=>{
   if(mass(cargo)>0)revision++;
   return cargo;
  }
- return {surfaceColor,passable,claimRampGeometry,claimRampReady,protectedRamp,rampFootprint,exitFootprint,rampStock,rampLevel,needsAccessRamp,rampGradeReady,validateRampFlags,gradeAccessRamp,onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
+ return {surfaceColor,passable,claimRampGeometry,claimRampReady,protectedRamp,rampFootprint,exitFootprint,rampStock,rampLevel,needsAccessRamp,rampGradeReady,validateRampFlags,gradeAccessRamp,onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,intakeZone,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
 })();
 
