@@ -989,6 +989,9 @@ function applyEnvironment(force=false){
  const env=environmentFor(state),key=env.weather+"|"+Math.floor(env.hour*2)+"|"+env.phase;
  if(!force&&key===environmentKey)return;environmentKey=key;
  const day=env.day,w=env.weather,lightMod=w==="overcast"?.78:w==="rain"?.58:w==="fog"?.7:1;
+ workLightLevel=clamp(env.night*1.5,0,1);
+ lamp.emissiveColor.set(workLightLevel,.94*workLightLevel,.72*workLightLevel);
+ for(const light of workLights){light.intensity=workLightLevel*(light.metadata?.nightPower??3);light.setEnabled(workLightLevel>0);}
  const base=w==="rain"?[.58,.65,.70]:w==="overcast"?[.66,.71,.74]:w==="fog"?[.78,.81,.82]:[.80,.84,.84];
  const bright=.28+.72*day,fog=[base[0]*bright,base[1]*bright,Math.min(1,base[2]*bright+(1-day)*.05)];
  scene.clearColor=new B.Color4(fog[0],fog[1],fog[2],1);scene.fogColor=new B.Color3(fog[0],fog[1],fog[2]);
@@ -1221,6 +1224,35 @@ const crownSource=B.MeshBuilder.CreateCylinder("tree crown",{diameterTop:.05,dia
 const refreshTerrain=Terrain.render(B,scene,state);
 
 
+// One shadow-free cone per vehicle. Only the terrain needs the extra light slots.
+const workLights=[],litGround=scene.getMeshByName("terrain");
+let workLightLevel=0;
+litGround.material.maxSimultaneousLights=2+MAX_HAULERS+3+2;
+function workLight(parent,y,z){
+ const light=new B.SpotLight("work beam",V(0,y,z),V(0,-.4,1).normalize(),1.12,2,scene);
+ light.parent=parent;
+ light.includedOnlyMeshes=[litGround];
+ light.diffuse=new B.Color3(1,.94,.76);
+ light.range=13;
+ light.intensity=3*workLightLevel;light.setEnabled(workLightLevel>0);
+ workLights.push(light);
+}
+// Short, warm pools around the equipment leave the road dark.
+function yardLamp(x,z,dx,dz){
+ const fixtures=scene.meshes.filter(m=>m===litGround||Math.hypot(m.position.x-x,m.position.z-z)<7);
+ box("yard mast",.12,5,.12,x,2.5,z,steel);
+ box("yard hood",.75,.2,.48,x,5,z,dark);
+ box("yard bulb",.64,.1,.4,x,4.86,z,lamp);
+ const light=new B.SpotLight("yard pool",V(x,4.8,z),V(dx,-4.8,dz).normalize(),1.18,2,scene);
+ light.includedOnlyMeshes=fixtures;
+ light.diffuse=new B.Color3(1,.76,.46);
+ light.range=8;
+ light.metadata={nightPower:1.45};
+ light.setEnabled(false);
+ workLights.push(light);
+}
+yardLamp(-24.8,8.7,2,2);
+yardLamp(-28.4,11.47,-2.6,2.4);
 const exRoot=new B.TransformNode("Excavator 01",scene);
 for(const x of [-.93,.93]){box("track",.6,.64,2.9,x,.38,0,dark,exRoot);for(let z=-1;z<=1;z+=.5)box("track tread",.62,.12,.13,x,.73,z,steel,exRoot)}
 box("underbody",1.6,.45,2.5,0,.72,0,steel,exRoot);
@@ -1228,6 +1260,7 @@ const upper=new B.TransformNode("turret",scene);upper.parent=exRoot;upper.positi
 box("engine",1.8,1,1.65,0,.55,-.35,gold,upper);box("counterweight",1.9,.85,.7,0,.45,-1.15,gold,upper);box("cab",.78,1.35,1.2,-.54,.94,.49,dark,upper);box("windshield",.72,.86,.035,-.54,1.12,1.10,glass,upper);
 box("cab roof",.88,.12,1.32,-.54,1.68,.49,gold,upper);box("cab side glass",.035,.62,.72,-.94,1.1,.5,glass,upper);
 box("exhaust stack",.14,.62,.14,.62,1.36,-.86,steel,upper);box("beacon",.16,.2,.16,-.54,1.86,.32,beacon,upper);
+workLight(upper,1.1,.6);
 for(const x of [-.5,.5])box("boom lamp",.18,.14,.1,x,.95,.52,lamp,upper);
 const dozerRoot=new B.TransformNode("Bulldozer 01",scene);
  for(const x of [-1.15,1.15]){box("dozer track",.72,.75,3.6,x,.43,0,dark,dozerRoot);for(let z=-1.55;z<=1.56;z+=.35)box("dozer tread",.75,.10,.17,x,.81,z,steel,dozerRoot);for(const z of [-1.2,1.2]){const w=cyl("dozer sprocket",.64,.75,x,.45,z,steel,dozerRoot);w.rotation.z=Math.PI/2}}
@@ -1240,6 +1273,8 @@ const dozerRoot=new B.TransformNode("Bulldozer 01",scene);
  bladeRoot.position.y=Math.max(d.blade,floor-dozerRoot.position.y);ripperRoot.position.y=.35-d.ripper;for(const a of bladeArms)beam(a.m,V(a.x,.82,.65),V(a.x,.35+bladeRoot.position.y,2.38));for(const a of ripperArms)beam(a.m,V(a.x,.87,-1.35),V(a.x,1.11-d.ripper,-2.05))}
  const fleetPaint=[gold,mat("hauler 02 paint","#d37f32"),mat("hauler 03 paint","#7c9d65")],minePaint=mat("mining truck paint","#dbad4f"),fleetModels=new Map();
 const loaderRoot=new B.TransformNode("Wheel loader",scene);
+workLight(dozerRoot,1.65,1.6);
+workLight(loaderRoot,1.3,1.9);
  box("loader chassis",2.5,.7,3.7,0,.95,0,gold,loaderRoot);
  box("loader counterweight",2.35,1.1,1.4,0,1.35,-1.05,gold,loaderRoot);
  box("loader cab",1.45,1.3,1.3,0,2.05,-.05,gold,loaderRoot);
@@ -1341,6 +1376,7 @@ const gate=new B.TransformNode("tailgate hinge",scene);gate.parent=bedRoot;gate.
 const pile=box("cargo",mining?2.25:1.99,mining?.75:.6,2.5,0,.25,1.38,earth,bedRoot);
 const hoist=box("hydraulic hoist",.22,1,.22,0,0,0,steel,truckRoot);
 
+ workLight(truckRoot,1.35,2.55);
  return {truckRoot,bedRoot,gate,pile,hoist};
 }
 function updateHaulerModel(v){
@@ -1932,7 +1968,7 @@ $("dealerClose").onclick=()=>$("dealerPanel").close();
     const current=assigned===k,card=document.createElement("div");card.className="crew-card"+(current?" current":"");
     const row=document.createElement("div");row.className="crew-row";
     const title=document.createElement("b"),btn=document.createElement("button");
-    title.textContent=CLAIM_NAMES[k];btn.textContent=q.restored?"Restored":current?"Assigned":"Assign crew";btn.disabled=current||!!q.restored;
+    title.textContent=CLAIM_NAMES[k];btn.textContent=q.restored?"Restored":current?"Assigned":k==="goldClaim"?"Assign sluice duty":"Assign crew";btn.disabled=current||!!q.restored;
     btn.onclick=()=>{if(k!==activeClaim(state)){changeWorkClaim(k);refreshCrews(true);}};
     row.append(title,btn);
     const meter=document.createElement("div"),fill=document.createElement("span");
