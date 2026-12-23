@@ -1329,7 +1329,15 @@ function followProductionHint(){
  });
 }
 $("prodAction").onclick=followProductionHint;
-$("panelToggle").onclick=()=>{const collapsed=$("sitePanel").classList.toggle("collapsed");$("panelToggle").textContent=collapsed?"Show":"Hide";$("panelToggle").setAttribute("aria-expanded",String(!collapsed));};
+const compactWindow=matchMedia("(max-width:720px), (max-height:620px)");
+function showWorkOrder(open){
+ $("sitePanel").classList.toggle("collapsed",!open);
+ $("panelToggle").textContent=open?"Hide":"Show";
+ $("panelToggle").setAttribute("aria-expanded",String(open));
+}
+showWorkOrder(!compactWindow.matches);
+compactWindow.addEventListener("change",()=>showWorkOrder(!compactWindow.matches));
+$("panelToggle").onclick=()=>showWorkOrder($("sitePanel").classList.contains("collapsed"));
 function openGuide(){$("guidePanel").showModal();refreshGoals();}
 $("guide").onclick=()=>{resetTouch();keys.clear();held.clear();openGuide();};
 $("guideClose").onclick=()=>$("guidePanel").close();
@@ -2482,6 +2490,9 @@ function renderFrame(){
  materialFx?.update(dt*gameSpeed);
  const now=performance.now();if(!menuOpen()||now-lastSceneRender>=1000/15){updateModels();scene.render();lastSceneRender=now;}
 }
-engine.runRenderLoop(renderFrame);window.addEventListener("resize",()=>engine.resize());window.addEventListener("pagehide",()=>{if(dirty)save(false)});
+engine.runRenderLoop(renderFrame);const resizeWorld=()=>engine.resize();
+window.addEventListener("resize",resizeWorld);
+if(window.ResizeObserver)new ResizeObserver(resizeWorld).observe(canvas);
+window.addEventListener("pagehide",()=>{if(dirty)save(false)});
 }
 try{start()}catch(e){$("error").style.display="block";$("error").textContent="Unable to start 3D renderer: "+e.message;console.error(e)}

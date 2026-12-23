@@ -1264,9 +1264,9 @@ console.log("Production check names missing operators, hopper backlogs, idle exc
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
  assert.equal(html.split("<script").length-1,4);
- assert(html.includes('<script src="game.js?v=87"></script>'));
- assert(html.includes('<script src="terrain.js?v=87"></script>'));
- assert(html.includes('<script src="landscape.js?v=87"></script>'));
+ assert(html.includes('<script src="game.js?v=88"></script>'));
+ assert(html.includes('<script src="terrain.js?v=88"></script>'));
+ assert(html.includes('<script src="landscape.js?v=88"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
  for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalList","productionNow","prodStatus","prodDetail","prodAction","sitePanel","panelToggle","panelMain","speed","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
@@ -1274,7 +1274,7 @@ console.log("Production check names missing operators, hopper backlogs, idle exc
  assert.match(html,/\.panel\{max-width:248px/);assert.match(html,/\.panel\.collapsed #panelMain\{display:none\}/);
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
- assert(html.includes("BUILD 87"));
+ assert(html.includes("BUILD 88"));
  console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
 }
 
@@ -1311,7 +1311,7 @@ console.log("Old saves retain worked access and discard unbuilt road flags.");
    `);
   run(assert,local,action);
   if(action!=='cancel'){
-   stale.state.cash=77777;stale.save(false); // stale Build 87 tab
+   stale.state.cash=77777;stale.save(false); // stale Build 88 tab
    local.setItem('living-mine-v1',JSON.stringify({...stale.state,cash:99999})); // earlier Build 85 tab
   }
   const newCareer=open();
