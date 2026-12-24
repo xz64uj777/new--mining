@@ -256,7 +256,7 @@ const Terrain=(()=>{
   }
   revision++;return total;
  }
- function rip(s,p,depth,travel,allowed=()=>true){
+ function rip(s,p,depth,travel,allowed=()=>true,finish=false){
   if(depth<=0||travel<=0)return 0;
   const targets=cells(p,1.35,allowed).filter(({k})=>{
    const c=s.surface[k];return c&&c.iron!==undefined&&c.base>-3;
@@ -265,7 +265,7 @@ const Terrain=(()=>{
   let total=0;
   for(const {k,w} of targets){
    const c=s.surface[k],loose=mass(c);
-   const n=Math.max(0,Math.min((c.base+3)*unit,depth*unit-loose,2.8*travel*w/weight));
+   const n=Math.max(0,Math.min((finish&&c.surveyHeight?Math.max(0,c.base):c.base+3)*unit,depth*unit-loose,2.8*travel*w/weight));
    if(n<=1e-9)continue;
    add(c,nativeCargo(c,n));c.base-=n/unit;c.loosened=true;total+=n;
   }
@@ -418,18 +418,21 @@ const Terrain=(()=>{
   if(n>0)revision++;
   return n;
  }
- // Wheel loader recovers loose stock without cutting native ground.
- function scoopLoose(s,p,r,limit,allowed=()=>true){
+ // A loader may shave raised topsoil, never the underlying ore bed.
+ function scoopLoose(s,p,r,limit,allowed=()=>true,hills=false){
   const cargo={dirt:0,ore:0};
   if(!(limit>0))return cargo;
   const targets=[];
-  brush(p,r,(k,d)=>{const c=s.surface[k];if(c&&mass(c)>0&&allowed(k))targets.push({c,d})});
+  brush(p,r,(k,d)=>{const c=s.surface[k];if(c&&(mass(c)>0||hills&&c.surveyHeight&&c.base>0)&&allowed(k))targets.push({c,d})});
   targets.sort((a,b)=>a.d-b.d);
   for(const {c} of targets){
    const room=limit-mass(cargo);if(room<=1e-10)break;
-   const loose=mass(c),n=Math.min(loose,room);
-   if(n<=1e-10)continue;
-   add(cargo,take(c,n));
+   const n=Math.min(mass(c),room);
+   if(n>0)add(cargo,take(c,n));
+   if(hills&&c.surveyHeight&&c.base>0){
+    const soil=Math.min(c.base*unit,room-n);
+    c.base-=soil/unit;cargo.dirt+=soil;s.dug+=soil;
+   }
   }
   if(mass(cargo)>0)revision++;
   return cargo;

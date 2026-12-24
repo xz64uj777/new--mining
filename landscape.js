@@ -27,6 +27,7 @@ const Landscape=(()=>{
   return -.9*(tier(9,10.5,5.8)+tier(5,6.5,3.2));
  }
  // Low grassy shoulders taper to level haul lanes. Peaks stay outside the grid.
+ let basin=false;
  function survey(x,z){
   const outside=smooth(Math.max((Math.abs(x)-halfX)/10,(Math.abs(z)-halfZ)/10));
   const peak=(cx,cz,r)=>Math.max(0,1-Math.hypot(x-cx,z-cz)/r);
@@ -38,6 +39,11 @@ const Landscape=(()=>{
   // Broad irregular swells taper out before the yard, haul road and stockpile.
   const field=smooth((x-3)/5)*smooth((24-x)/5)*smooth((12-Math.abs(z))/4);
   h+=field*(.14*Math.sin(.34*x+.17*z)+.095*Math.cos(.51*z-.19*x)+.04*Math.sin(.8*x-.36*z));
+  if(basin){
+   const rim=smooth((Math.abs(z)-33)/8)+smooth((-x-40)/10)+smooth((x-57)/10);
+   h=field*(.28*Math.sin(.28*x+.18*z)+.14*Math.cos(.41*z))+.48*mound(13,15,8,4)
+    +rim*(1.9+1.15*Math.sin(x*.22+z*.12))+outside*(.44*ridge+15*peak(-55,21,18)+11*peak(20,-49,20));
+  }
   const haul=(x>=-30&&x<=7&&Math.abs(z-11)<=2.25)||
    (x>=-39&&x<=57&&Math.abs(z)>=20&&Math.abs(z)<=23)||(x>=-39&&x<=57&&Math.abs(z)>=30&&Math.abs(z)<=34&&(x<3||x>30))||(x>=-39&&x<3&&Math.abs(z)>=21&&Math.abs(z)<=34)||
    (x>=40&&x<=57&&Math.abs(z)<=34)||(x>=34&&x<40&&Math.abs(z)<=27);
@@ -56,6 +62,16 @@ const Landscape=(()=>{
   // Pale dry creek bed curls through the western meadow.
   const creek=zone(-halfX,-42,-24,24,2)*smooth(1-Math.abs(x+49+2.4*Math.sin(z*.42))/.95);
   if(creek>0)color=blend(color,[.72,.70,.62],creek*.7);
+  if(basin){
+   const bank=Math.abs(x+49+3.6*Math.sin(z*.17));
+   color=blend(color,[.40,.47,.35],.37+.17*Math.cos(.18*x+.21*z));
+   if(x<-40){
+    color=blend(color,[.75,.71,.58],smooth((5-bank)/2));
+    color=blend(color,[.13,.39,.46],smooth((3.6-bank)/.8));
+    h*=smooth((bank-3.8)/2);
+   }
+   if(h>7)color=blend(color,[.91,.94,.96],smooth((h-7)/3));
+  }
   if(h>12)color=[.74,.79,.83];else if(h>4)color=blend([.47,.51,.52],[.64,.69,.72],smooth((h-4)/8));
   else if(h>1.2)color=blend(color,[.48,.52,.50],smooth((h-1.2)/2.8)*.5);
   const hazeOutside=smooth(Math.max((Math.abs(x)-halfX)/12,(Math.abs(z)-halfZ)/12));
@@ -63,10 +79,13 @@ const Landscape=(()=>{
   const grain2=.03*Math.sin(x*7.13+z*5.71)*Math.cos(z*2.37-x*3.19);
   return {h,haul,color:[...color.map(v=>v+grain+grain2),1]};
  }
- for(let z=-halfZ;z<=halfZ;z+=.5)for(let x=-halfX;x<=halfX;x+=.5){
+ function fillSurvey(){for(let z=-halfZ;z<=halfZ;z+=.5)for(let x=-halfX;x<=halfX;x+=.5){
   const k=id(x,z),q=survey(x,z);
   elevation[k]=q.h;road[k]=+q.haul;tint[k]=q.color;
  }
+ }
+ fillSurvey();
+ function useBasin(){if(!basin){basin=true;fillSurvey();}}
  // Match every boundary vertex, then use coarse rings out to the fog.
  function horizon(B,scene,material){
   const edge=[];
@@ -98,5 +117,5 @@ const Landscape=(()=>{
   data.applyToMesh(mesh);
   mesh.material=material;mesh.isPickable=false;mesh.freezeWorldMatrix();
  }
- return {oldRoadDatum,elevation,road,tint,horizon,id,coords,halfX,halfZ};
+ return {useBasin,oldRoadDatum,elevation,road,tint,horizon,id,coords,halfX,halfZ};
 })();

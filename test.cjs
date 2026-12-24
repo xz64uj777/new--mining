@@ -460,6 +460,47 @@ console.log("delivered",state.sold,loaderStatus,dozerStatus);
 assert(state.sold>.1);assert(Math.abs(before-total())<1e-6);
 `)(assert);
 
+// Paid site transfer keeps excavations, hills, and shared cargo through export and return.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+state.cash=100000;buyLoader(state);buyNorthClaim(state);state.load.ore=3;
+const k=Landscape.id(9,0);state.surface[k].base=-1.5;
+const basin=travelCareer(state);Landscape.useBasin();
+assert.equal(basin.cash,state.cash-25000);assert(!basin.northClaim);assert(basin.loader);
+const peak=Landscape.id(12,-5),h=basin.surface[peak].base;assert(h>2);
+const before=claimSurvey(basin,"original").available;
+const cut=Terrain.scoopLoose(basin,{x:12,z:-5},1.15,3,undefined,true);
+assert.equal(cut.dirt,3);assert(basin.surface[peak].base<h&&basin.surface[peak].base>=0);
+assert(Math.abs(before-claimSurvey(basin,"original").available-3)<1e-6);
+Terrain.add(basin.loader.cargo,cut);
+const home=travelCareer(parseSave(JSON.stringify(basin)));
+assert(home.northClaim&&home.surface[k].base===-1.5&&home.load.ore===3&&home.loader.cargo.dirt===3);
+const again=travelCareer(home);
+assert.equal(again.cash,basin.cash);assert.equal(again.surface[peak].base,basin.surface[peak].base);
+console.log("Willow Basin round trip and hillside mass balance passed.");
+`)(assert);
+
+// Topsoil pickup uses a company truck and pays once, only on departure.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function withinTravelBounds','function requestRecovery')+
+ section('function loaderHaulerPhase','function tick(dt)')+
+ section('function loaderPose','function updateLoader')+`
+const document={getElementById:()=>({})},fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11};
+state.cash=100000;buyLoader(state);purchaseHauler(state);
+state=travelCareer(state);Landscape.useBasin();
+const v=state.parkedHaulers[0];v.hired=true;v.load.dirt=8;state.resale=true;queueDelivery(v);
+const startCash=state.cash;
+for(let i=0;i<900;i++){routingDeadline=performance.now()+8;backgroundDrive(.05);}
+assert.equal(haulStop(state,{}, {dirt:1,ore:1},approachPad),approachPad);
+assert(Math.abs(yardTons(state)-8)<1e-5);assert.equal(state.cash,startCash);
+assert(requestBuyer(state));selected="watch";state.loader.hired=state.loader.auto=true;
+for(let i=0;i<4000&&state.buyer;i++){
+ routingDeadline=performance.now()+8;buyerStep(state,.05);loaderAI(.05);
+ if(state.buyer)assert.equal(state.cash,startCash);
+}
+console.log(state.cash-startCash,state.sold,yardTons(state),state.buyer?.phase,loaderStatus);
+assert(!state.buyer);assert(Math.abs(state.cash-startCash-256)<.4);
+`)(assert);
+
 // Conveyor spills outside intake need a physical loader trip.
 new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
  section('function ground(', '\n')+section('function withinTravelBounds','function requestRecovery')+
@@ -935,7 +976,7 @@ console.log("Claim survey reads saved native depth; truck ledger tracks actual d
 new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
  `
 const nodes=new Map();
-function node(){return {children:[],style:{},attrs:{},open:false,disabled:false,textContent:"",
+function node(){return {dataset:{},children:[],style:{},attrs:{},open:false,disabled:false,textContent:"",
  append(...v){this.children.push(...v)},replaceChildren(...v){this.children=v},setAttribute(k,v){this.attrs[k]=v},
  showModal(){this.open=true},close(){this.open=false},click(){this.onclick?.()}}}
 const document={createElement:node,getElementById(id){if(!nodes.has(id))nodes.set(id,node());return nodes.get(id)}};
@@ -1664,9 +1705,9 @@ console.log("Weather and time: clear, overcast, rain and fog cycle; forecast cou
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
  assert.equal(html.split("<script").length-1,4);
- assert(html.includes('<script src="game.js?v=102"></script>'));
- assert(html.includes('<script src="terrain.js?v=102"></script>'));
- assert(html.includes('<script src="landscape.js?v=102"></script>'));
+ assert(html.includes('<script src="game.js?v=103"></script>'));
+ assert(html.includes('<script src="terrain.js?v=103"></script>'));
+ assert(html.includes('<script src="landscape.js?v=103"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
  for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalDistance","goalList","productionNow","prodStatus","prodDetail","prodAction","sitePanel","panelToggle","panelMain","speed","sound","minimap","minimapBox","minimapView","offlinePanel","offlineText","offlineClose","downloadSave","importFile","saveFile","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
@@ -1680,7 +1721,7 @@ console.log("Weather and time: clear, overcast, rain and fog cycle; forecast cou
  assert.match(html,/#minimapBox\{[^}]*position:absolute/);assert.match(html,/#minimap\{[^}]*width:172px/);
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
- assert(html.includes("BUILD 102"));
+ assert(html.includes("BUILD 103"));
  assert(js.includes("Assign gold mining crew")&&html.includes("sluice recovers gold automatically"));
  console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
 }
