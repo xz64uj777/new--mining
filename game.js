@@ -2111,7 +2111,7 @@ $("dealerClose").onclick=()=>$("dealerPanel").close();
     const current=assigned===k,card=document.createElement("div");card.className="crew-card"+(current?" current":"");
     const row=document.createElement("div");row.className="crew-row";
     const title=document.createElement("b"),btn=document.createElement("button");
-    title.textContent=CLAIM_NAMES[k];btn.textContent=q.restored?"Restored":current?"Assigned":goldSite(k)?"Assign sluice duty":"Assign crew";btn.disabled=current||!!q.restored;
+    title.textContent=CLAIM_NAMES[k];btn.textContent=q.restored?"Restored":current?"Assigned":goldSite(k)?"Assign gold mining crew":"Assign crew";btn.disabled=current||!!q.restored;
     btn.onclick=()=>{if(k!==activeClaim(state)){changeWorkClaim(k);refreshCrews(true);}};
     row.append(title,btn);
     const meter=document.createElement("div"),fill=document.createElement("span");

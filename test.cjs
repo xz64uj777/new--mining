@@ -1591,9 +1591,9 @@ console.log("Weather and time: clear, overcast, rain and fog cycle; day/night, h
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
  assert.equal(html.split("<script").length-1,4);
- assert(html.includes('<script src="game.js?v=100"></script>'));
- assert(html.includes('<script src="terrain.js?v=100"></script>'));
- assert(html.includes('<script src="landscape.js?v=100"></script>'));
+ assert(html.includes('<script src="game.js?v=101"></script>'));
+ assert(html.includes('<script src="terrain.js?v=101"></script>'));
+ assert(html.includes('<script src="landscape.js?v=101"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
  for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalDistance","goalList","productionNow","prodStatus","prodDetail","prodAction","sitePanel","panelToggle","panelMain","speed","sound","minimap","minimapBox","minimapView","offlinePanel","offlineText","offlineClose","downloadSave","importFile","saveFile","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
@@ -1607,7 +1607,8 @@ console.log("Weather and time: clear, overcast, rain and fog cycle; day/night, h
  assert.match(html,/#minimapBox\{[^}]*position:absolute/);assert.match(html,/#minimap\{[^}]*width:172px/);
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
- assert(html.includes("BUILD 100"));
+ assert(html.includes("BUILD 101"));
+ assert(js.includes("Assign gold mining crew")&&html.includes("sluice recovers gold automatically"));
  console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
 }
 
