@@ -916,6 +916,8 @@ state.hired=state.auto=state.exHired=state.exAuto=state.loader.hired=state.loade
 const v=state.parkedHaulers[0];v.hired=true;v.job={phase:"toSale"};state.load={dirt:2,ore:0};
 recordHaulDelivery(state,v.id,10,240);
 $("crews").click();assert($("crewPanel").open);assert.equal($("crewHired").textContent,"4");
+const roadCard=$("roadCard").children[0];assert(roadCard.children[1].textContent.includes("Overcast in 1:30"));
+state.worldClock=50;refreshCrews(true);assert.equal($("roadCard").children[0],roadCard);assert(roadCard.children[1].textContent.includes("Overcast in 0:40"));state.worldClock=0;
 assert.equal($("crewClaims").children.length,3);assert.equal($("crewMachines").children.length,3);assert.equal($("crewHaulers").children.length,2);
 const cards=$("crewClaims").children,original=cards[0],north=cards[1],btn=north.children[0].children[1];
 assert(original.children[0].children[1].disabled);assert(!btn.disabled);btn.click();
@@ -1377,6 +1379,37 @@ const copy=parseSave(JSON.stringify(s));assert.equal(copy.contractsDone,4);asser
 console.log("Site contracts: repeatable cycle, dirt, iron, gold and mixed orders, rewards and save persistence passed.");
 `)(assert);
 
+// Build 90: players choose the next order, and focused extra crews supply it.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+const s=createModel();Terrain.init(s);initFleet(s);s.cash=100000;
+assert.equal(buyNorthClaim(s),null);assert.equal(buyNorthClaim(s,true),null);
+assert.equal(buyGoldPlant(s),null);assert.equal(buyGoldClaim(s),null);
+assert.equal(chooseContract(s,"bogus"),"Unknown contract.");
+Terrain.receive(s,15,0);assert.equal(chooseContract(s,"iron"),null);
+assert.equal(contractView(s).id,"iron");assert.equal(contractView(s).progress,0);
+Terrain.receive(s,0,30);assert(contractView(s).done);assert.match(chooseContract(s,"topsoil"),/Claim the finished/);
+const cash=s.cash,reward=contractView(s).reward;assert.equal(claimContract(s),null);assert.equal(s.cash,cash+reward);assert.equal(contractView(s).id,"gold");
+assert.equal(hireExtraCrew(s),null);assert.equal(hireExtraCrew(s),null);
+assert.equal(setContractFocus(s,true),null);assert.equal(s.contract.focus,true);
+assert(s.crews.every(c=>c.claim==="goldClaim"),"focus moves active crews to claims that supply needed material");
+assert.match(assignExtraCrew(s,s.crews[0].id,"northClaim"),/focus/i);
+const gravel=s.materialSold.gravel;
+let held=0;
+for(let i=0;i<320&&held<.4;i++){updateExtraCrews(s,.5);held=s.crews.reduce((n,c)=>n+(c.bucket?.gravel||0),0);}
+assert(held>.4,"focused crews must dig contract material");
+// Deliver the focused crews' buckets as the hired hauler fleet does.
+for(const c of s.crews){const got=c.bucket?.gravel||0;c.bucket.gravel=0;if(got>0)Terrain.receive(s,0,0,got);}
+assert(s.materialSold.gravel-gravel>.4,"focused crews must supply the contract material");assert(contractView(s).progress>0);
+assert.equal(toggleExtraCrew(s,s.crews[0].id),null);assert.equal(s.crews[0].active,false);
+assert.equal(chooseContract(s,"topsoil"),null);
+assert.equal(s.crews[0].claim,"goldClaim");assert.equal(s.crews[1].claim,"northClaim");
+assert.equal(setContractFocus(s,false),null);assert.equal(s.crews[1].claim,"northClaim");
+assert.equal(assignExtraCrew(s,s.crews[1].id,"southClaim"),null);assert.equal(s.crews[1].claim,"southClaim");
+const copy=parseSave(JSON.stringify(s));assert.equal(copy.contract.focus,false);assert.equal(contractView(copy).id,"topsoil");
+assert.equal(createModel().contract.focus,false);
+console.log("Contract choice and focus: choose order, claim lock, focus moves active extra crews, supplies contract material, pause and save passed.");
+`)(assert);
+
 // Build 84: extra excavation crews mine owned claims, conserve material, pause and save.
 new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
 const s=createModel();Terrain.init(s);initFleet(s);s.cash=60000;
@@ -1438,13 +1471,13 @@ new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('te
 const s=createModel();Terrain.init(s);s.cash=100000;buyGoldPlant(s);buyGoldClaim(s);
 const before=s.cash;
 s.restoration={claim:"goldClaim"};const report=completeRestoration(s);
-assert(report.unlocked&&report.bonus===3000);assert.equal(s.cash,before+3000);
+assert(report.unlocked&&report.bonus===RESTORE_GRANT);assert.equal(s.cash,before+RESTORE_GRANT);
 assert(!claimMineable(s,"goldClaim")&&claimMineable(s,"creekGold"));
 assert(claimSurvey(s,"creekGold").available>150);assert(assignClaim(s,"creekGold"));
 assert.equal(activeClaim(s),"creekGold");assert(validClaim(s,56));
 const old=createModel();Terrain.init(old);old.cash=100000;buyGoldPlant(old);buyGoldClaim(old);old.restored.goldClaim=true;
 const loaded=parseSave(JSON.stringify(old)),again=parseSave(JSON.stringify(loaded));
-assert.equal(loaded.cash,old.cash+3000);assert.equal(again.cash,loaded.cash);assert.equal(again.tiles.length,80);
+assert.equal(loaded.cash,old.cash+RESTORE_GRANT);assert.equal(again.cash,loaded.cash);assert.equal(again.tiles.length,80);
 assert.equal(hireExtraCrew(again),null);assert.equal(assignExtraCrew(again,2,"creekGold"),null);
 assert(updateExtraCrews(again,.2)>0);
 console.log("Restoration rewards and North Creek Gold survive reload without duplicate payments.");
@@ -1465,7 +1498,7 @@ assert(claimSurvey(s,"northClaim").available<1);assert(restorationReady(s,"north
 const cash=s.cash;assert.equal(startRestoration(s,"northClaim"),null);assert.equal(s.cash,cash-RESTORE_PRICE);
 assert(s.restoration&&s.dozer.auto);assert.notEqual(activeClaim(s),"northClaim");
 assert.equal(updateRestoration(s,10),null);assert(s.restoration.elapsed>=10);
-const report=updateRestoration(s,20);assert(report&&report.claim==="northClaim");
+const cashBeforeGrant=s.cash,report=updateRestoration(s,20);assert(report&&report.claim==="northClaim");assert.equal(report.grant,RESTORE_GRANT);assert.equal(s.cash,cashBeforeGrant+RESTORE_GRANT);
 assert(claimRestored(s,"northClaim"));assert(!s.restoration);assert.equal(claimSurvey(s,"northClaim").available,0);assert(!restorationReady(s,"northClaim"));
 assert.equal(assignClaim(s,"northClaim"),false);assert.equal(claimMineable(s,"northClaim"),false);
 let kept=0;for(const [k,cell] of Object.entries(s.surface)){
@@ -1474,7 +1507,7 @@ let kept=0;for(const [k,cell] of Object.entries(s.surface)){
 }
 assert(kept>0);
 const copy=parseSave(JSON.stringify(s));assert(claimRestored(copy,"northClaim"));assert(!copy.restoration);
-console.log("Site restoration: paid dozer work, automatic claim switch, safe closure, zeroed worked-out ground and save passed.");
+console.log("Site restoration: paid dozer work, reclamation grant, automatic claim switch, safe closure, zeroed worked-out ground and save passed.");
 `)(assert);
 
 // Build 84: road wear slows trucks, rain worsens it and operator/driver repair restores speed.
@@ -1564,7 +1597,7 @@ for(const k of ["operators","materialSold","contract","crews","restored","restor
 raw.hired=true;raw.sold=30;
 const old=parseSave(JSON.stringify(raw));
 assert(old.operators&&old.operators.ex&&Number.isFinite(old.operators.ex.xp));assert(old.materialSold&&Number.isFinite(old.materialSold.dirt));
-assert(old.contract&&Number.isInteger(old.contract.index));assert(Array.isArray(old.crews)&&old.crews.length===0);assert.deepEqual(old.restored,{});
+assert(old.contract&&Number.isInteger(old.contract.index)&&old.contract.focus===false);assert(Array.isArray(old.crews)&&old.crews.length===0);assert.deepEqual(old.restored,{});
 assert(old.shift&&Number.isFinite(old.shift.seconds));assert(Array.isArray(old.history)&&old.history.length===0);assert(old.shiftNumber>=1);
 assert(old.access&&old.access.largeText===false);assert(old.coach&&old.coach.done&&old.coach.hidden);assert.equal(old.roadWear,0);assert.equal(old.roadRepair,false);assert.equal(old.worldClock,0);
 console.log("Accessibility settings persist; old saves receive safe defaults for every Build 84 feature.");
@@ -1573,17 +1606,24 @@ console.log("Accessibility settings persist; old saves receive safe defaults for
 // Build 84: weather and time of day cycle, persist and affect hauling.
 new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
 assert.equal(weatherAt(0).key,"clear");assert.equal(weatherAt(100).key,"overcast");assert.equal(weatherAt(150).key,"rain");assert.equal(weatherAt(200).key,"fog");assert.equal(weatherAt(239).key,"clear");
+let f=weatherForecast(0);assert.equal(f.text,"Overcast in 1:30");assert.equal(f.weather,"overcast");assert.equal(f.seconds,90);
+f=weatherForecast(50);assert.equal(f.text,"Overcast in 0:40");assert.equal(f.clock,"0:40");
+f=weatherForecast(90);assert.equal(f.text,"Rain in 0:40");assert.equal(f.weather,"rain");
+f=weatherForecast(130);assert.equal(f.text,"Fog in 0:55");
+f=weatherForecast(185);assert.equal(f.text,"Clear in 0:30");
+f=weatherForecast(215);assert.equal(f.text,"Overcast in 1:55");assert.equal(f.weather,"overcast");
+f=weatherForecast(240);assert.equal(f.text,"Overcast in 1:30");f=weatherForecast(330);assert.equal(f.text,"Rain in 0:40");
 const s=createModel();let e=environmentFor(s);
-assert.equal(e.hour,8);assert.equal(e.label,"08:00 · Clear");assert.equal(e.phase,"Day");assert.equal(e.day,1);assert.equal(e.haul,1);assert.equal(e.night,0);
+assert.equal(e.hour,8);assert.equal(e.label,"08:00 · Clear");assert.equal(e.forecastLabel,"Overcast in 1:30");assert.equal(e.forecast.text,"Overcast in 1:30");assert.equal(e.phase,"Day");assert.equal(e.day,1);assert.equal(e.haul,1);assert.equal(e.night,0);
 assert.equal(clockHour(30),9);assert.equal(clockHour(480),0);assert.equal(formatClock(8.5),"08:30");assert.equal(formatClock(24),"00:00");
 assert.equal(daylight(12),1);assert.equal(daylight(22),0);assert(Math.abs(daylight(19)-2/3)<1e-9);
-const night=environmentFor({worldClock:450});assert.equal(night.phase,"Night");assert.equal(night.day,0);assert.equal(night.weather,"fog");assert.equal(night.label,"23:00 · Fog");
-s.worldClock=150;e=environmentFor(s);assert.equal(e.weather,"rain");assert.equal(e.haul,.9);assert(e.wear>1);
+const night=environmentFor({worldClock:450});assert.equal(night.phase,"Night");assert.equal(night.day,0);assert.equal(night.weather,"fog");assert.equal(night.label,"23:00 · Fog");assert.equal(night.forecastLabel,"Clear in 0:05");
+s.worldClock=150;e=environmentFor(s);assert.equal(e.weather,"rain");assert.equal(e.haul,.9);assert(e.wear>1);assert.equal(e.forecastLabel,"Fog in 0:35");
 const clear=createModel(),rain=createModel();Terrain.init(clear);Terrain.init(rain);rain.worldClock=150;
 assert(haulerDriveSpeed(rain,rain.truck,{dirt:0,ore:0},true)<haulerDriveSpeed(clear,clear.truck,{dirt:0,ore:0},true));
 const w=createModel();assert.equal(updateWorldClock(w,3),false);assert.equal(updateWorldClock(w,3),true);assert.equal(w.worldClock,6);
 const saved=parseSave(JSON.stringify({...createModel(),worldClock:150}));assert.equal(saved.worldClock,150);assert.equal(environmentFor(saved).weather,"rain");
-console.log("Weather and time: clear, overcast, rain and fog cycle; day/night, haul penalty, clock persistence passed.");
+console.log("Weather and time: clear, overcast, rain and fog cycle; forecast countdown, day/night, haul penalty, clock persistence passed.");
 `)(assert);
 
 // Game code lives in game.js; the page carries the guide, goal, map, sound and backup controls.
@@ -1597,11 +1637,11 @@ console.log("Weather and time: clear, overcast, rain and fog cycle; day/night, h
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
  for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalDistance","goalList","productionNow","prodStatus","prodDetail","prodAction","sitePanel","panelToggle","panelMain","speed","sound","minimap","minimapBox","minimapView","offlinePanel","offlineText","offlineClose","downloadSave","importFile","saveFile","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
- for(const id of ["coach","coachStep","coachTitle","coachText","coachHide","coachRestart","contractNow","contractTitle","contractProgress","contractClaim","reports","reportPanel","reportTons","reportCash","reportGold","shiftCurrent","shiftList","reportClose","accessText","accessContrast","accessMotion","weatherShade","worldStatus","roadCard","operatorList","extraCrews","restoreList"])assert(html.includes('id="'+id+'"'),id+" in Build 84");
+ for(const id of ["coach","coachStep","coachTitle","coachText","coachHide","coachRestart","contractNow","contractTitle","contractProgress","contractPick","contractFocus","contractClaim","reports","reportPanel","reportTons","reportCash","reportGold","shiftCurrent","shiftList","reportClose","accessText","accessContrast","accessMotion","weatherShade","worldStatus","weatherForecast","roadCard","operatorList","extraCrews","extraCrewFocusNote","restoreList"])assert(html.includes('id="'+id+'"'),id+" in Build 84");
  assert(html.includes("FIRST JOB ·"));assert(html.includes("SITE CONTRACT"));assert(html.includes("Shift reports"));assert(html.includes("Site restoration"));
  assert(html.includes("html.large-text")&&html.includes("html.high-contrast")&&html.includes("html.reduce-motion"));
  assert(js.includes("function applyEnvironment")&&js.includes("function refreshReports")&&js.includes("refreshRestoreList();")&&js.includes("applyAccessibility();"));
- assert(js.includes("updateExtraCrews(")&&js.includes("updateRestoration(")&&js.includes("updateShift(")&&js.includes("updateWorldClock(")&&js.includes("serviceHaulRoad("));
+ assert(js.includes("updateExtraCrews(")&&js.includes("updateRestoration(")&&js.includes("updateShift(")&&js.includes("updateWorldClock(")&&js.includes("serviceHaulRoad(")&&js.includes("weatherForecast(")&&js.includes("forecastLabel"));
  assert(html.includes("PRODUCTION CHECK"));assert(html.includes("QUARRY MAP"));assert(html.includes("Sound off"));
  assert.match(html,/\.panel\{max-width:248px/);assert.match(html,/\.panel\.collapsed #panelMain\{display:none\}/);
  assert.match(html,/#minimapBox\{[^}]*position:absolute/);assert.match(html,/#minimap\{[^}]*width:172px/);
