@@ -427,6 +427,39 @@ assert(Math.abs(state.cash-initial-state.crews.reduce((n,c)=>n+c.cash,0))<1e-6);
 console.log("Two crews shared one truck, retained cargo on reload and earned only at receiving.");
 `)(assert);
 
+// Old excavator trenches split every full strip. The dozer and loader still work.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function withinTravelBounds','function requestRecovery')+
+ section('function loaderHaulerPhase','function tick(dt)')+
+ section('function loaderPose','function updateLoader')+`
+const document={getElementById:()=>({})},fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11};
+state.cash=100000;buyDozer(state);buyLoader(state);selected="watch";
+const d=state.dozer,l=state.loader;
+Object.assign(d,{x:27,z:-8,yaw:0,hired:true,auto:true});
+Object.assign(l,{x:29,z:10,yaw:0,hired:true});
+for(let x=10;x<=12;x+=.5)for(let z=-12;z<=12;z+=.5){
+ const cell=state.surface[Landscape.id(x,z)];if(cell)cell.base=-2;
+}
+const total=()=>Object.values(state.surface).reduce((n,c)=>n+c.base*5/36+mass(c),mass(l.cargo)+state.sold);
+const before=total(),cash=state.cash;
+const shot=blastFace(state);assert(shot.tons>2);assert.equal(state.cash,cash-100);
+assert(Math.abs(before-total())<1e-6);
+let short=false;
+for(let i=0;i<1800;i++){
+ routingDeadline=performance.now()+8;dozerAI(.05);
+ if(dozerJob){assert(dozerJob.start.x>12||dozerJob.end.x<10);short=true;}
+}
+console.log(shot,short,d.ripped,d.pushed,dozerStatus);
+assert(short&&d.pushed>0);
+l.auto=true;
+for(let i=0;i<2500;i++){
+ routingDeadline=performance.now()+8;dozerAI(.05);loaderAI(.05);Terrain.intake(state,.05);
+ if(state.sold>.1)break;
+}
+console.log("delivered",state.sold,loaderStatus,dozerStatus);
+assert(state.sold>.1);assert(Math.abs(before-total())<1e-6);
+`)(assert);
+
 // Conveyor spills outside intake need a physical loader trip.
 new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
  section('function ground(', '\n')+section('function withinTravelBounds','function requestRecovery')+
@@ -1631,9 +1664,9 @@ console.log("Weather and time: clear, overcast, rain and fog cycle; forecast cou
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
  assert.equal(html.split("<script").length-1,4);
- assert(html.includes('<script src="game.js?v=101"></script>'));
- assert(html.includes('<script src="terrain.js?v=101"></script>'));
- assert(html.includes('<script src="landscape.js?v=101"></script>'));
+ assert(html.includes('<script src="game.js?v=102"></script>'));
+ assert(html.includes('<script src="terrain.js?v=102"></script>'));
+ assert(html.includes('<script src="landscape.js?v=102"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
  for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalDistance","goalList","productionNow","prodStatus","prodDetail","prodAction","sitePanel","panelToggle","panelMain","speed","sound","minimap","minimapBox","minimapView","offlinePanel","offlineText","offlineClose","downloadSave","importFile","saveFile","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
@@ -1647,7 +1680,7 @@ console.log("Weather and time: clear, overcast, rain and fog cycle; forecast cou
  assert.match(html,/#minimapBox\{[^}]*position:absolute/);assert.match(html,/#minimap\{[^}]*width:172px/);
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
- assert(html.includes("BUILD 101"));
+ assert(html.includes("BUILD 102"));
  assert(js.includes("Assign gold mining crew")&&html.includes("sluice recovers gold automatically"));
  console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
 }

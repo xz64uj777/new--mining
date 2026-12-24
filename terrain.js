@@ -243,6 +243,19 @@ const Terrain=(()=>{
   });
   return out;
  }
+ function blast(s,p,allowed){
+  const panel=cells(p,2.8,allowed).filter(({k})=>s.surface[k]?.iron!==undefined);
+  const cuts=panel.map(({k,w})=>{
+   const c=s.surface[k];
+   return {c,n:Math.max(0,Math.min((3+c.base)*unit,(.35+.45*w)*unit-mass(c)))};
+  });
+  const total=cuts.reduce((sum,q)=>sum+q.n,0);
+  if(total<2)return 0;
+  for(const {c,n} of cuts)if(n>0){
+   add(c,nativeCargo(c,n));c.base-=n/unit;c.loosened=true;
+  }
+  revision++;return total;
+ }
  function rip(s,p,depth,travel,allowed=()=>true){
   if(depth<=0||travel<=0)return 0;
   const targets=cells(p,1.35,allowed).filter(({k})=>{
@@ -254,7 +267,7 @@ const Terrain=(()=>{
    const c=s.surface[k],loose=mass(c);
    const n=Math.max(0,Math.min((c.base+3)*unit,depth*unit-loose,2.8*travel*w/weight));
    if(n<=1e-9)continue;
-   add(c,nativeCargo(c,n));c.base-=n/unit;total+=n;
+   add(c,nativeCargo(c,n));c.base-=n/unit;c.loosened=true;total+=n;
   }
   if(total>0)revision++;
   return total;
@@ -292,7 +305,7 @@ const Terrain=(()=>{
    const n=spread?Math.min(q.room,remaining):total*q.w/outWeight;
    if(n<=0)continue;
    const c=s.surface[q.k]??={base:0,dirt:0,ore:0};
-   add(c,cargo,n/total);remaining-=n;
+   add(c,cargo,n/total);c.loosened=true;remaining-=n;
   }
   revision++;
   return total;
@@ -421,6 +434,6 @@ const Terrain=(()=>{
   if(mass(cargo)>0)revision++;
   return cargo;
  }
- return {surfaceColor,passable,claimRampGeometry,claimRampReady,protectedRamp,rampFootprint,exitFootprint,rampStock,rampLevel,needsAccessRamp,rampGradeReady,validateRampFlags,gradeAccessRamp,onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,rip,grade,render,intake,intakeZone,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
+ return {surfaceColor,passable,claimRampGeometry,claimRampReady,protectedRamp,rampFootprint,exitFootprint,rampStock,rampLevel,needsAccessRamp,rampGradeReady,validateRampFlags,gradeAccessRamp,onRoad:(x,z)=>road[id(x,z)],init,sample,deposit,cut,blast,rip,grade,render,intake,intakeZone,scoopLoose,materialValue,mass,add,take,receive,processGold,goldRecovery,goldGrade,goldPrice};
 })();
 
