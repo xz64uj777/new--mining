@@ -13,8 +13,11 @@ function createModel(){
  return model;
 }
 const NORTH_CLAIM_PRICE=6500;
-const CLAIM_NAMES={original:"Quarry floor",northClaim:"North topsoil claim",southClaim:"South iron claim",neReserve:"Northeast hard rock",seReserve:"Southeast hard rock",goldClaim:"Gold prospect"};
+const CLAIM_NAMES={original:"Quarry floor",northClaim:"North topsoil claim",southClaim:"South iron claim",neReserve:"Northeast hard rock",seReserve:"Southeast hard rock",goldClaim:"Gold prospect",creekGold:"North Creek Gold"};
+const RECLAMATION_BONUS=3000;
+function goldSite(key){return key==="goldClaim"||key==="creekGold";}
 function claimBounds(s,key){
+ if(key==="creekGold")return {x0:36,x1:48,z0:-20,z1:-8};
  if(key==="original")return {x0:1.5,x1:25.5,z0:-13.5,z1:13.5};
  if(key==="goldClaim")return {x0:33,x1:45,z0:-6,z1:6};
  const south=key==="southClaim"||key==="seReserve",reserve=key==="neReserve"||key==="seReserve",parent=south?"southClaim":"northClaim";
@@ -78,7 +81,7 @@ function claimTiles(s,key){
     if(key==="neReserve")keep=!((iz===0&&(ix===0||ix===2))||(iz===2&&ix===0));
     else keep=!((iz===0&&ix===0)||(iz===2&&(ix===0||ix===2)));
    }
-  }else if(key==="goldClaim")keep=!((ix===0||ix===3)&&(iz===0||iz===3));
+  }else if(goldSite(key))keep=!((ix===0||ix===3)&&(iz===0||iz===3));
   if(!keep)continue;
   const x=b.x0+1.5+ix*3,z=b.z0+1.5+iz*3,i=Math.round(x/3),j=Math.round(z/3);
   const ore=reserve||key==="southClaim"||(key==="northClaim"?(i+j)%3===0:false);
@@ -88,12 +91,12 @@ function claimTiles(s,key){
 }
 const RESERVE_PRICE=9000,CONVEYOR_PRICE=9500,WASH_PLANT_PRICE=18000;
 const GOLD_PLANT_PRICE=16000,GOLD_CLAIM_PRICE=20000,GOLD_SLUICE_PRICE=12000;
-function goldClaimTiles(){return claimTiles({},"goldClaim").map(t=>({...t,ore:false,gold:true}));}
+function goldClaimTiles(key="goldClaim"){return claimTiles({},key).map(t=>({...t,ore:false,gold:true}));}
 function buyGoldPlant(s){if(s.goldPlant)return "Gold plant already installed.";if(s.cash<GOLD_PLANT_PRICE)return "Not enough cash.";s.cash-=GOLD_PLANT_PRICE;s.goldPlant=true;return null;}
 function buyGoldClaim(s){if(s.goldClaim)return "Gold prospect already owned.";if(!s.goldPlant)return "Build the gold plant first.";if(s.cash<GOLD_CLAIM_PRICE)return "Not enough cash.";installClaimTiles(s,goldClaimTiles());s.cash-=GOLD_CLAIM_PRICE;s.goldClaim=true;s.goldFocus=true;return null;}
 function buyGoldSluice(s){if(s.goldSluice)return "Sluice already upgraded.";if(!s.goldPlant)return "Build the gold plant first.";if(s.cash<GOLD_SLUICE_PRICE)return "Not enough cash.";s.cash-=GOLD_SLUICE_PRICE;s.goldSluice=true;return null;}
 function goldArea(x,z){return x>=33&&x<39&&Math.abs(z)<=9;}
-function validClaim(s,originalCount){return Array.isArray(s.tiles)&&s.tiles.length===originalCount+(s.northClaim===true?14:0)+(s.southClaim===true?14:0)+(s.neReserve===true?6:0)+(s.seReserve===true?6:0)+(s.goldClaim===true?12:0);}
+function validClaim(s,originalCount){return Array.isArray(s.tiles)&&s.tiles.length===originalCount+(s.northClaim===true?14:0)+(s.southClaim===true?14:0)+(s.neReserve===true?6:0)+(s.seReserve===true?6:0)+(s.goldClaim===true?12:0)+(s.creekGold===true?12:0);}
 function installClaimTiles(s,tiles){
  const addition={tiles};Terrain.init(addition);
  for(const [k,c] of Object.entries(addition.surface)){
@@ -449,12 +452,12 @@ function save(show=true){
 function migrateSave(saved){
  // Old saves move to the new terraced map with cash, fleet, upgrades, cargo, claims and progress intact.
  if((saved.mapRev||1)>=MAP_REV)return saved;
- const claims=["northClaim","southClaim","neReserve","seReserve","goldClaim"].filter(k=>saved[k]===true);
+ const claims=["northClaim","southClaim","neReserve","seReserve","goldClaim","creekGold"].filter(k=>saved[k]===true);
  saved.separateClaims=saved.separateClaims||{};
  saved.separateClaims.northClaim=!!saved.northClaim;saved.separateClaims.southClaim=!!saved.southClaim;
  saved.separateClaims.neReserve=!!saved.neReserve;saved.separateClaims.seReserve=!!saved.seReserve;
  const tiles=originalClaimTiles();
- for(const key of claims)tiles.push(...(key==="goldClaim"?goldClaimTiles():claimTiles(saved,key)));
+ for(const key of claims)tiles.push(...(goldSite(key)?goldClaimTiles(key):claimTiles(saved,key)));
  saved.tiles=tiles;
  // The new map has its own shape, so rebuild the material grid and re-grade access ramps.
  delete saved.surface;
@@ -482,7 +485,9 @@ function parseSave(raw){
  if(!saved||typeof saved!=="object"||saved.v!==1)throw Error("This text is not a Living Mine save.");
  if(!validClaim(saved,createModel().tiles.length))throw Error("This save has missing or extra mine areas, so it was not loaded.");
  if(!saved.ex||!saved.truck||!saved.bucket||!saved.load)throw Error("This save is missing machines or cargo, so it was not loaded.");
- return initBuild84(migrateSave(saved));
+ const career=initBuild84(migrateSave(saved));
+ applyReclamationRewards(career);
+ return career;
 }
 const GOALS=[
  {id:"firstLoad",title:"Deliver 25 t to the hopper",detail:"Scoop with Excavator 01, dump into Hauler 01, then tip at the blue hopper pad.",text:s=>fmtT(Math.min(s.sold||0,25))+" / 25 t",done:s=>(s.sold||0)>=25},
@@ -584,7 +589,7 @@ function offlineCatchUp(s,now=Date.now()){
  if(elapsed<OFFLINE_MIN_MS)return null;
  const tons=Math.min(MAX_HAULERS,trucks)*OFFLINE_RATE_PER_MIN*(elapsed/60000);
  const claim=activeClaim(s);
- const mix=claim==="northClaim"?{dirt:.7,ore:.3,gravel:0}:claim==="goldClaim"?{dirt:.1,ore:0,gravel:.9}:claim==="southClaim"||claim==="neReserve"||claim==="seReserve"?{dirt:.15,ore:.85,gravel:0}:{dirt:.45,ore:.55,gravel:0};
+ const mix=claim==="northClaim"?{dirt:.7,ore:.3,gravel:0}:goldSite(claim)?{dirt:.1,ore:0,gravel:.9}:claim==="southClaim"||claim==="neReserve"||claim==="seReserve"?{dirt:.15,ore:.85,gravel:0}:{dirt:.45,ore:.55,gravel:0};
  const soldTons=tons*.7,stockTons=tons*.3,before=s.cash;
  Terrain.receive(s,soldTons*mix.dirt,soldTons*mix.ore,soldTons*mix.gravel);
  const cash=s.cash-before;
@@ -636,8 +641,8 @@ function goalPointer(s,selectedKey="ex"){
  return {...target,goalId:next.id,goalTitle:next.title,distance:Math.hypot(dx,dz),compass:dir.name,arrow:dir.arrow,degrees:dir.degrees};
 }
 const MINIMAP_VIEW={x0:-40,x1:57,z0:-34,z1:34};
-const MINIMAP_SHORT={original:["Floor"],northClaim:["N soil"],southClaim:["S iron"],neReserve:["NE","rock"],seReserve:["SE","rock"],goldClaim:["Gold"]};
-const MINIMAP_COLOR={original:"#8b6d4b",northClaim:"#7d8a4c",southClaim:"#bd5a34",neReserve:"#8b96a6",seReserve:"#8b96a6",goldClaim:"#d6ac4d"};
+const MINIMAP_SHORT={original:["Floor"],northClaim:["N soil"],southClaim:["S iron"],neReserve:["NE","rock"],seReserve:["SE","rock"],goldClaim:["Gold"],creekGold:["Creek","Gold"]};
+const MINIMAP_COLOR={original:"#8b6d4b",northClaim:"#7d8a4c",southClaim:"#bd5a34",neReserve:"#8b96a6",seReserve:"#8b96a6",goldClaim:"#d6ac4d",creekGold:"#e9b94d"};
 function minimapModel(s,selectedKey="ex"){
  const claims=Object.keys(CLAIM_NAMES).map(key=>({key,name:CLAIM_NAMES[key],short:MINIMAP_SHORT[key],bounds:claimBounds(s,key),owned:claimOwned(s,key),restored:claimRestored(s,key),color:MINIMAP_COLOR[key]}));
  const machines=[{kind:"ex",x:s.ex.x,z:s.ex.z,yaw:s.ex.yaw,label:"Excavator 01"},...allHaulers(s).map(v=>({kind:"truck",x:v.truck.x,z:v.truck.z,yaw:v.truck.yaw,label:haulerLabel(v.id,v.truck)})),...(s.dozer?[{kind:"dozer",x:s.dozer.x,z:s.dozer.z,yaw:s.dozer.yaw,label:"Dozer 01"}]:[]),...(s.loader?[{kind:"loader",x:s.loader.x,z:s.loader.z,yaw:s.loader.yaw,label:"Loader 01"}]:[])];
@@ -770,7 +775,7 @@ function extraCrewDig(s,c,limit){
  if(!m.target||m.left<=0||!allowed(m.target.x,m.target.z)){
   let best=-Infinity;
   m.target=null;
-  const step=c.claim==="goldClaim"?.5:1;
+  const step=goldSite(c.claim)?.5:1;
   for(let z=Math.floor(m.z)-5.5;z<=m.z+6;z+=step)for(let x=Math.floor(m.x)-5.5;x<=m.x+6;x+=step){
    const reach=Math.hypot(x-m.x,z-m.z);
    if(reach<3.7||reach>5.6||!allowed(x,z))continue;
@@ -806,8 +811,8 @@ function extraCrewDig(s,c,limit){
  return {tons};
 }
 // A compact remaining face has room for one bucket. Recheck only on a planning interval.
-function lastGoldFace(s){
- const b=claimBounds(s,"goldClaim");
+function lastGoldFace(s,key="goldClaim"){
+ const b=claimBounds(s,key);
  let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
  for(let z=b.z0;z<b.z1;z+=.5)for(let x=b.x0;x<b.x1;x+=.5){
   const cell=s.surface[Landscape.id(x,z)];
@@ -838,8 +843,8 @@ function updateExtraCrews(s,dt){
    let reason="";
    if(!c.claim||!claimMineable(s,c.claim)||claimSurvey(s,c.claim).available<.2)
     reason=claimRestored(s,c.claim)?"Site restored":c.claim?"Claim worked out":"Assign an owned claim";
-   else if(c.claim==="goldClaim"&&lastGoldFace(s)){
-    const lead=s.exAuto&&activeClaim(s)==="goldClaim"||s.crews.some(o=>o.id<c.id&&o.active&&o.claim===c.claim);
+   else if(goldSite(c.claim)&&lastGoldFace(s,c.claim)){
+    const lead=s.exAuto&&activeClaim(s)===c.claim||s.crews.some(o=>o.id<c.id&&o.active&&o.claim===c.claim);
     if(lead)reason="Last gold patch already assigned";
    }
    c.needsClaim=reason;
@@ -851,7 +856,7 @@ function updateExtraCrews(s,dt){
   else{
    if(held>1e-8)c.ready=true;
    c.status="Waiting for a clear dig face";c.retryFace=3;
-   if(c.claim==="goldClaim")c.needsClaim="No clear gold face";
+   if(goldSite(c.claim))c.needsClaim="No clear gold face";
   }
  }
  return total;
@@ -872,12 +877,29 @@ function startRestoration(s,key){
  if(s.cash<RESTORE_PRICE)return "Not enough cash.";
  s.cash-=RESTORE_PRICE;
  if(activeClaim(s)===key){
-  const next=["original","northClaim","southClaim","neReserve","seReserve","goldClaim"].find(k=>k!==key&&claimMineable(s,k)&&claimSurvey(s,k).available>.5);
+  const next=["original","northClaim","southClaim","neReserve","seReserve","goldClaim","creekGold"].find(k=>k!==key&&claimMineable(s,k)&&claimSurvey(s,k).available>.5);
   if(next)assignClaim(s,next);
  }
  s.restoration={claim:key,elapsed:0,duration:RESTORE_SECONDS};
  s.dozer.auto=true;
  return null;
+}
+// The paid ledger travels with the save, including imported pre-reward careers.
+function applyReclamationRewards(s){
+ const paid=s.reclamationPaid??={};
+ let bonus=0;
+ for(const key of Object.keys(CLAIM_NAMES)){
+  if(!claimOwned(s,key)||!claimRestored(s,key)||paid[key])continue;
+  paid[key]=true;bonus+=RECLAMATION_BONUS;
+ }
+ s.cash+=bonus;
+ const unlocked=s.goldClaim&&claimRestored(s,"goldClaim")&&!s.creekGold;
+ if(unlocked){
+  Terrain.init(s);
+  installClaimTiles(s,goldClaimTiles("creekGold"));
+  s.creekGold=true;
+ }
+ return {bonus,unlocked};
 }
 function completeRestoration(s){
  const r=s.restoration;if(!r)return null;
@@ -890,7 +912,7 @@ function completeRestoration(s){
  (s.restored||(s.restored={}))[r.claim]=true;
  s.restoration=null;
  Terrain.deposit(s,claimCenter(s,r.claim),0,0,0);
- return {claim:r.claim,name:CLAIM_NAMES[r.claim]};
+ return {claim:r.claim,name:CLAIM_NAMES[r.claim],...applyReclamationRewards(s)};
 }
 function updateRestoration(s,dt){
  const r=s.restoration;if(!r||!(dt>0))return null;
@@ -1196,7 +1218,7 @@ for(let i=0;i<7;i++)box("road mark",1.4,.025,.15,-5-i*4,.09,11,white);
 for(const z of [-13.1,13.1])box("stockpile end marker",4,.035,.13,26,.03,z,gold);
 for(const x of [24.1,28])for(let z=-13;z<=13;z+=2)box("stockpile side marker",.13,.035,.65,x,.03,z,gold);
 // Surveyed claim corners are markers, not physical barriers. Place signs at the actual parcel edges.
-const claimSpecs=Object.keys(CLAIM_NAMES).filter(k=>k!=="original").map(key=>({key,label:CLAIM_NAMES[key].toUpperCase(),...claimBounds(state,key),color:key==="goldClaim"?"#ffd05a":key.includes("Reserve")?"#a9c7e8":key==="southClaim"?"#ff8a5c":"#9fd07a"}));
+const claimSpecs=Object.keys(CLAIM_NAMES).filter(k=>k!=="original").map(key=>({key,label:CLAIM_NAMES[key].toUpperCase(),...claimBounds(state,key),color:goldSite(key)?"#ffd05a":key.includes("Reserve")?"#a9c7e8":key==="southClaim"?"#ff8a5c":"#9fd07a"}));
 const claimMarkers=claimSpecs.map(spec=>{
  const root=new B.TransformNode(spec.label+" survey",scene),paint=mat(spec.label+" stake paint",spec.color);
  paint.emissiveColor=B.Color3.FromHexString(spec.color).scale(.24);
@@ -1801,7 +1823,7 @@ function selectManualHauler(id){
  ]){const b=$(id);set(b,"disabled",!!owned||!requires||state.cash<price);const prerequisite=id==="buyNE"?"North claim required":id==="buySE"?"South claim required":id==="buyWash"?"Ore sorter required":id==="buyGoldClaim"||id==="buyGoldSluice"?"Gold plant required":"";set(b,"textContent",owned?"Owned / installed":!requires?prerequisite:label+" · $"+price.toLocaleString());}
  set($("activeClaim"),"value",activeClaim(state));
  for(const key of Object.keys(CLAIM_NAMES))set($("claimOpt"+key),"disabled",!claimMineable(state,key));
- set($("goldFocus"),"hidden",!state.goldClaim);set($("goldFocus"),"textContent",state.goldFocus?"Return to original quarry":"Prioritize gold mining");
+ set($("goldFocus"),"hidden",!claimMineable(state,"goldClaim")&&!claimMineable(state,"creekGold"));set($("goldFocus"),"textContent",goldSite(activeClaim(state))?"Return to original quarry":"Prioritize gold mining");
  for(const hire of $("fleetList").querySelectorAll("[data-unhired-driver]"))set(hire,"disabled",state.cash<500);
  }
  function refreshDealerIfOpen(){if($("dealerPanel").open&&dealerOfferCash!==Math.floor(state.cash))refreshDealerOffers();}
@@ -2038,7 +2060,7 @@ $("dealerClose").onclick=()=>$("dealerPanel").close();
     restoreActiveCard={badge:card.children[0].children[1],fill};
    }
    for(const r of rows){
-    const card=crewCard(CLAIM_NAMES[r.k],r.ready?"Worked out":fmtT(r.q.available)+" t left",r.ready?"Ready to restore to safe ground.":"Mine down to "+fmtT(RESTORE_MIN_REMAINING)+" t or less to restore this site.");
+    const card=crewCard(CLAIM_NAMES[r.k],r.ready?"Worked out":fmtT(r.q.available)+" t left",r.ready?"Closes this site permanently. Earn "+prodMoney(RECLAMATION_BONUS)+" on completion."+(r.k==="goldClaim"?" Unlocks North Creek Gold.":""):"Mine down to "+fmtT(RESTORE_MIN_REMAINING)+" t or less to restore this site.");
     const refs={badge:card.children[0].children[1],info:card.children[1],btn:null,why:null};
     if(r.ready){
      const btn=document.createElement("button");btn.className="action";btn.textContent="Restore site · "+prodMoney(RESTORE_PRICE);
@@ -2049,7 +2071,7 @@ $("dealerClose").onclick=()=>$("dealerPanel").close();
     }
     restoreCards.set(r.k,refs);nodes.push(card);
    }
-   if(restored.length)nodes.push(crewCard("Restored sites",restored.length+" complete",restored.map(k=>CLAIM_NAMES[k]).join(" · ")+" — closed to mining and safe ground.",true));
+   if(restored.length)nodes.push(crewCard("Restored sites",restored.length+" complete",restored.map(k=>CLAIM_NAMES[k]).join(" · ")+" — closed to mining. Bonuses paid: "+prodMoney(restored.length*RECLAMATION_BONUS)+(state.creekGold?" · North Creek Gold unlocked.":""),true));
    if(!nodes.length)nodes.push(crewCard("Site restoration","No owned claims","Buy a claim to restore it later."));
    el.replaceChildren(...nodes);
    return;
@@ -2089,7 +2111,7 @@ $("dealerClose").onclick=()=>$("dealerPanel").close();
     const current=assigned===k,card=document.createElement("div");card.className="crew-card"+(current?" current":"");
     const row=document.createElement("div");row.className="crew-row";
     const title=document.createElement("b"),btn=document.createElement("button");
-    title.textContent=CLAIM_NAMES[k];btn.textContent=q.restored?"Restored":current?"Assigned":k==="goldClaim"?"Assign sluice duty":"Assign crew";btn.disabled=current||!!q.restored;
+    title.textContent=CLAIM_NAMES[k];btn.textContent=q.restored?"Restored":current?"Assigned":goldSite(k)?"Assign sluice duty":"Assign crew";btn.disabled=current||!!q.restored;
     btn.onclick=()=>{if(k!==activeClaim(state)){changeWorkClaim(k);refreshCrews(true);}};
     row.append(title,btn);
     const meter=document.createElement("div"),fill=document.createElement("span");
@@ -2114,7 +2136,7 @@ $("dealerClose").onclick=()=>$("dealerPanel").close();
 $("reports").onclick=()=>{resetTouch();keys.clear();held.clear();$("reportPanel").showModal();reportPanelSnapshot="";refreshReports();};
 $("reportClose").onclick=()=>$("reportPanel").close();
  
- $("goldFocus").onclick=()=>changeWorkClaim(state.goldFocus?"original":"goldClaim");
+ $("goldFocus").onclick=()=>changeWorkClaim(goldSite(activeClaim(state))?"original":state.creekGold?"creekGold":"goldClaim");
  $("buyNorthClaim").onclick=()=>purchaseWorkClaim(buyNorthClaim,"northClaim");
  $("buySouthClaim").onclick=()=>purchaseWorkClaim(s=>buyNorthClaim(s,true),"southClaim");
 $("buyDozer").onclick=()=>{const error=buyDozer(state,deliveryBayClear);if(error){dealerStatus(error);return}dirty=true;save(false);dealerStatus("Dozer delivered. Hire an operator or choose Dozer 01 for manual control.");selectDealerTab("Fleet");hud()};$("dozerSelect").onclick=()=>choose("dozer");
@@ -2407,7 +2429,7 @@ function addClaimStands(positions,key){
 }
 function addGoldStands(positions){if(state.goldClaim)addClaimStands(positions,"goldClaim");}
 function addReserveStands(positions){
- for(const key of ["northClaim","southClaim","neReserve","seReserve","goldClaim"])if(claimOwned(state,key))addClaimStands(positions,key);
+ for(const key of ["northClaim","southClaim","neReserve","seReserve","goldClaim","creekGold"])if(claimOwned(state,key))addClaimStands(positions,key);
 }
 function addPreparedStands(positions){
  const key=activeClaim(state);
@@ -3254,7 +3276,7 @@ function dozerWork(d,travel,automatic=false){
  let moved=0;
  const sx=Math.sin(d.yaw),sz=Math.cos(d.yaw),point=n=>({x:d.x+sx*n,z:d.z+sz*n});
  const stripBounds=["northClaim","southClaim"].filter(key=>claimOwned(state,key)).map(key=>claimBounds(state,key));
- const reserveBounds=["goldClaim","neReserve","seReserve"].filter(key=>claimOwned(state,key)).map(key=>claimBounds(state,key));
+ const reserveBounds=["goldClaim","creekGold","neReserve","seReserve"].filter(key=>claimOwned(state,key)).map(key=>claimBounds(state,key));
  const allowed=(x,z)=>{
   if(Object.keys(state.restored||{}).some(key=>state.restored[key]&&inClaimBounds(claimBounds(state,key),x,z)))return false;
   if(automatic&&Terrain.protectedRamp(state,x,z))return false;
@@ -3592,14 +3614,14 @@ function menuOpen(){return $("dealerPanel").open||$("optionsPanel").open||$("mar
 let turn=0,speed=0;if(selected!=="watch"&&!menuOpen()){const o=state[selected];turn=axis("d","a");speed=axis("w","s");if(touchMode.matches){const m=selected==="ex"?trackMix(-touch.trackL.y,-touch.trackR.y):{speed:-touch.left.y,turn:touch.left.x};turn=clamp(turn+m.turn,-1,1);speed=clamp(speed+m.speed,-1,1)}if(selected==="ex"&&state.exAuto&&(Math.abs(turn)+Math.abs(speed)+Math.abs(axis("e","q"))+Math.abs(axis("r","f"))+Math.abs(axis("x","z"))+Math.abs(axis("j","k"))+(touchMode.matches?Math.abs(touch.left.x)+Math.abs(touch.left.y)+Math.abs(touch.right.x)+Math.abs(touch.right.y):0)>.01)){state.exAuto=false;exPhase="plan";exJob=null;dirty=true;say("Manual excavator control — operator paused.")}if(selected==="truck"){const bedCommand=clamp(axis("u","i")+(touchMode.matches?-touch.right.y:0),-1,1);if(bedCommand)tipTruck(dt*state.sensitivity/100,bedCommand);if((o.tip||0)>.12){if(Math.abs(turn)+Math.abs(speed)>.01)say("Lower the dump bed before driving.");turn=0;speed=0}}const manualGain=state.sensitivity/100;turn*=manualGain;speed*=manualGain;o.yaw+=turn*dt*1.45;if(turn)dirty=true;if(selected==="dozer"){const blade=clamp(axis("r","f")+(touchMode.matches?-touch.right.y:0),-1,1),rip=clamp(axis("j","k")+(touchMode.matches?-touch.right.x:0),-1,1);o.blade=clamp(o.blade+blade*dt*.7*manualGain,-.45,.95);o.ripper=clamp(o.ripper+rip*dt*.65*manualGain,0,.8);if(blade||rip)dirty=true;if(speed){const travel=speed*dt*((o.blade<.15||o.ripper>.03)?1.6:2.8);if(advance(o,Math.sin(o.yaw)*travel,Math.cos(o.yaw)*travel)&&travel>0)dozerWork(o,travel)}}else if(selected==="loader"){if(speed)advance(o,Math.sin(o.yaw)*speed*dt*3.4,Math.cos(o.yaw)*speed*dt*3.4);operateLoader(o,dt,speed)}else if(speed)advance(o,Math.sin(o.yaw)*speed*dt*(selected==="ex"?2.6:haulerDriveSpeed(state,o,state.load)),Math.cos(o.yaw)*speed*dt*(selected==="ex"?2.6:haulerDriveSpeed(state,o,state.load)));
 if(selected==="ex"&&!state.exAuto){const e=state.ex,sw=clamp(axis("e","q")+(touchMode.matches?touch.left.x:0),-1,1),li=clamp(axis("r","f")+(touchMode.matches?-touch.right.y:0),-1,1),re=clamp(axis("x","z")+(touchMode.matches?-touch.left.y:0),-1,1),curl=clamp(axis("j","k")+(touchMode.matches?-touch.right.x:0),-1,1);const rates=exRates();e.slew=(e.slew+sw*dt*rates.swing+Math.PI*4)%(Math.PI*2);e.lift=clamp(e.lift+li*dt*rates.boom,-3,3.5);e.reach=clamp(e.reach+re*dt*rates.reach,2.7,7);e.reach=pinReach(e);if(curl)operateBucket(dt,curl);if(sw||li||re||curl)dirty=true}
 }
-const restoredNow=updateRestoration(state,dt);if(restoredNow){dirty=true;say(restoredNow.name+" restored to safe ground.");}if(serviceHaulRoad(state,dt)>0)dirty=true;const workingRamp=serviceRampPriority(dt);if(!workingRamp){const loaderFirst=state.loader?.auto&&!loaderJob&&loaderRetry<=dt;if(loaderFirst)loaderAI(dt);if(state.auto)driveAI(dt);if(state.exAuto)excavatorAI(dt,selected==="truck"&&(Math.abs(turn)+Math.abs(speed)>.01));scheduleLoaderHauler();unloadTruck(dt);dispatchParkedFull();backgroundDrive(dt);dozerAI(dt);if(!loaderFirst)loaderAI(dt);}if(updateExtraCrews(state,dt)>0)dirty=true;if(Terrain.intake(state,dt)>0)dirty=true;if(Terrain.processGold(state,dt)>0)dirty=true;const closedShift=updateShift(state,dt);if(closedShift){dirty=true;if(closedShift.tons>0||closedShift.cash>0){say("Shift "+closedShift.number+" closed: "+fmtT(closedShift.tons)+" t delivered, "+prodMoney(Math.round(closedShift.cash))+" revenue.");soundCue("chime");}}if(updateCoach(state))dirty=true;if(updateWorldClock(state,dt))dirty=true;crewWatchdog(dt);repeat+=dt;if(repeat>.25){hud();repeat=0}lastSave+=dt;if(lastSave>10){if(dirty)save(false);lastSave=0}updateSound(dt);}finally{routingDeadline=Infinity}}
+const restoredNow=updateRestoration(state,dt);if(restoredNow){dirty=true;say(restoredNow.name+" restored. +"+prodMoney(restoredNow.bonus)+(restoredNow.unlocked?" · North Creek Gold unlocked in Crews.":""));}if(serviceHaulRoad(state,dt)>0)dirty=true;const workingRamp=serviceRampPriority(dt);if(!workingRamp){const loaderFirst=state.loader?.auto&&!loaderJob&&loaderRetry<=dt;if(loaderFirst)loaderAI(dt);if(state.auto)driveAI(dt);if(state.exAuto)excavatorAI(dt,selected==="truck"&&(Math.abs(turn)+Math.abs(speed)>.01));scheduleLoaderHauler();unloadTruck(dt);dispatchParkedFull();backgroundDrive(dt);dozerAI(dt);if(!loaderFirst)loaderAI(dt);}if(updateExtraCrews(state,dt)>0)dirty=true;if(Terrain.intake(state,dt)>0)dirty=true;if(Terrain.processGold(state,dt)>0)dirty=true;const closedShift=updateShift(state,dt);if(closedShift){dirty=true;if(closedShift.tons>0||closedShift.cash>0){say("Shift "+closedShift.number+" closed: "+fmtT(closedShift.tons)+" t delivered, "+prodMoney(Math.round(closedShift.cash))+" revenue.");soundCue("chime");}}if(updateCoach(state))dirty=true;if(updateWorldClock(state,dt))dirty=true;crewWatchdog(dt);repeat+=dt;if(repeat>.25){hud();repeat=0}lastSave+=dt;if(lastSave>10){if(dirty)save(false);lastSave=0}updateSound(dt);}finally{routingDeadline=Infinity}}
 function refreshFleetDiagnostics(){const panel=$("optionsPanel"),diag=$("fleetDiagnostics");if(!panel.open||$("optionDiagnostics").hidden)return;let info=state.parkedHaulers.map(v=>haulerName(v.id)+": "+(v.job?v.job.phase:v.hired?"queued":"parked")+" / "+fmtT(mass(v.load))+" t").join("\n")+"\n"+"Excavator: "+(state.exAuto?"AUTO":"MANUAL")+" / "+exPhase+"\nHauler "+state.haulerId+": "+(state.auto?"AUTO":"MANUAL")+" / "+autoPhase+"\nBucket: "+fmtT(mass(state.bucket))+" t | Cargo: "+fmtT(mass(state.load))+" t\nExcavator position: "+state.ex.x.toFixed(1)+", "+state.ex.z.toFixed(1)+" | Ground "+ground(state.ex.x,state.ex.z).toFixed(1)+" m\nHauler position: "+state.truck.x.toFixed(1)+", "+state.truck.z.toFixed(1)+" | Ground "+ground(state.truck.x,state.truck.z).toFixed(1)+" m\n"+exStatus;const l=state.loader,d=state.dozer;if(l)info+="\nLoader: "+(l.auto?"AUTO / "+loaderStatus:"MANUAL")+" / "+fmtT(mass(l.cargo))+" t";if(d)info+="\nDozer: "+(d.auto?"AUTO / "+dozerStatus:"MANUAL")+" / ripped "+fmtT(d.ripped||0)+" t / pushed "+fmtT(d.pushed||0)+" t";if(diag.textContent!==info)diag.textContent=info;}
  function baseHud(){$("truckSelect").textContent=haulerLabel(state.haulerId,state.truck);updateHaulerSelectors();$("resumeFleet").hidden=false;$("resumeFleet").disabled=!(state.hired||state.exHired||state.dozer?.hired||state.loader?.hired);$("resumeFleet").textContent=state.auto&&state.exAuto?"Restart operators":"Resume operators";for(const id of ["sensitivity","cameraSensitivity"]){const slider=$(id),readout=$(id+"Value"),value=String(state[id]);if(slider.value!==value)slider.value=value;if(readout.textContent!==value+"%")readout.textContent=value+"%";}$("quickRecover").hidden=!recoveryNeeded;$("hud").classList.toggle("watching",selected==="watch");$("watchSelect").classList.toggle("active",selected==="watch");$("sendTruck").hidden=!(state.auto&&autoPhase==="wait"&&mass(state.load)>.01&&mass(state.load)<haulerCapacity(state)-1e-6);$("sendTruck").disabled=sendRequested;$("sendTruck").textContent=sendRequested?"Dispatch queued":"Send partial load";$("mobileControls").classList.toggle("truck",selected==="truck");$("leftTitle").textContent=selected==="ex"?"Left joystick":"Drive joystick";$("leftHelp").textContent=selected==="ex"?"Swing · stick in/out":"Forward/reverse · steer";$("leftStick").setAttribute("aria-label",selected==="ex"?"Left joystick: swing and reach":"Truck drive and steering");$("rightTitle").textContent=selected==="truck"?"Dump bed":"Right joystick";$("rightHelp").textContent=selected==="truck"?"↑ Raise · ↓ Lower":"Boom · left curl / right dump";$("rightStick").setAttribute("aria-label",selected==="truck"?"Dump bed: push up to raise, down to lower":"Right joystick: boom and bucket curl");$("cash").textContent="$"+Math.floor(state.cash).toLocaleString();$("bucket").textContent=fmtT(mass(state.bucket))+"/"+excavatorCapacity(state)+" t";$("cargo").textContent=fmtT(mass(state.load))+"/"+haulerCapacity(state)+" t";$("sold").textContent=fmtT(state.sold)+" t";$("exSelect").classList.toggle("active",selected==="ex");$("truckSelect").classList.toggle("active",selected==="truck");$("auto").textContent=!state.hired?"Hire truck driver $500":state.auto?"Truck driver: active":"Truck driver: paused";$("autoEx").textContent=!state.exHired?"Hire excavator $750":state.exAuto?"Excavator: auto":"Excavator: paused";$("autoEx").classList.toggle("active",!!state.exAuto);$("auto").classList.toggle("active",state.auto);$("tipUp").hidden=selected!=="truck"||touchMode.matches;$("tipDown").hidden=selected!=="truck"||touchMode.matches;$("tipUp").disabled=(state.truck.tip||0)>=1.019;$("tipDown").disabled=(state.truck.tip||0)<=.001;$("arm").style.opacity=selected==="ex"?"1":".45";$("arm").querySelectorAll("button").forEach(b=>b.disabled=selected!=="ex");$("objective").textContent=state.sold?"Quarry operating · expand production":"Deliver your first load";const e=state.ex,pose=bucketPose(e,ground(e.x,e.z)),t=tileAt(pose.tooth.x,pose.tooth.z),aligned=aboveBed(pose.outlet,state.truck,ground(state.truck.x,state.truck.z),true);$("detail").textContent=selected!=="truck"&&state.exAuto?"Operator: "+(exStatus||"Starting")+(state.auto?" · Truck: "+(autoPhase==="wait"?"waiting for full load "+fmtT(mass(state.load))+"/"+haulerCapacity(state)+" t":autoPhase==="return"?"returning":autoPhase==="tip"?"tipping":autoPhase==="lower"?"lowering bed":autoPhase==="align"||autoPhase==="reverse"?"backing into hopper":"hauling"):""):selected==="ex"?(aligned?"Over truck bed · uncurl right":"Teeth "+pose.tooth.y.toFixed(1)+" m · "+(t?"ground "+t.h.toFixed(1)+" m":"outside dig area")):selected==="watch"?"Watching all machines · "+(state.auto?(autoPhase==="wait"?"Truck waiting: "+fmtT(mass(state.load))+"/"+haulerCapacity(state)+" t":autoPhase==="return"?"Truck returning":autoPhase==="tip"?"Truck unloading":autoPhase==="lower"?"Truck lowering bed":autoPhase==="align"||autoPhase==="reverse"?"Truck backing into hopper":"Truck hauling"):"Truck operator paused"):"Bed "+Math.round((state.truck.tip||0)*180/Math.PI)+"° · "+(rearOverHopper(state.truck)?"Aligned — raise bed":"Reverse onto hopper facing east · "+dist(state.truck,sales).toFixed(1)+" m")}
 function fleetLoadHud(){const l=state.loader;$("loaderLoadStat").hidden=!l;$("loaderLoad").textContent=l?fmtT(mass(l.cargo))+"/"+loaderCapacity(state)+" t":"";$("cargoLabel").textContent=haulerLabel(state.haulerId,state.truck);const others=state.parkedHaulers.slice().sort((a,b)=>a.id-b.id);for(let i=1;i<MAX_HAULERS;i++){const v=others[i-1];$("extraLoadStat"+i).hidden=!v;$("extraLoadLabel"+i).textContent=v?haulerLabel(v.id,v.truck):"";$("extraLoad"+i).textContent=v?fmtT(mass(v.load))+"/"+haulerCapacity(state,v.truck)+" t":"";}}
 let dismissedClaimNotice="";
 function refreshClaimNotice(){
  const waiting=(state.crews||[]).filter(c=>c.active&&c.needsClaim);
- const main=state.exAuto&&activeClaim(state)==="goldClaim"&&exStatus.startsWith("No safe face");
+ const main=state.exAuto&&goldSite(activeClaim(state))&&exStatus.startsWith("No safe face");
  const message=waiting.length?waiting.map(c=>"Crew "+c.id+" · "+c.needsClaim).join(" / "):main?"Excavator 01 · No safe gold face":"";
  if(!message&&exPhase!=="freshSearch")dismissedClaimNotice="";
  const notice=$("claimNotice");

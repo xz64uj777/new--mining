@@ -1348,7 +1348,7 @@ p=goalPointer(s,"ex");assert.equal(p.goalId,"secondHauler");assert.equal(p.kind,
 s.cash=100000;assert.equal(buyNorthClaim(s),null);assert.equal(purchaseHauler(s),null);s.parkedHaulers[0].hired=true;
 assert.equal(goalTarget(s,"northClaim").kind,"claim");assert.equal(goalTarget(s,"gold").claim,"goldClaim");assert.equal(goalTarget(s,"ironEmpire").claim,"southClaim");
 const m=minimapModel(s,"ex");
-assert.equal(m.claims.length,6);assert(m.claims.find(c=>c.key==="northClaim").owned);assert(!m.claims.find(c=>c.key==="southClaim").owned);
+assert.equal(m.claims.length,7);assert(m.claims.find(c=>c.key==="northClaim").owned);assert(!m.claims.find(c=>c.key==="southClaim").owned);
 assert.equal(m.active,"original");assert.equal(m.hopper.x,-23.25);assert(m.goal&&m.goal.label);assert(m.self&&m.self.kind==="ex");
 assert.equal(m.machines.filter(v=>v.kind==="truck").length,2);assert.equal(minimapModel(s,"watch").self,null);
 assert.deepEqual(compassDirection(0,-1),{degrees:0,name:"N",arrow:"↑"});
@@ -1397,7 +1397,7 @@ updateExtraCrews(s,1);assert.equal(c.produced,produced);
 assert.equal(toggleExtraCrew(s,s.crews[1].id),null);assert.equal(updateExtraCrews(s,1),0);
 assert.equal(toggleExtraCrew(s,c.id),null);assert(c.active);
 const copy=parseSave(JSON.stringify(s));assert.equal(copy.crews.length,2);assert.equal(copy.crews[0].claim,"northClaim");assert(copy.crews[0].xp>0);
-// Before Build 99, a career could own both crews without either machine.
+// Before Build 100, a career could own both crews without either machine.
 for(const crew of copy.crews){delete crew.machine;delete crew.bucket;crew.ready=false;crew.claim="original";crew.active=true;}
 const paid=copy.cash;
 const [first,second]=copy.crews.map(crew=>crewMachine(copy,crew));
@@ -1431,6 +1431,23 @@ assert(s.crews[0].produced>0);assert.equal(s.crews[1].produced,0);
 assert.equal(assignExtraCrew(s,s.crews[1].id,"original"),null);
 updateExtraCrews(s,.2);assert(s.crews[1].produced>0);assert(!s.crews[1].needsClaim);
 console.log("Last gold pocket: no bouncing, lead resumes and second crew reassigns.");
+`)(assert);
+
+// A restored prospect from Build 99 earns the same one-time reward as a new completion.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+const s=createModel();Terrain.init(s);s.cash=100000;buyGoldPlant(s);buyGoldClaim(s);
+const before=s.cash;
+s.restoration={claim:"goldClaim"};const report=completeRestoration(s);
+assert(report.unlocked&&report.bonus===3000);assert.equal(s.cash,before+3000);
+assert(!claimMineable(s,"goldClaim")&&claimMineable(s,"creekGold"));
+assert(claimSurvey(s,"creekGold").available>150);assert(assignClaim(s,"creekGold"));
+assert.equal(activeClaim(s),"creekGold");assert(validClaim(s,56));
+const old=createModel();Terrain.init(old);old.cash=100000;buyGoldPlant(old);buyGoldClaim(old);old.restored.goldClaim=true;
+const loaded=parseSave(JSON.stringify(old)),again=parseSave(JSON.stringify(loaded));
+assert.equal(loaded.cash,old.cash+3000);assert.equal(again.cash,loaded.cash);assert.equal(again.tiles.length,80);
+assert.equal(hireExtraCrew(again),null);assert.equal(assignExtraCrew(again,2,"creekGold"),null);
+assert(updateExtraCrews(again,.2)>0);
+console.log("Restoration rewards and North Creek Gold survive reload without duplicate payments.");
 `)(assert);
 
 // Build 84: paid site restoration uses the dozer and closes a worked-out claim.
@@ -1574,9 +1591,9 @@ console.log("Weather and time: clear, overcast, rain and fog cycle; day/night, h
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
  assert.equal(html.split("<script").length-1,4);
- assert(html.includes('<script src="game.js?v=99"></script>'));
- assert(html.includes('<script src="terrain.js?v=99"></script>'));
- assert(html.includes('<script src="landscape.js?v=99"></script>'));
+ assert(html.includes('<script src="game.js?v=100"></script>'));
+ assert(html.includes('<script src="terrain.js?v=100"></script>'));
+ assert(html.includes('<script src="landscape.js?v=100"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
  for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalDistance","goalList","productionNow","prodStatus","prodDetail","prodAction","sitePanel","panelToggle","panelMain","speed","sound","minimap","minimapBox","minimapView","offlinePanel","offlineText","offlineClose","downloadSave","importFile","saveFile","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
@@ -1590,7 +1607,7 @@ console.log("Weather and time: clear, overcast, rain and fog cycle; day/night, h
  assert.match(html,/#minimapBox\{[^}]*position:absolute/);assert.match(html,/#minimap\{[^}]*width:172px/);
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
- assert(html.includes("BUILD 99"));
+ assert(html.includes("BUILD 100"));
  console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
 }
 
