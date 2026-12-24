@@ -738,7 +738,7 @@ function assignExtraCrew(s,id,claim){
  const c=(s.crews||[]).find(v=>v.id===id);if(!c)return "Crew not found.";
  if(!claimMineable(s,claim))return claimRestored(s,claim)?"That site is restored and closed.":"That claim is not owned.";
  if(claimSurvey(s,claim).available<.2)return "That claim has no material left.";
- c.machine=null;c.needsClaim="";c.retryFace=0;c.claim=claim;c.active=true;c.status="Digging "+CLAIM_NAMES[claim];return null;
+ c.swing=null;c.machine=null;c.needsClaim="";c.retryFace=0;c.claim=claim;c.active=true;c.status="Digging "+CLAIM_NAMES[claim];return null;
 }
 function toggleExtraCrew(s,id){
  const c=(s.crews||[]).find(v=>v.id===id);if(!c)return "Crew not found.";
@@ -801,10 +801,9 @@ function extraCrewDig(s,c,limit){
  const tons=Terrain.cut(temp,{x:target.x,z:target.z,y:Terrain.sample(s,target.x,target.z)-.28},limit,allowed);
  m.left-=tons;
  if(!(tons>1e-9)){m.target=null;return {tons:0,cash:0};}
- const cargo=temp.bucket,before=s.cash;
  s.dug=(s.dug||0)+tons;
- Terrain.receive(s,cargo.dirt,cargo.ore,cargo.gravel);
- return {tons,cash:s.cash-before};
+ Terrain.add(c.bucket??={dirt:0,ore:0,gravel:0},temp.bucket);
+ return {tons};
 }
 // A compact remaining face has room for one bucket. Recheck only on a planning interval.
 function lastGoldFace(s){
@@ -823,6 +822,14 @@ function updateExtraCrews(s,dt){
  let total=0;
  for(const c of s.crews){
   if(!c.active)continue;
+  const held=mass(c.bucket);
+  if(held>=excavatorCapacity(s)-1e-6||c.ready&&held>1e-8){
+   c.ready=true;c.waitTime=(c.waitTime||0)+dt;
+   const driver=s.parkedHaulers.find(v=>v.job?.pickup===c.id);
+   c.status=driver?(driver.job.phase==="crewLoad"?"Loading ":"Waiting for ")+haulerName(driver.id):"Bucket ready — waiting for a free hired hauler";
+   continue;
+  }
+  c.ready=false;
   c.retryFace=Math.max(0,(c.retryFace||0)-dt);
   if(c.retryFace>0)continue;
   c.surveyIn=(c.surveyIn||0)-dt;
@@ -836,12 +843,13 @@ function updateExtraCrews(s,dt){
     if(lead)reason="Last gold patch already assigned";
    }
    c.needsClaim=reason;
-   if(reason){c.status=reason+" — choose another claim";c.retryFace=3;continue;}
+   if(reason){if(held>1e-8)c.ready=true;c.status=reason+" — choose another claim";c.retryFace=3;continue;}
   }
   const rate=.24*(1+.08*Math.max(0,extraCrewLevel(c)-1));
-  const got=extraCrewDig(s,c,Math.min(.6,rate*dt));
-  if(got.tons>0){c.status="Digging "+CLAIM_NAMES[c.claim];c.produced=(c.produced||0)+got.tons;c.cash=(c.cash||0)+got.cash;c.xp=(c.xp||0)+got.tons*3;total+=got.tons;}
+  const got=extraCrewDig(s,c,Math.min(.6,rate*dt,excavatorCapacity(s)-held));
+  if(got.tons>0){c.status="Digging "+CLAIM_NAMES[c.claim];c.produced=(c.produced||0)+got.tons;c.xp=(c.xp||0)+got.tons*3;total+=got.tons;}
   else{
+   if(held>1e-8)c.ready=true;
    c.status="Waiting for a clear dig face";c.retryFace=3;
    if(c.claim==="goldClaim")c.needsClaim="No clear gold face";
   }
@@ -1553,7 +1561,7 @@ function drawCrew(c){
  if(!model){
   const body=excavatorBody(extraCrewName(c.id));
   const head=bucketYaw.clone("crew bucket "+c.id,null);
-  model={...body,head,hinge:head.getChildren()[0],boom:boom.clone("crew boom"),stick:stick.clone("crew stick")};
+  model={...body,head,fill:head.getChildMeshes().find(o=>o.name.endsWith("bucket material")),hinge:head.getChildren()[0],boom:boom.clone("crew boom"),stick:stick.clone("crew stick")};
   crewModels.set(c.id,model);
  }
  const y=ground(m.x,m.z),p=m.target;
@@ -1564,6 +1572,9 @@ function drawCrew(c){
   m.lift=clamp(ground(p.x,p.z)-y+lift*1.65,-3,2);
   m.curl=.2+1.35*progress;
  }
+ if(c.swing)Object.assign(m,c.swing);
+ else if(c.ready){m.lift=2.2;m.curl=1.9;}
+ if(model.fill){model.fill.isVisible=mass(c.bucket)>.01;model.fill.scaling.y=mass(c.bucket)/excavatorCapacity(state);}
  model.exRoot.position.set(m.x,y,m.z);model.exRoot.rotation.y=m.yaw;model.upper.rotation.y=m.slew;
  const arm=excavatorArm(m,y),pose=bucketPose(m,y),vec=q=>V(q.x,q.y,q.z);
  beam(model.boom,vec(arm.base),vec(arm.joint));
@@ -1733,6 +1744,7 @@ function selectManualHauler(id){
   if((state.truck.tip||0)>.08){report("Lower the current truck bed before switching.");return false;}
   if(target.job&&(target.truck.tip||0)>.08){report(haulerName(id)+" is tipping. Switch when its bed is lowered.");return false;}
   const priorJob=target.job;
+  if(priorJob?.pickup){const crew=state.crews.find(c=>c.id===priorJob.pickup);if(crew)crew.swing=null;}
   if(priorJob)delete target.job;
   const error=assignHauler(state,id);
   if(error){if(priorJob)target.job=priorJob;report(error);return false;}
@@ -1904,7 +1916,7 @@ $("dealerClose").onclick=()=>$("dealerPanel").close();
  $("activeClaim").onchange=()=>changeWorkClaim($("activeClaim").value);
  let crewRefreshAt=0,crewSnapshotKey="",crewClaimLayout="";const crewClaimCards=new Map();
  const crewMoney=n=>"$"+Math.floor(n).toLocaleString();
- const phaseLabel=phase=>({wait:"Awaiting load",toSale:"Hauling to plant",align:"Aligning at hopper",reverse:"Reversing into hopper",tip:"Unloading",lower:"Lowering bed",return:"Returning to loading bay",dockAlign:"Aligning for loading",loaderTravel:"Travelling to loader",loaderAlign:"Aligning at stockpile",loaderWait:"Waiting for loader",loaderReady:"Stockpile load ready",haulQueue:"Travelling / waiting for hopper",park:"Returning to staging"})[phase]||"Planning route";
+ const phaseLabel=phase=>({crewTravel:"Travelling to excavation crew",crewLoad:"Loading at crew",wait:"Awaiting load",toSale:"Hauling to plant",align:"Aligning at hopper",reverse:"Reversing into hopper",tip:"Unloading",lower:"Lowering bed",return:"Returning to loading bay",dockAlign:"Aligning for loading",loaderTravel:"Travelling to loader",loaderAlign:"Aligning at stockpile",loaderWait:"Waiting for loader",loaderReady:"Stockpile load ready",haulQueue:"Travelling / waiting for hopper",park:"Returning to staging"})[phase]||"Planning route";
  function crewCard(name,status,detail,active=false){
   const card=document.createElement("div");card.className="crew-card";
   const row=document.createElement("div");row.className="crew-row";
@@ -2004,7 +2016,7 @@ $("dealerClose").onclick=()=>$("dealerPanel").close();
   for(const c of crews){
    const refs=extraCrewCards.get(c.id);if(!refs)continue;
    refs.badge.textContent=c.active?"Active":"Paused";refs.badge.className="crew-state"+(c.active?"":" inactive");
-   refs.info.textContent="Level "+extraCrewLevel(c)+" · "+fmtT(c.produced||0)+" t delivered · "+crewMoney(c.cash||0)+" revenue";
+   refs.info.textContent="Level "+extraCrewLevel(c)+" · "+fmtT(c.produced||0)+" t dug · "+fmtT(mass(c.bucket))+" t in bucket · "+crewMoney(c.cash||0)+" revenue";
    refs.status.textContent=c.status||(c.claim?CLAIM_NAMES[c.claim]:"No claim assigned");
    refs.toggle.textContent=c.active?"Pause crew":"Activate crew";refs.toggle.disabled=!c.claim;
   }
@@ -2061,7 +2073,7 @@ $("dealerClose").onclick=()=>$("dealerPanel").close();
   if(state.loader)machineRows.push(["Loader 01",state.loader.hired,state.loader.auto,"Shared stockpile recovery · "+fmtT(mass(state.loader.cargo))+"/"+loaderCapacity(state)+" t bucket",loaderStatus]);
   const haulRows=fleet.map(v=>{
    const auto=v.active?state.auto:!!v.job,status=v.active?(state.auto?phaseLabel(autoPhase):"Driver paused"):v.job?phaseLabel(v.job.phase):v.hired?"Ready / queued":"Parked";
-   const role=v.active?"Excavation loading assignment":v.job?.loaderService?"Stockpile service":"Shared haul fleet";
+   const role=v.active?"Excavation loading assignment":v.job?.pickup?extraCrewName(v.job.pickup):v.job?.loaderService?"Stockpile service":"Shared haul fleet";
    const ledger=haulStats(state,v.id);
    return [haulerLabel(v.id,v.truck),v.hired,auto,role+" · "+fmtT(mass(v.load))+"/"+haulerCapacity(state,v.truck)+" t · "+(v.hired?status:"No driver hired"),fmtT(ledger.tons)+" t delivered · "+crewMoney(ledger.cash)+" direct sales"];
   });
@@ -2658,7 +2670,19 @@ $("recoverCrew").onclick=requestCrewRecovery;
   say(haulerName(oldId)+" hauling · "+haulerName(next.id)+" called to loading bay");
   save(false);return true;
  }
+ function scheduleCrewPickup(dt){
+  if(!state.crews?.length)return;
+  for(const c of state.crews)c.pickupDelay=Math.max(0,(c.pickupDelay||0)-dt);
+  const waiting=state.crews.filter(c=>c.active&&c.machine&&c.ready&&mass(c.bucket)>0&&!c.pickupDelay&&!state.parkedHaulers.some(v=>v.job?.pickup===c.id));
+  if(!waiting.length)return;
+  const c=waiting.sort((a,b)=>b.waitTime-a.waitTime)[0];
+  const v=state.parkedHaulers.find(v=>v.hired&&(!v.job||v.job.phase==="park"&&hopperExitClear(v.truck))&&mass(v.load)<1e-8&&!(v.truck.tip>.01));
+  if(!v)return;
+  v.job={phase:"crewTravel",pickup:c.id,claim:c.claim,index:0,idle:0};
+  fleetRoutes.delete(v.id);dirty=true;
+ }
  function backgroundDrive(dt){
+  if(state.crews?.length)scheduleCrewPickup(dt);
   stageNextHauler(dt);
   const jobs=state.parkedHaulers.filter(v=>v.job);
   if(!jobs.length)return;
@@ -2737,6 +2761,53 @@ $("recoverCrew").onclick=requestCrewRecovery;
     }
     return false;
    }
+   if(j.phase==="crewTravel"||j.phase==="crewLoad"){
+    const c=state.crews.find(o=>o.id===j.pickup),m=c?.machine;
+    function release(){
+     if(c){c.swing=null;c.pickupDelay=3;}
+     if(mass(v.load)>1e-8){queueDelivery(v);v.job.sourceCrew=j.pickup;}
+     else{v.job={phase:"park"};fleetRoutes.delete(v.id);}
+     dirty=true;
+    }
+    if(!c?.active||!m||c.claim!==j.claim||!v.hired||j.phase==="crewLoad"&&dist(m,t)>7){release();return;}
+    if(j.phase==="crewTravel"){
+     j.elapsed=(j.elapsed||0)+dt;
+     if(j.elapsed>60){release();return;}
+     if(runtime.retry>0||!tipTo(0)||routeBudgetExhausted())return;
+     // Try one loading bay per frame. Face away from the tracks so the bed is close.
+     if(!j.bay){
+      const yaw=m.yaw+Math.PI+(j.index++%12)*Math.PI/6;
+      const p={x:m.x+5.4*Math.sin(yaw),z:m.z+5.4*Math.cos(yaw),yaw,miningTruck:t.miningTruck};
+      if(!firmTruckPad(p)||[e,...parkedEquipment(state)].some(o=>dist(o,p)<3.8)||
+         original.some(w=>w!==v&&w.job?.bay&&dist(p,w.job.bay)<4)||
+         !planDump({ex:m,truck:p},ground(m.x,m.z),ground(p.x,p.z)))return;
+      j.bay=p;
+     }
+     if(!travel(j.bay)){if(runtime.retry>0)delete j.bay;return;}
+     if(turnTo(j.bay.yaw))change("crewLoad");
+     return;
+    }
+    const room=haulerCapacity(state,t)-mass(v.load);
+    if(room<1e-6||mass(v.load)>=8-1e-6){release();return;}
+    if(!c.ready||mass(c.bucket)<1e-8){
+     j.idle+=dt;if(j.idle>30||c.needsClaim)release();return;
+    }
+    const aim=planDump({ex:m,truck:t},ground(m.x,m.z),ground(t.x,t.z));
+    if(!aim||dist(t,j.bay)>.1){release();return;}
+    const swing=c.swing??={slew:m.slew,reach:m.reach,lift:m.lift,curl:1.9};
+    swing.lift=approach(swing.lift,aim.lift,dt*2);
+    if(swing.lift!==aim.lift)return;
+    const delta=angleDelta(swing.slew,aim.slew);
+    swing.slew+=clamp(delta,-dt*1.2,dt*1.2);
+    swing.reach=approach(swing.reach,aim.reach,dt*2);
+    if(Math.abs(delta)>.01||swing.reach!==aim.reach)return;
+    if(!safeDumpPose({...m,...swing},ground(m.x,m.z),t,ground(t.x,t.z))){release();return;}
+    swing.curl=approach(swing.curl,0,dt*2);
+    if(swing.curl>0)return;
+    Terrain.add(v.load,Terrain.take(c.bucket,Math.min(room,mass(c.bucket))));
+    c.swing=null;c.waitTime=0;c.ready=mass(c.bucket)>1e-8;j.idle=0;dirty=true;
+    return;
+   }
    if(loaderHaulerPhase(j.phase)){
      if(mass(v.load)<=.03&&!loaderDemand()){
       j.emptySeconds=(j.emptySeconds||0)+dt;
@@ -2794,8 +2865,12 @@ $("recoverCrew").onclick=requestCrewRecovery;
    if(j.phase==="tip"){
     if(!manualHopper(t)){change("toSale");return}
     tipTo(1.02);
-    const before=mass(v.load),delivery={truck:t,load:v.load,cash:0,sold:0,oreSorter:state.oreSorter,washPlant:state.washPlant};
+    const before=mass(v.load),delivery={truck:t,load:v.load,cash:0,sold:0,oreSorter:state.oreSorter,washPlant:state.washPlant,materialSold:state.materialSold,shift:state.shift};
     discharge(delivery,dt,true);recordHaulDelivery(state,v.id,delivery.sold,delivery.cash);state.cash+=delivery.cash;state.sold+=delivery.sold;if(delivery.goldFeed)state.goldFeed=(state.goldFeed||0)+delivery.goldFeed;
+    if(j.sourceCrew){
+     const crew=state.crews.find(c=>c.id===j.sourceCrew);
+     if(crew)crew.cash=(crew.cash||0)+delivery.cash;
+    }
     if(mass(v.load)!==before)dirty=true;
     if(mass(v.load)<=1e-6)change("lower");return;
    }

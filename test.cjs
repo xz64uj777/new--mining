@@ -395,6 +395,38 @@ assert(Math.abs(inventory()-before)<1e-6);
 console.log("Ten-minute combined fleet:",state.sold.toFixed(1),"tonnes delivered;",state.dozer.completed.length,"dozer strips;",allHaulers(state).length,"trucks. Material conserved.");
 `)(assert);
 
+// Two excavators share one real driver. Save and reload while both truck and buckets hold material.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
+ section('function ground(', '\n')+section('function withinTravelBounds','function requestRecovery')+
+ section('function loaderHaulerPhase','function tick(dt)')+
+ section('function loaderPose','function updateLoader')+`
+const document={getElementById:()=>({})},fleetRoutes=new Map(),approachPad={x:-17,z:11},sales={x:-21,z:11};
+state.cash=100000;purchaseHauler(state);hireExtraCrew(state);hireExtraCrew(state);
+state.parkedHaulers[0].hired=true;
+const initial=state.cash;
+const inventory=()=>Object.values(state.surface).reduce((sum,c)=>sum+c.base*5/36+mass(c),state.sold+mass(state.parkedHaulers[0].load)+state.crews.reduce((n,c)=>n+mass(c.bucket),0));
+const before=inventory();
+let restored=false,loaded=false;
+for(let i=0;i<7200;i++){
+ routingDeadline=performance.now()+8;
+ const paid=state.cash;
+ backgroundDrive(.05);updateExtraCrews(state,.05);
+ const v=state.parkedHaulers[0];
+ if(state.cash>paid)assert(manualHopper(v.truck)&&v.truck.tip>=.48);
+ if(!state.sold)assert.equal(state.cash,initial);
+ if(mass(v.load)>0&&v.job?.phase==="crewLoad")loaded=true;
+ if(!restored&&v.job?.phase==="toSale"&&mass(v.load)>0){
+  state=parseSave(JSON.stringify(state));fleetRoutes.clear();restored=true;
+  assert(Math.abs(inventory()-before)<1e-6);
+ }
+ if(state.crews.every(c=>c.cash>0))break;
+}
+assert(restored&&loaded&&state.crews.every(c=>c.cash>0));
+assert(Math.abs(inventory()-before)<1e-6);
+assert(Math.abs(state.cash-initial-state.crews.reduce((n,c)=>n+c.cash,0))<1e-6);
+console.log("Two crews shared one truck, retained cargo on reload and earned only at receiving.");
+`)(assert);
+
 // Conveyor spills outside intake need a physical loader trip.
 new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+
  section('function ground(', '\n')+section('function withinTravelBounds','function requestRecovery')+
@@ -1353,11 +1385,11 @@ assert.equal(hireExtraCrew(s),null);assert.equal(s.crews.length,1);assert.equal(
 assert.equal(assignExtraCrew(s,s.crews[0].id,"southClaim"),"That claim is not owned.");
 assert.equal(assignExtraCrew(s,s.crews[0].id,"northClaim"),null);
 const c=s.crews[0],beforeAvail=claimSurvey(s,"northClaim").available,beforeCash=s.cash;
-const inv=()=>Object.values(s.surface).reduce((n,cell)=>n+cell.base*5/36+mass(cell),mass(s.bucket)+mass(s.load)+s.sold);
+const inv=()=>Object.values(s.surface).reduce((n,cell)=>n+cell.base*5/36+mass(cell),mass(s.bucket)+mass(s.load)+s.sold+s.crews.reduce((n,c)=>n+mass(c.bucket),0));
 const before=inv();
 for(let i=0;i<40;i++)updateExtraCrews(s,.5);
 assert(c.produced>2,"extra crew must mine its assigned claim");assert(claimSurvey(s,"northClaim").available<beforeAvail);
-assert(s.cash>beforeCash);assert(Math.abs(inv()-before)<1e-6);assert.match(c.status,/Digging/);
+assert.equal(s.cash,beforeCash);assert.equal(s.sold,0);assert.equal(mass(c.bucket),4);assert(Math.abs(inv()-before)<1e-6);assert.match(c.status,/hauler/);
 assert.equal(assignExtraCrew(s,c.id,"goldClaim"),"That claim is not owned.");
 assert.equal(hireExtraCrew(s),null);assert.equal(hireExtraCrew(s),"Crew limit reached.");
 assert.equal(toggleExtraCrew(s,c.id),null);assert.equal(c.active,false);const produced=c.produced;
@@ -1365,8 +1397,8 @@ updateExtraCrews(s,1);assert.equal(c.produced,produced);
 assert.equal(toggleExtraCrew(s,s.crews[1].id),null);assert.equal(updateExtraCrews(s,1),0);
 assert.equal(toggleExtraCrew(s,c.id),null);assert(c.active);
 const copy=parseSave(JSON.stringify(s));assert.equal(copy.crews.length,2);assert.equal(copy.crews[0].claim,"northClaim");assert(copy.crews[0].xp>0);
-// Before Build 98, a career could own both crews without either machine.
-for(const crew of copy.crews){delete crew.machine;crew.claim="original";crew.active=true;}
+// Before Build 99, a career could own both crews without either machine.
+for(const crew of copy.crews){delete crew.machine;delete crew.bucket;crew.ready=false;crew.claim="original";crew.active=true;}
 const paid=copy.cash;
 const [first,second]=copy.crews.map(crew=>crewMachine(copy,crew));
 assert(first&&second&&dist(first,second)>3.8);assert.equal(copy.cash,paid);
@@ -1542,9 +1574,9 @@ console.log("Weather and time: clear, overcast, rain and fog cycle; day/night, h
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
  assert.equal(html.split("<script").length-1,4);
- assert(html.includes('<script src="game.js?v=98"></script>'));
- assert(html.includes('<script src="terrain.js?v=98"></script>'));
- assert(html.includes('<script src="landscape.js?v=98"></script>'));
+ assert(html.includes('<script src="game.js?v=99"></script>'));
+ assert(html.includes('<script src="terrain.js?v=99"></script>'));
+ assert(html.includes('<script src="landscape.js?v=99"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
  for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalDistance","goalList","productionNow","prodStatus","prodDetail","prodAction","sitePanel","panelToggle","panelMain","speed","sound","minimap","minimapBox","minimapView","offlinePanel","offlineText","offlineClose","downloadSave","importFile","saveFile","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
@@ -1558,7 +1590,7 @@ console.log("Weather and time: clear, overcast, rain and fog cycle; day/night, h
  assert.match(html,/#minimapBox\{[^}]*position:absolute/);assert.match(html,/#minimap\{[^}]*width:172px/);
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
- assert(html.includes("BUILD 98"));
+ assert(html.includes("BUILD 99"));
  console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
 }
 
