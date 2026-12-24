@@ -1365,7 +1365,7 @@ updateExtraCrews(s,1);assert.equal(c.produced,produced);
 assert.equal(toggleExtraCrew(s,s.crews[1].id),null);assert.equal(updateExtraCrews(s,1),0);
 assert.equal(toggleExtraCrew(s,c.id),null);assert(c.active);
 const copy=parseSave(JSON.stringify(s));assert.equal(copy.crews.length,2);assert.equal(copy.crews[0].claim,"northClaim");assert(copy.crews[0].xp>0);
-// Before Build 97, a career could own both crews without either machine.
+// Before Build 98, a career could own both crews without either machine.
 for(const crew of copy.crews){delete crew.machine;crew.claim="original";crew.active=true;}
 const paid=copy.cash;
 const [first,second]=copy.crews.map(crew=>crewMachine(copy,crew));
@@ -1375,6 +1375,30 @@ updateExtraCrews(copy,.1);
 for(const m of [first,second])assert(m.target&&dist(m,m.target)<=5.6);
 assert.deepEqual(parseSave(JSON.stringify(copy)).crews[0].machine,first);
 console.log("Extra excavation crews: hire, claim assignment, physical digging, material conservation, pause and save passed.");
+`)(assert);
+
+// Two hires sharing the last gold pocket must not cycle through empty stands.
+new Function('assert',fs.readFileSync('landscape.js','utf8')+fs.readFileSync('terrain.js','utf8')+script+`
+const s=createModel();Terrain.init(s);initFleet(s);s.cash=100000;
+buyGoldPlant(s);buyGoldClaim(s);hireExtraCrew(s);hireExtraCrew(s);
+for(const c of s.crews)assignExtraCrew(s,c.id,"goldClaim");
+for(const cell of Object.values(s.surface))if(cell.goldBearing)cell.base=-3;
+s.surface[Landscape.id(40.5,0)].base=0;
+Object.assign(s.ex,{x:39,z:0});
+let changes=0;
+for(let i=0;i<600;i++){
+ const last=s.crews.map(c=>crewMachine(s,c));updateExtraCrews(s,.05);
+ for(const [j,c] of s.crews.entries())if(crewMachine(s,c)!==last[j])changes++;
+}
+assert.equal(changes,0);
+assert.equal(s.crews[1].needsClaim,"Last gold patch already assigned");
+assert.equal(s.crews[0].needsClaim,"No clear gold face");
+Object.assign(s.ex,{x:-5,z:0});
+updateExtraCrews(s,4);
+assert(s.crews[0].produced>0);assert.equal(s.crews[1].produced,0);
+assert.equal(assignExtraCrew(s,s.crews[1].id,"original"),null);
+updateExtraCrews(s,.2);assert(s.crews[1].produced>0);assert(!s.crews[1].needsClaim);
+console.log("Last gold pocket: no bouncing, lead resumes and second crew reassigns.");
 `)(assert);
 
 // Build 84: paid site restoration uses the dozer and closes a worked-out claim.
@@ -1518,9 +1542,9 @@ console.log("Weather and time: clear, overcast, rain and fog cycle; day/night, h
  const html=fs.readFileSync("index.html","utf8");
  const js=fs.readFileSync("game.js","utf8");
  assert.equal(html.split("<script").length-1,4);
- assert(html.includes('<script src="game.js?v=97"></script>'));
- assert(html.includes('<script src="terrain.js?v=97"></script>'));
- assert(html.includes('<script src="landscape.js?v=97"></script>'));
+ assert(html.includes('<script src="game.js?v=98"></script>'));
+ assert(html.includes('<script src="terrain.js?v=98"></script>'));
+ assert(html.includes('<script src="landscape.js?v=98"></script>'));
  assert(!html.includes("function start()"));
  assert(js.includes("function start()")&&js.includes('"use strict";'));
  for(const id of ["guide","guidePanel","guideClose","goalNow","goalTitle","goalProgress","goalDistance","goalList","productionNow","prodStatus","prodDetail","prodAction","sitePanel","panelToggle","panelMain","speed","sound","minimap","minimapBox","minimapView","offlinePanel","offlineText","offlineClose","downloadSave","importFile","saveFile","exportSave","importSave","saveBox","saveText","loadSave"])assert.equal(html.split('id="'+id+'"').length-1,1,id);
@@ -1534,7 +1558,7 @@ console.log("Weather and time: clear, overcast, rain and fog cycle; day/night, h
  assert.match(html,/#minimapBox\{[^}]*position:absolute/);assert.match(html,/#minimap\{[^}]*width:172px/);
  const panel=html.slice(html.indexOf('<dialog id="optionsPanel"'),html.indexOf('<dialog id="dealerPanel"'));
  for(const id of ["exportSave","importSave","saveBox","saveText","loadSave"])assert(panel.includes('id="'+id+'"'),id+" in Options");
- assert(html.includes("BUILD 97"));
+ assert(html.includes("BUILD 98"));
  console.log("Page markup: game.js loaded once, guide and goals present, save backup sits in Options -> Career.");
 }
 
