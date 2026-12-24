@@ -333,7 +333,7 @@ const Terrain=(()=>{
   const ridgeMaterial=new B.StandardMaterial("distant strata",scene);ridgeMaterial.specularColor=B.Color3.Black();
   Landscape.horizon(B,scene,ridgeMaterial);
   const groundMaterial=new B.StandardMaterial("strata",scene);
-  groundMaterial.specularColor=new B.Color3(.04,.04,.04);groundMaterial.specularPower=16;
+  groundMaterial.specularColor=B.Color3.Black(); // Matte earth at every viewing angle.
   const grainTex=new B.DynamicTexture("ground grain",{width:128,height:128},scene,true),grainCtx=grainTex.getContext();
   grainCtx.fillStyle="#f4f4f2";grainCtx.fillRect(0,0,128,128);
   let grainSeed=7331;const grainRand=()=>{grainSeed=(Math.imul(grainSeed,1664525)+1013904223)>>>0;return grainSeed/4294967296;};

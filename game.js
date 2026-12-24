@@ -1254,7 +1254,7 @@ for(let i=0;i<26;i++){
 }
 skyTex.update(true);skyTex.wrapU=B.Texture.WRAP_ADDRESSMODE;
 const skyMat=new B.StandardMaterial("sky",scene);skyMat.emissiveTexture=skyTex;skyMat.disableLighting=true;skyMat.backFaceCulling=false;skyMat.fogEnabled=false;skyMat.specularColor=B.Color3.Black();
-const skyDome=B.MeshBuilder.CreateSphere("sky dome",{diameter:330,segments:16},scene);skyDome.material=skyMat;skyDome.infiniteDistance=true;skyDome.isPickable=false;
+const skyDome=B.MeshBuilder.CreateSphere("sky dome",{diameter:330,segments:16,slice:.5},scene);skyDome.material=skyMat;skyDome.infiniteDistance=true;skyDome.isPickable=false;
 const orbit=new B.ArcRotateCamera("orbit",-Math.PI/2,1.05,28,V(0,0,0),scene);orbit.lowerRadiusLimit=12;orbit.upperRadiusLimit=80;orbit.upperBetaLimit=1.45;orbit.wheelPrecision=22;orbit.panningSensibility=0;orbit.attachControl(canvas,true);scene.activeCamera=orbit;
 const follow=new B.UniversalCamera("follow",V(0,5,-10),scene);follow.minZ=.1;orbit.minZ=.1;
 let orbitHeading=null;
@@ -2358,7 +2358,7 @@ $("dealerClose").onclick=()=>$("dealerPanel").close();
   if(!replacingCareer)dealerStatus("Could not save both sites. Your current quarry is unchanged.");
  };
  $("hud").dataset.vehicle=selected;
- if(state.site==="basin")$("buildVersion").textContent="BUILD 103 · WILLOW BASIN";
+ if(state.site==="basin")$("buildVersion").textContent="BUILD 104 · WILLOW BASIN";
  $("crewWatch").onclick=()=>{$("crewPanel").close();choose("watch");};
 $("reports").onclick=()=>{resetTouch();keys.clear();held.clear();$("reportPanel").showModal();reportPanelSnapshot="";refreshReports();};
 $("reportClose").onclick=()=>$("reportPanel").close();
